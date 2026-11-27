@@ -1,0 +1,62 @@
+# A-SDR: product vision
+
+> The idea and product direction belong to the owner. Items marked **(proposed)** came from Claude and need the owner's confirmation.
+
+## One line
+
+**A-SDR (Artificial Sales Development Representative)** is an AI agent that helps with all the sales and marketing work, backed by a team of specialist subagents: finding leads, sending personalized cold emails, creating social posts, analysing competitors and planning campaigns. One person directs it from one web app.
+
+## The problem
+
+Prospecting, researching leads, writing personalized emails, keeping social channels active, watching competitors and planning campaigns is repetitive and slow, and SDR time is expensive. Small teams can't staff all of it.
+
+## User
+
+- **One user:** the operator (founder, sales or marketing lead). No user management and no login (D-007).
+- **In the competition:** several judges, each using it alone on a public URL, possibly at the same time and over several weeks. Every flow must make sense without help. Judges share one app state (D-009).
+
+## How it works (concept; architecture comes in the tech round)
+
+- A **main agent** (the A-SDR) is what the user talks to. It plans the work and delegates to **specialist subagents**.
+- Subagents have distinct roles, use real tools/APIs, and hand results to each other, with a check or critic step where quality matters.
+- **Memory** (vector DBs or similar) holds the company profile, ideal customer, brand voice and past results, so later work builds on earlier work. Store: TBD.
+- The UI shows the agents at work (see [ui.md](ui.md)).
+
+## Capabilities
+
+| # | Capability | Type | What it does |
+|---|---|---|---|
+| 1 | **Email Scraper** (lead finder) | Subagent | Finds leads for cold emailing, using Outscraper or similar with access to a set of its verified scrapers. |
+| 2 | **Emailer** | Subagent | Writes each personalized email in full, every field included (recipient, subject, body, …), and sends it through a real email-sending tool. The tool is our code: in the demo it redirects every email to one fixed judges' address (D-008). |
+| 3 | **Social Media Creator** | Subagent | Creates social posts: text plus image(s). No video. Whether it also publishes is open. **(proposed)** It produces ready-to-post drafts, and timers remind the user to post. |
+| 4 | **Competitor Analyst** | Subagent | Competitor analysis. |
+| 5 | **Campaign Strategist** | Expert subagent | Uses all relevant information to build an effective campaign plan: what to advertise or campaign about, which platforms, suggested ads and budget. **The user sets these up manually.** |
+| 6 | **Timers** | Plain function, not an agent | Starts a new session or sends a notification at a set time. Usable by the main agent, the Campaign Strategist and the Social Media Creator. |
+| 7 | More | TBD | If 1–6 are achieved within the 3 development days. |
+
+Build order: [tracker.md](tracker.md). Each agent gets a contract doc in [agents/](agents/README.md) when work on it starts.
+
+## Product principles
+
+From the owner and the judges:
+1. **One agent working well end to end before the next. Polish matters.**
+2. **UI quality is a first-class feature** (see [ui.md](ui.md)).
+3. **Real agent work, visibly:** agents plan, call tools, hand off and check each other, and the UI shows it (event guidance; drives the Completeness score).
+
+**(proposed)**
+4. **Drafts, not surprises:** outward actions (send, publish, schedule) need the user's approval.
+5. **Grounded:** personalization and analysis cite where facts came from; no invented claims about leads or competitors.
+6. **Outputs look ready to use:** emails a salesperson would send, posts a marketer would publish, a plan a manager would fund.
+7. **Demo-able in about a minute** by someone who has never seen it.
+
+## Non-goals (for now)
+
+- Login, user management or multi-tenancy (D-007).
+- Video generation.
+- Setting up or running ads (the Campaign Strategist plans; the user sets them up manually).
+- Any client, customer or internal SSI data (event rule).
+- **(proposed)** Auto-publishing to social networks; CRM integrations.
+
+## Open product questions
+
+Differentiating angle, demo company, lead data and personal data, image generation: see [decisions.md](decisions.md#open-questions).
