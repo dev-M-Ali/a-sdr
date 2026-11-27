@@ -6,8 +6,8 @@ How A-SDR's agents are built. These rules are **decided** (D-014). Each section 
 Evidence: [research §1–2](research/agent-design.md#1-architecture-workflows-first-agent-loops-where-needed)
 
 1. **Every flow shows real orchestration that judges can see:** a main agent whose plan changes what runs, a specialist with at least one genuine model-chosen tool step, and a fresh-context check that can send work back.
-2. **Plan-then-execute, orchestrated by code.** The main agent owns the chat and makes a JSON plan; code validates it, shows it, and runs it as a state machine. Specialists never talk to the user. The plan must make real choices (segments, which leads, which pages), or the plan card is theater.
-3. **Code owns control flow; the LLM owns judgment.** Code: sequencing, validation, parallelism, budgets, rule checks, tool execution, persistence, anything outward. LLM: intent → plan, synthesis, writing, judgment.
+2. **Star topology: the orchestrator calls subagents as tools (D-018).** The main agent owns the chat, states its plan first (shown in the UI), then calls subagents as tools, one Pydantic AI agent each, revising as results come in. Subagents never call each other, never know about each other and never talk to the user. A subagent that lacks input returns it in a `gaps` field of its output (what it needs and why, never which agent should supply it); the orchestrator fills the gap or ignores it, then re-calls. The plan must make real choices (segments, which leads, which pages), or it is theater.
+3. **The LLM chooses; code limits.** Code: caps and budgets (see Caps), validation, parallelism, rule checks, tool execution, persistence, anything outward. LLM: intent → plan, which subagent to call next, synthesis, writing, judgment.
 4. **Split agents by context boundary (own tools, sources or a separate check context), not by job title.** Don't add agents to look orchestrated: judges read the repo.
 5. **Reads in parallel, writes single-threaded:** each artifact has one writer.
 6. **Every subagent gets a complete brief:** objective; decisions already made (offer, ICP, tone); input refs that code loads into the call; output schema; tools; boundaries; budget; done criteria.
@@ -63,6 +63,8 @@ Every claim about a real person or company has a fetched source and a verbatim q
 | Cap | Default |
 |---|---|
 | Model steps per specialist | ≤ 8 |
+| Subagent calls per orchestrator run | ≤ 6, from env `MAX_SUBAGENT_CALLS_PER_RUN` (enforced through Pydantic AI usage limits) |
+| Gap rounds per run | ≤ 2, from env `MAX_GAP_ROUNDS_PER_RUN` |
 | Paid-API refines (e.g. lead search) | ≤ 1–2, cached |
 | Critic revisions | ≤ 2 |
 | Consecutive tool errors | 3, then a "needs input" state |
@@ -70,7 +72,7 @@ Every claim about a real person or company has a fetched source and a verbatim q
 | Request deadline guard | Start a call only if remaining time ≥ its timeout + 15 s (host limit: [hackathon.md](hackathon.md#platform-limits)) |
 | Per LLM call | 60–90 s timeout; explicit `max_tokens` |
 
-Tune with evals and the M0 measurements.
+Tune with evals and the M0 measurements. Env-configured caps fall back to these defaults when unset and are listed in `.env.example`.
 
 ## Retries and errors
 Evidence: [research §9](research/agent-design.md#9-running-agents-on-vercel-execution-streaming-retries-cost)
