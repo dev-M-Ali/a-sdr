@@ -38,7 +38,7 @@ The backend sleeps on Render's free tier when idle ([D-017](decisions.md#decisio
 - Chat and graph panel split 50/50. The [sessions list](decisions.md#decisions) (D-020) is a drawer over the chat, opened from a button at the top left.
 - The graph draws the star of D-018: the orchestrator in the centre and each subagent around it, joined only to the orchestrator by a pair of arrows (job out, result back, each labelled). Specialists are never joined to each other; tool calls hang off the agent that made them.
 - Node states: done (plain card), working now (accent ring), waiting (dashed). A failed check is a dashed warn arrow back to the orchestrator.
-- Clicking a node shows its details under the graph. For the orchestrator, that is its plan (steps ticked off) and its latest decision.
+- Under the graph: the orchestrator's plan (steps ticked off) and its latest decision. Nodes are not clickable.
 - 2D only: a tilted 3D view was tried and dropped.
 
 ## Theme
