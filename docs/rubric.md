@@ -13,13 +13,13 @@ Sources: the organizers' updated kickoff slides ([official/](official/), read 20
 
 | Check | How we meet it |
 |---|---|
-| Your own individual work | Owner + Claude Code only (D-012) |
+| Your own individual work | **Owner-side.** One entry per person, own GitHub repo, deployed from the owner's own hosting account; only the owner and Claude Code build (D-012); others may give feedback only |
 | Live on a public URL | Production URL, no login (D-007) |
 | **Works end to end** | Every visible flow completes on the deployed app; hide anything that doesn't |
 | No client or internal data | Public or made-up data only, including seeds and screenshots |
-| Safe AI-agent settings | Claude Code in Accept Edits mode |
+| Safe AI-agent settings | **Owner-side:** the owner runs Claude Code in Accept Edits mode, not full auto ("real company credentials sit on these laptops"). Claude's side: [CLAUDE.md hard rules](../CLAUDE.md#hard-rules) |
 | **App stays up, no crashes** | Errors are contained and shown kindly; budget and limits can't take the app down until mid-December |
-| No API key in the code | Env vars only; repo and history scanned for `sk-` |
+| No API key in the code | Env vars only ([hard rules](../CLAUDE.md#hard-rules)); repo and history scanned for `sk-`. If a key leaks, tell the organizers immediately |
 | Agentic, not a single prompt | Agents plan, call tools and act on results |
 | **Public GitHub repo that matches the app** | Deploy only from the repo; production freeze after submission (D-006) |
 
@@ -44,21 +44,6 @@ Sources: the organizers' updated kickoff slides ([official/](official/), read 20
 - "Keep it **live and working** through judging, and **save some budget** for it."
 - Site: agents must "plan, call tools or APIs and act on the results … not a single prompt"; "the more real work your agents do (planning, using tools, checking each other's results), the stronger your Completeness score".
 - Suggested patterns: **pipeline**, **parallel** agents plus a combiner, **critic loop** (worker ↔ critic, with capped rounds).
-
-## Four must-haves
-
-1. **Build an agentic AI solution:** agents that plan, call tools and act on the results, through the LiteLLM key. Not a single prompt. "Multi-agents score higher."
-2. **Public or made-up data only:** never client, customer or internal company data.
-3. **Live on a public URL:** a working app evaluators can open and use, with no login. Vercel recommended; any host with a public URL works.
-4. **Working end to end:** one agent flow working end to end, then add agents, tools and polish. Show each agent's steps in the app.
-
-## Five rules and guardrails
-
-1. **Individual work:** one entry per person, own repo, deployed from own account.
-2. **Public GitHub repo:** with the code and any supplementary docs for the app.
-3. **Protect the API key:** env vars only; never committed. If it leaks, tell the organizers immediately (deleting the file isn't enough; git keeps history).
-4. **Safe AI-agent settings:** Accept Edits mode, not full auto ("real company credentials sit on these laptops").
-5. **App stays up through judging:** it doesn't crash and stays live for the whole judging period.
 
 **Game over:** "Breaking a rule or missing a must-have can take an entry out of the running. Unsure? Ask the organizers first."
 
@@ -97,4 +82,4 @@ Run this before the submission. Items marked **[F]** also apply to each finished
 - [ ] Repo is public and its code is visible from a private window.
 - [ ] Project summary ≤600 characters: what it does and **how the agents work together**, then the 1–3 standout points.
 - [ ] **Budget:** enough of the $25 LiteLLM budget (no refills) and any paid API credits remains to keep the app working **until winners are announced (mid-December)**; checked weekly.
-- [ ] After the final submission: production freeze ([workflow.md §9](workflow.md#9-deadlines-and-the-production-freeze)).
+- [ ] After the final submission: production freeze ([workflow.md §7](workflow.md#7-deploy-and-the-production-freeze)).

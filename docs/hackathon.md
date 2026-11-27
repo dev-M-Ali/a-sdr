@@ -1,31 +1,13 @@
 # Agent-A-Thon 2026: event context
 
-Sources:
-- https://ssi-ai-hackathon.vercel.app (all public pages crawled end to end on 2026-11-26: home, use-cases, rules, guide including collapsed sections, register, submit);
-- the organizers' updated kickoff slides, [official/Agent-A-Thon 2026 Kickoff Updated.pdf](official/) (18 slides, read 2026-11-27). **Where they differ, the slides win** (they're newer).
-
-Scoring and rules live in [rubric.md](rubric.md); this doc covers everything else.
+Source: the organizers' updated kickoff slides ([official/](official/), local only) and https://ssi-ai-hackathon.vercel.app. **Where they differ, the slides win.** Scoring and rules live in [rubric.md](rubric.md); hard rules in [CLAUDE.md](../CLAUDE.md#hard-rules).
 
 ## The event
 
-- **Organizer:** SSI (Strategic Systems International). **Purpose:** "Promote AI-driven development across SSI by building real agentic AI products", shipped live for leadership to evaluate.
-- **Format:** one weekend, one builder, one multi-agent system. Individual entries only.
-- **Judges:** technical and commercial stakeholders (slides; the site said "upper management"). They open each entry from the portal, try it, and score it (see rubric.md). There is no presentation slot: assume nobody is there to explain the app.
-- **Registration:** closed 18 Nov. "You'll use the same email to submit your entry." The site advises setting up GitHub and Vercel early.
-
-## Key dates (all PKT)
-
-| Milestone | When |
-|---|---|
-| Registration | Mon 2 Nov → Wed 18 Nov 23:59 (closed) |
-| **Kickoff / build starts / submit form opens** | **Fri 27 Nov 00:00** |
-| **Submissions close** | **Mon 30 Nov 14:00** (moved from Sun 29 Nov) |
-| Evaluation | Weeks after the deadline |
-| Winners | Mid-December (approx.) |
-
-- You can **resubmit as often as you like** before the deadline; the latest submission is evaluated. We submit once, at the end (D-010).
-- The app must **stay deployed and working until winners are announced**. Judges open the live URL directly. Production is frozen after the final submission (D-006).
-- The rules don't address pre-kickoff work. To be safe, pre-kickoff work is docs, planning and account setup only; application code starts at kickoff (D-005).
+- **Organizer:** SSI. One builder, one multi-agent system, shipped live.
+- **Judges:** technical and commercial stakeholders. They open each entry from the portal, try it, and score it. There is no presentation slot: assume nobody is there to explain the app.
+- **Submissions close Mon 30 Nov 14:00 PKT.** Resubmitting is allowed; the latest submission is evaluated. We submit once, at the end (D-010).
+- The app must **stay deployed and working until winners are announced** (~mid-December). Judges open the live URL directly.
 
 ## Tools and platform
 
@@ -35,7 +17,7 @@ Scoring and rules live in [rubric.md](rubric.md); this doc covers everything els
 | Languages | JavaScript/TypeScript (Next.js) or Python (FastAPI or Flask, e.g. with LangGraph). |
 | Agent frameworks | Optional. "Agents can be plain code"; LangGraph or the Vercel AI SDK are optional helpers. |
 | Models | Claude, through a personal **LiteLLM** key (SSI's OpenAI-compatible gateway, used via the `openai` library). Two models; see below. |
-| Hosting | Vercel recommended (free Hobby plan, auto-deploy on push to `main`). **Any public host works** (confirmed in the slides); the host is chosen in the tech round. Streamlit/Gradio only on hosts that support them (not Vercel). |
+| Hosting | Vercel recommended (free Hobby plan, auto-deploy on push to `main`). **Any public host works** (confirmed in the slides); the host is chosen in M0. Streamlit/Gradio only on hosts that support them (not Vercel). |
 
 ### LiteLLM
 
@@ -48,16 +30,15 @@ From the kickoff slides unless noted:
 | Limits | **60 requests a minute** per key, shared by every judge using the app at once (D-009). The key is valid until about 29 Dec. |
 | Base URL | In the slides and the organizers' email. It goes in an env var only, never in the public repo. |
 
-- Env vars from the guide: `LITELLM_BASE_URL` (ends in `/v1`), `LITELLM_API_KEY` (`sk-…`), `LITELLM_MODEL`. The guide assumes one model. With two models we need a second variable; names are decided in the tech round.
+- Env vars from the guide: `LITELLM_BASE_URL` (ends in `/v1`), `LITELLM_API_KEY` (`sk-…`), `LITELLM_MODEL`. The guide assumes one model. With two models we need a second variable; names are decided in M0.
 - Keep the values exactly as sent, including the `/v1`.
-- Check access with `curl.exe <LITELLM_BASE_URL>/models -H "Authorization: Bearer <LITELLM_API_KEY>"` (use `curl.exe` in PowerShell). It lists model **names** only; confirm the exact IDs and the behaviour with the test-call checklist below (T-005).
-- **Secrecy (slides):** a `.env` file listed in `.gitignore` on the laptop, host env vars in production, never in the code or the repo. "A key in the repo can take your entry out of the running." Don't share it: whatever it spends comes out of your $25.
-- The browser never calls LiteLLM: only server routes do. Anything named `NEXT_PUBLIC_*` is shipped to every visitor's browser.
+- Check access (the owner runs this, since it uses the key) with `curl.exe <LITELLM_BASE_URL>/models -H "Authorization: Bearer <LITELLM_API_KEY>"` (use `curl.exe` in PowerShell). Claude runs gateway tests only through a script that reads the env vars by name and never prints them. It lists model **names** only; confirm the exact IDs and the behaviour with the test-call checklist below.
+- Secrecy rules: [CLAUDE.md](../CLAUDE.md#hard-rules). Slides: "A key in the repo can take your entry out of the running." Anything named `NEXT_PUBLIC_*` is shipped to every visitor's browser.
 - Anyone who finds the URL spends our budget. The organizers suggest "a simple passcode box in front of your app" as a stretch goal. We add no gate (D-007); the URL stays private until submission (D-010).
 
-### First test call checklist (T-005)
+### First test call checklist
 
-Run once the values arrive, and record the results here. Items marked **[B]** block the agent design; do them on day 1. The others can wait. Background: [agent-design.md §4 and §6](agent-design.md#6-structured-outputs-and-the-litellm-gateway).
+An M0 task, run once the owner has put the values in `.env.local` (owner queue O-1), by a script that reads env vars by name and never prints the key or base URL. It spends the $25: use Haiku except for items that need Sonnet, and stay within the M0 spend cap. Items marked **[B]** block the agent design; the others can wait. The results rewrite [engineering.md's gateway rules](engineering.md#gateway-and-api-rules). Background: [research §4 and §6](research/agent-design.md#6-structured-outputs-and-the-litellm-gateway).
 
 1. **[B]** Which model `LITELLM_MODEL` really is: check `/models` and the `model` field in a response.
 2. **[B]** `tools` + `tool_choice: "auto"`:
@@ -119,12 +100,3 @@ On the portal's Submit page, **with the same SSI email you registered with**, be
 | Project summary | Up to **600 characters** (portal guide). **What it does and how the agents work together** (slides: "essential for judges to understand & evaluate"), then the 1–3 standout points |
 
 Final checks are in the [rubric.md checklist](rubric.md#pre-submit-compliance-checklist).
-
-## Sample use cases (reference only)
-
-The organizers' samples show the level of orchestration they expect. All use distinct roles plus a check loop:
-- **Fact-Checking Agents:** extractor → parallel researchers (public sources) → verifier that sends researchers back when sources disagree.
-- **Prior-Art Scout:** search agent (patents/papers APIs) → analyst ranks → critic challenges and resends with sharper terms.
-- **Skeptical Debate Partner:** for/against agents in parallel → moderator scores rounds; the user can jump in.
-
-"Bring your own idea" is the recommended path, scored on the same rubric. A-SDR is our own idea.

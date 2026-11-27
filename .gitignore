@@ -1,2 +1,10 @@
+# Organizers' material: the slides show the gateway base URL
 docs/official/
-docs/plans
+
+# Secrets: env files stay local; .env.example lists names only
+.env*
+!.env.example
+
+# Override the global gitignore for project files sessions must share
+!CLAUDE.md
+!.claude/settings.json

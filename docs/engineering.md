@@ -1,0 +1,112 @@
+# Engineering rules (binding)
+
+How A-SDR's agents are built. These rules are **decided** (D-014). Each section links to the evidence in [research/agent-design.md](research/agent-design.md); read it only when you need to know why. Proposals not adopted yet are in the [owner queue](roadmap.md#owner-queue) (O-10). To change a rule, log a decision first.
+
+## Orchestration
+Evidence: [research §1–2](research/agent-design.md#1-architecture-workflows-first-agent-loops-where-needed)
+
+1. **Every flow shows real orchestration that judges can see:** a main agent whose plan changes what runs, a specialist with at least one genuine model-chosen tool step, and a fresh-context check that can send work back.
+2. **Plan-then-execute, orchestrated by code.** The main agent owns the chat and makes a JSON plan; code validates it, shows it, and runs it as a state machine. Specialists never talk to the user. The plan must make real choices (segments, which leads, which pages), or the plan card is theater.
+3. **Code owns control flow; the LLM owns judgment.** Code: sequencing, validation, parallelism, budgets, rule checks, tool execution, persistence, anything outward. LLM: intent → plan, synthesis, writing, judgment.
+4. **Split agents by context boundary (own tools, sources or a separate check context), not by job title.** Don't add agents to look orchestrated: judges read the repo.
+5. **Reads in parallel, writes single-threaded:** each artifact has one writer.
+6. **Every subagent gets a complete brief:** objective; decisions already made (offer, ICP, tone); input refs that code loads into the call; output schema; tools; boundaries; budget; done criteria.
+7. **Artifacts by reference.** A specialist stores its artifact and returns a ref plus a short summary; the UI shows the artifact itself, never the orchestrator's paraphrase.
+
+## Models and context
+Evidence: [research §3–4](research/agent-design.md#3-context-engineering)
+
+- **Two models:** `claude-haiku` for extraction and simple steps; `claude-sonnet-5-5` for planning, writing and critics. Change a step's model only on eval evidence.
+- Log the response's `model` on every call (server log).
+- **Context is a budget:** the smallest high-signal context per call; stable prefix first (tools → system prompt → variable data), no timestamps at the top, deterministic JSON.
+- Restart a subagent from a clean brief rather than a long, possibly wrong history.
+
+## Gateway and API rules
+
+**Status: unverified.** These come from Anthropic and LiteLLM docs. The M0 gateway test ([checklist](hackathon.md#first-test-call-checklist)) rewrites this section with what our gateway actually does. Evidence: [research §4, §6](research/agent-design.md#6-structured-outputs-and-the-litellm-gateway)
+
+- No `temperature`, `top_p` or `top_k`.
+- No assistant prefill.
+- No forced `tool_choice` (`required` or a named function): use `auto` plus instructions, and handle "no tool called" in code.
+- No output field named `reasoning`, `thinking` or `trace` (models may refuse). Use `explanation` or `evidence`, placed **before** `verdict`.
+- Always set `max_tokens`, sized for thinking. Treat `finish_reason: "length"` as a failure.
+- Lower thinking by lowering effort, not by prompting.
+- In tool loops, echo each assistant message exactly as returned; never rebuild it or trim history mid-loop. Every tool call gets a tool result.
+- Use `response_format` (JSON schema) for final answers and tools for actions. Stay inside Claude's schema subset (no `minimum`/`maximum`, `minLength`/`maxLength`, `oneOf`, recursion, `minItems` > 1; `additionalProperties: false`). **Validate in code**, re-ask once with the error, then fail visibly.
+- Refusals can arrive mid-stream: treat streamed text as provisional until the stream ends cleanly.
+
+## Tools
+Evidence: [research §5](research/agent-design.md#5-tools)
+
+- 3–7 workflow-shaped tools per agent, namespaced (`leads_search`, `web_read_page`), each described as if to a new hire: what it does, when not to use it, what each parameter means, what it doesn't return.
+- Unambiguous parameter names and enums; never make the model fill in what code already knows.
+- Return high-signal, truncated results and say how to narrow. Errors say what to do next.
+- **Code calls the tool when the step always happens; the model calls it only for open choices** (which pages to read, whether to refine). Cap those loops.
+- If native tool calling fails through the gateway: JSON-action prompting behind the same interface.
+
+## Checks and critics
+Evidence: [research §7](research/agent-design.md#7-verification-critics-judges-and-grounding)
+
+- **A deterministic code gate first** (schema, length, placeholders, link allow-list, banned phrases, quote found in the fetched page).
+- **Then a critic with an outside signal** (sources, code results or a rubric) and a **fresh context**: the artifact, its sources and the checklist, never the writer's conversation.
+- Pass/fail **per check**, each with evidence, then the verdict; `insufficient_evidence` is allowed. Only blocking issues trigger a revision, naming the span, problem and fix.
+- **At most 2 revisions** (3 critic passes); also stop when issues repeat. At the cap, strip unsupported claims in code and label the output.
+- Show per-check results **even on pass**. Never inject fake failures.
+
+## Grounding
+Evidence: [research §4, §7](research/agent-design.md#4-system-prompts-personas-and-model-behaviour)
+
+Every claim about a real person or company has a fetched source and a verbatim quote; otherwise the agent abstains ("not found in sources" is a valid answer). Never invent emails, titles, metrics or news.
+
+## Caps
+
+| Cap | Default |
+|---|---|
+| Model steps per specialist | ≤ 8 |
+| Paid-API refines (e.g. lead search) | ≤ 1–2, cached |
+| Critic revisions | ≤ 2 |
+| Consecutive tool errors | 3, then a "needs input" state |
+| Parallel LLM calls per run | 2–3, plus a global cap on concurrent live runs |
+| Request deadline guard | Start a call only if remaining time ≥ its timeout + 15 s (host limit: [hackathon.md](hackathon.md#platform-limits)) |
+| Per LLM call | 60–90 s timeout; explicit `max_tokens` |
+
+Tune with evals and the M0 measurements.
+
+## Retries and errors
+Evidence: [research §9](research/agent-design.md#9-running-agents-on-vercel-execution-streaming-retries-cost)
+
+- Retry at **one layer**, in our code; set the SDK's retries to 0.
+- Rate limit → backoff with jitter, honour `retry-after`. Budget exceeded → fatal, friendly state. 400 for an unsupported parameter → fatal, logged.
+- Stream an event at least every 5–10 s so connections stay open and the UI never looks frozen.
+
+## Security
+Evidence: [research §10](research/agent-design.md#10-security-untrusted-content-and-outward-actions)
+
+- **Web content is untrusted.** Page-reading calls have no tools and return schema-validated facts with quotes.
+- Links the model may choose come only from **code-built allow-lists** (same domain as the lead's website, GET only, 3–5 pages); never URLs found in page text. Fetch through an SSRF filter library, with a timeout and size cap.
+- **Outward actions** (sending email) go only to the allow-listed recipient, enforced in code (D-008).
+- **Public events are typed and redacted:** step, agent, status, summary, error class, friendly message. Raw provider errors, headers, the base URL and budget figures go to server logs only.
+- The main agent refuses out-of-scope requests. Input lengths are capped. Tool permissions are enforced in code, not prompts. Secrets never enter prompts.
+
+## Memory
+Evidence: [research §8](research/agent-design.md#8-memory-and-shared-state)
+
+- Never in process (the host keeps nothing between requests).
+- One writer per memory document, with a `version`; work records `based_on: kind@version`.
+- Save only durable, explicit facts; no instructions or sensitive personal data. **Scraped content is never memory.**
+- Memory is shared across visitors (D-009), so inject it in delimiters, as advisory.
+
+## Prompts
+Evidence: [research §4](research/agent-design.md#4-system-prompts-personas-and-model-behaviour)
+
+- One prompt file per agent, reviewed like code; re-run that agent's evals on every prompt change.
+- `/anthropic-skills:prompt-engineer` (D-004) gets this skeleton and these constraints as input: `<role>`, `<objective>`, `<context>`, `<approach>`, `<tools>`, `<grounding>`, `<voice>`, `<output_format>`, `<examples>`, `<final_check>`; about 10–15 rules, each with its reason; calm wording, no caps-lock MUSTs; no backstory (a persona sets voice, not competence); hard limits enforced in code.
+- The brief and data go in the user message.
+
+## Evals
+Evidence: [research §13](research/agent-design.md#13-evals-a-minimal-real-setup)
+
+- From the first flow: 3–5 cases per flow, public or made-up data, including one hard case and one adversarial case (an injected instruction in a page).
+- Code assertions reuse the production gate's functions and run before each deploy.
+- Evals spend the same $25: run only the changed agent's cases, store outputs, cap eval spend.
+- Read traces after each significant change; turn each failure into a case.

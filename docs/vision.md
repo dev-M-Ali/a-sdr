@@ -15,7 +15,7 @@ Prospecting, researching leads, writing personalized emails, keeping social chan
 - **One user:** the operator (founder, sales or marketing lead). No user management and no login (D-007).
 - **In the competition:** several judges, each using it alone on a public URL, possibly at the same time and over several weeks. Every flow must make sense without help. Judges share one app state (D-009).
 
-## How it works (concept; architecture comes in the tech round)
+## How it works (concept; the binding rules are in [engineering.md](engineering.md))
 
 - A **main agent** (the A-SDR) is what the user talks to. It plans the work and delegates to **specialist subagents**.
 - Subagents have distinct roles, use real tools/APIs, and hand results to each other, with a check or critic step where quality matters.
@@ -32,9 +32,9 @@ Prospecting, researching leads, writing personalized emails, keeping social chan
 | 4 | **Competitor Analyst** | Subagent | Competitor analysis. |
 | 5 | **Campaign Strategist** | Expert subagent | Uses all relevant information to build an effective campaign plan: what to advertise or campaign about, which platforms, suggested ads and budget. **The user sets these up manually.** |
 | 6 | **Timers** | Plain function, not an agent | Starts a new session or sends a notification at a set time. Usable by the main agent, the Campaign Strategist and the Social Media Creator. |
-| 7 | More | TBD | If 1–6 are achieved within the 3 development days. |
+| 7 | More | TBD | Only after 1–6 are done. |
 
-Build order: [tracker.md](tracker.md). Each agent gets a contract doc in [agents/](agents/README.md) when work on it starts.
+Build order: [roadmap.md](roadmap.md#milestones). Each agent gets a contract doc in [agents/](agents/README.md) when work on it starts.
 
 ## Product principles
 
@@ -43,9 +43,9 @@ From the owner and the judges:
 2. **UI quality is a first-class feature** (see [ui.md](ui.md)).
 3. **Real agent work, visibly:** agents plan, call tools, hand off and check each other, and the UI shows it (event guidance; drives the Completeness score).
 
-**(proposed)**
+**(proposed; owner queue O-11)** except 5, adopted by D-014
 4. **Drafts, not surprises:** outward actions (send, publish, schedule) need the user's approval.
-5. **Grounded:** personalization and analysis cite where facts came from; no invented claims about leads or competitors.
+5. **Grounded** (adopted, D-014): personalization and analysis cite where facts came from; no invented claims about leads or competitors.
 6. **Outputs look ready to use:** emails a salesperson would send, posts a marketer would publish, a plan a manager would fund.
 7. **Demo-able in about a minute** by someone who has never seen it.
 

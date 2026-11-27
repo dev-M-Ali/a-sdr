@@ -1,6 +1,6 @@
 # <Agent name>
 
-> Copy to `docs/agents/<agent-name>.md`, fill every section, add it to the roster in [README.md](README.md). Keep it current: it is the contract other agents and the UI rely on. Design rules: [agent-design.md §0](../agent-design.md#0-the-rules-that-matter-most).
+> Copy to `docs/agents/<agent-name>.md`, fill every section, add it to the roster in [README.md](README.md). Keep it current: it is the contract other agents and the UI rely on. Binding design rules: [engineering.md](../engineering.md).
 
 **Status:** planned | building | done  ·  **Last updated:** YYYY-MM-DD  ·  **Plan:** `docs/plans/...`
 
@@ -33,7 +33,7 @@ The critic or verification step: what is checked, by whom, and the maximum numbe
 Loop and round caps; budgets (steps, tokens, time) and effort level; human approval points; data rules (public or made-up only); host time limits.
 
 ## Evals
-The cases and checks that prove it works ([agent-design.md §13](../agent-design.md#13-evals-a-minimal-real-setup)): case count, where they live, the code assertions, and any judge.
+The cases and checks that prove it works ([engineering.md](../engineering.md#evals)): case count, where they live, the code assertions, and any judge.
 
 ## UI
 What the user sees while it works (steps, handoffs, verdicts) and how its output is rendered.
