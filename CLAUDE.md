@@ -58,7 +58,7 @@ Full mechanics: [docs/workflow.md](docs/workflow.md).
 - **Agent work follows [docs/engineering.md](docs/engineering.md)** (binding). [docs/research/](docs/research/) is background only.
 - **Keep docs true:** update the [roadmap](docs/roadmap.md) when a task starts or finishes; update an agent's doc whenever its interface changes; log decisions in [docs/decisions.md](docs/decisions.md).
 - **Specs and plans go in `docs/plans/`** (this overrides skill defaults such as `docs/superpowers/...`).
-- **After the final submission, production is frozen:** no pushes to the deployed branch except critical fixes the owner approves (proposed, D-006).
+- **After the final submission, production is frozen:** no pushes to the deployed branch at all; the organizers allow no fixes after the deadline (D-006).
 
 ### Independent review protocol
 

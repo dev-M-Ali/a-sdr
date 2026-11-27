@@ -4,7 +4,7 @@
 
 **NOW:** M0 planning: write the M0 plan (stack decision included) for the owner's approval.
 **NEXT:** M0 tasks, once the plan is approved.
-**WAITING ON OWNER:** O-3 (accounts), O-4 (allowlist, once proposed), O-5 (theme), O-17 (freeze decision), O-20 (Pydantic AI plugin). O-2 comes with the M0 plan.
+**WAITING ON OWNER:** O-3 (accounts), O-4 (allowlist, once proposed), O-5 (theme), O-20 (Pydantic AI plugin). O-2 comes with the M0 plan.
 
 Update these three lines whenever a task starts or finishes.
 
@@ -29,8 +29,8 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-13 | Dummy sender email account; the judges' recipient address; check that SSI's mail filter delivers it | action | M2 | todo | [D-008](decisions.md#decisions), [OQ-2](decisions.md#open-questions) |
 | O-14 | Web-search provider (e.g. Tavily): account and key | action | M3 | todo | |
 | O-15 | Image approach for social posts | decision | M5 | todo | [OQ-4](decisions.md#open-questions) |
-| O-16 | Send the organizer questions | action | M2 (external APIs), M7 | todo | [List](decisions.md#questions-for-the-organizers) |
-| O-17 | Production freeze after the final submission | decision | M0 freeze mechanism, M7 | todo | D-006 (proposed) |
+| O-16 | Send the organizer questions | action | M0 (gateway format), M2 (judges' address) | todo | [List](decisions.md#questions-for-the-organizers) |
+| O-17 | Production freeze after the final submission | decision | M0 freeze mechanism, M7 | done | D-006: no pushes at all after submission |
 | O-19 | Timers mechanism and notification channel (Claude proposes options) | decision | M6 | todo | [OQ-6](decisions.md#open-questions) |
 | O-20 | Install the Pydantic AI plugin for Claude Code (`claude plugin install pydantic-ai@claude-plugins-official`; name from research, check it in the catalog). It keeps Claude on current v2 APIs | action | M0 agent code | todo | D-015; plugins change Claude's tooling, so the owner installs them |
 | O-18 | Confirm the registration email is the one used to submit | action | M7 | todo | Required by the portal |
@@ -41,14 +41,14 @@ One milestone at a time for agent work (D-003); each has one plan, approved by t
 
 | M | Goal | Rubric | Needs | Status | Plan |
 |---|---|---|---|---|---|
-| M0 | **Foundation.** Stack decision (including the memory store, OQ-7); a spend cap for M0 development calls; scaffold with build, typecheck, lint and tests; CI; `.env.example`; LiteLLM client with Pydantic AI (D-015); the remaining gateway checks ([hackathon.md](hackathon.md#gateway-test-results); the main test is done); deploy from the repo; smoke-test script against the live URL; production-branch and freeze mechanism (per O-17); UI shell with the theme | Technical, Presentation | O-2…O-5, O-17, O-20 | planning | |
+| M0 | **Foundation.** Stack decision (including the memory store, OQ-7); a spend cap for M0 development calls; scaffold with build, typecheck, lint and tests; CI; `.env.example`; LiteLLM client with Pydantic AI (D-015); the remaining gateway checks ([hackathon.md](hackathon.md#gateway-test-results); the main test is done); deploy from the repo; smoke-test script against the live URL; production-branch and freeze mechanism (D-006); UI shell with the theme | Technical, Presentation | O-2…O-5, O-20 | planning | |
 | M1 | **Main agent + Lead Finder (Email Scraper) + qualification check**, in slices, each deployed and checked live: **1a** main agent alone (goal → visible plan → events streamed to the UI); **1b** + Lead Finder with one real tool, handoff visible; **1c** + check step that can send work back; **1d** polish to the [Definition of done](workflow.md#5-definition-of-done) | Completeness, all | O-6…O-12 | todo | |
 | M2 | Emailer + email critic + send tool (D-008) | Completeness, Business value | O-13, O-16 | todo | |
 | M3 | Competitor Analyst | Business value, Creativity | O-14 | todo | |
 | M4 | Campaign Strategist (builds on the competitor analysis and memory) | Business value, Completeness | | todo | |
 | M5 | Social Media Creator | Presentation, Business value | O-15 | todo | |
 | M6 | Timers (a function, not an agent; demonstrable within one visit, OQ-6) | Completeness | | todo | |
-| M7 | Submission readiness: README, architecture diagram, presentation doc or slides (D-011), [rubric checklist](rubric.md#pre-submit-compliance-checklist), submission | All | O-16, O-17, O-18 | todo | |
+| M7 | Submission readiness: README, architecture diagram, presentation doc or slides (D-011), [rubric checklist](rubric.md#pre-submit-compliance-checklist), submission | All | O-16, O-18 | todo | |
 
 **Why M1 starts with the main agent:** every slice is a working, deployed app that can be checked on the live URL. 1a proves streaming and deploy; 1b proves tool calling through the gateway. The M1 plan may still build 1b's tool standalone first, as a task inside the slice.
 

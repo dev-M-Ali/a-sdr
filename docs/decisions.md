@@ -11,7 +11,7 @@ Log a decision when it settles something a future session might question, and in
 | D-003 | 2026-11-26 | One agent working end to end and polished before starting the next. | Judges' advice; Completeness rewards working flows over breadth. |
 | D-004 | 2026-11-26 | New agents' personalities and system prompts come from `/anthropic-skills:prompt-engineer`. | Owner's rule. |
 | D-005 | 2026-11-26 | Pre-kickoff work is docs, planning and account setup only; app code starts at kickoff (Fri 27 Nov 00:00 PKT). | Safest reading of the event's "build in one weekend". |
-| D-006 | 2026-11-26 | **(proposed; owner queue)** Production freeze after the final submission; only owner-approved critical fixes. | Judges use the live URL for weeks; changes alter what's scored and can look like post-deadline work. |
+| D-006 | 2026-11-26 | **Production freeze after the final submission: no pushes to the deployed branch at all**, not even critical fixes (settled 2026-11-28). | The organizers allow no fixes after the deadline, and judges use the live URL for weeks, so the app must be stable when we submit. |
 | D-007 | 2026-11-27 | No login and no user management: the app is open to anyone with the URL. | Event must-have: evaluators "open and use, with no login". Owner confirmed. |
 | D-008 | 2026-11-27 | The **Emailer agent** writes each email in full, every field included (recipient, subject, body, …), and sends it through a **real email-sending tool**. The tool is our own code, and we adapt it as needed. In the demo it sends from a dummy account the owner creates and redirects every email to one fixed SSI judges' address. That redirect is a code rule, not a prompt rule. Credentials and the recipient address live in env vars, never in the repo. | The agent does the real work and judges see real sends, but no cold email ever reaches a scraped lead from a public URL. |
 | D-009 | 2026-11-27 | Shared state across judges is accepted, **including shared writable memory**; no per-visitor workspaces. | Owner: fine for a demo. Reconfirmed after the caveat that one visitor's input can steer later runs ([research §10](research/agent-design.md#10-security-untrusted-content-and-outward-actions)). |
@@ -21,6 +21,7 @@ Log a decision when it settles something a future session might question, and in
 | D-013 | 2026-11-27 | **Working model v2.** Development runs through Remote Control of a local Claude Code session in Accept Edits mode, never auto or bypass. The owner approves one plan per milestone; tasks inside an approved plan run without stopping, and off-plan or risky work comes back. Every plan opens with a TL;DR and a high-level flow. Owner needs go to an owner queue ahead of time. No timeline in the docs, only the deadline. Code-quality gates and per-slice independent code review replace human diff review. Owner-only rules live in rubric.md; CLAUDE.md keeps Claude's side. Spec: [plans/2026-11-27-docs-restructure-design.md](plans/2026-11-27-docs-restructure-design.md). | The owner steers remotely while Claude does most of the development; per-task approvals would stall it, and unreviewed code needs automated gates. |
 | D-014 | 2026-11-27 | **Engineering rules adopted** ([engineering.md](engineering.md)): plan-then-execute orchestrated by code, with the main agent owning the chat; the system-prompt skeleton and constraints as input to `/anthropic-skills:prompt-engineer`; the research's 15 core rules, including grounding (vision principle 5); the gateway and API rules (unverified until the M0 gateway test); the default caps. Partly resolves OQ-12. | Separates binding rules from research so autonomous sessions know what they must follow. |
 | D-015 | 2026-11-28 | **Backend in Python; agents built with Pydantic AI** (exact version pinned), using its `AnthropicModel` pointed at the gateway's **Anthropic-format endpoint** (`<LITELLM_BASE_URL>/messages`), never the OpenAI-format one. Flow sequencing stays in plain async Python, not a framework graph. Fallback: the plain Anthropic SDK + Pydantic (same client and gateway settings). Gateway test results: [hackathon.md](hackathon.md#gateway-test-results). | The gateway test showed that the Anthropic format keeps Sonnet 5.5's thinking blocks intact through tool loops; OpenAI-format clients drop them. Pydantic AI's Anthropic client never forces a tool call (Sonnet 5.5 rejects that), and its validate-and-retry output covers the gateway's unreliable JSON mode. It also ships usage limits, typed streaming events and an evals kit. LangGraph needs workarounds for JSON output on Sonnet 5.5; the OpenAI Agents SDK and CrewAI convert to the OpenAI format internally. |
+| D-016 | 2026-11-28 | **External APIs with our own keys are allowed** (lead data, web search, email sending, image generation), on accounts the owner personally owns or SSI provides. **Never use client-provided Claude, Cursor or LLM keys**; all LLM calls go through our SSI LiteLLM key. | The organizers' rule: "use only SSI-provided or your personally owned tools". |
 
 ## Open questions
 
@@ -34,7 +35,7 @@ To settle:
 
 *Trigger:* before M1 slice 1b.
 
-**OQ-4 · Image generation for social posts.** The key offers only Claude Sonnet 5.5 and Haiku 5.5, so **no image model through LiteLLM**. Options: an external image API (separate key and cost; ask the organizers whether that's allowed) or another approach (templated graphics, stock images).
+**OQ-4 · Image generation for social posts.** The key offers only Claude Sonnet 5.5 and Haiku 5.5, so **no image model through LiteLLM**. Options: an external image API (allowed with our own key, D-016; separate cost) or another approach (templated graphics, stock images).
 *Trigger:* before the M5 plan.
 
 **OQ-6 · Timers on a stateless host, visible to judges.** Vercel has no background jobs or in-process timers, and free-plan cron is limited (verify the current limits). Options: an external scheduler service, a database-backed queue checked by cron or on page load, or another host.
@@ -80,8 +81,5 @@ If lead data (OQ-3) or the email setup (D-008) is blocked, start with Competitor
 ## Questions for the organizers
 
 Owner-queue O-16. The slides say: "Unsure? Ask the organizers first."
-1. Can we use external APIs with our own keys: image generation (required, since LiteLLM has no image model), lead scraping, web search and email sending? (OQ-3, OQ-4)
-2. Is pre-kickoff planning and documentation fine? (D-005)
-3. Are critical fixes allowed after the deadline while judging runs, given "app stays up" and "repo matches the app"? (D-006)
-4. Which SSI address should the demo send its emails to, and is that acceptable to them? (D-008)
-5. The guide says to call LiteLLM with the `openai` library. Is calling the same gateway, with our key, through its Anthropic-format endpoint (`/v1/messages`) fine? (D-015)
+1. Which SSI address should the demo send its emails to, and is that acceptable to them? (D-008)
+2. The guide says to call LiteLLM with the `openai` library. Is calling the same gateway, with our key, through its Anthropic-format endpoint (`/v1/messages`) fine? (D-015)

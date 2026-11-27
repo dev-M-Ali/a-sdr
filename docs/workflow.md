@@ -90,5 +90,5 @@ This is the only copy. A slice or feature is done when:
 
 - **Deploy only from the public repo** (filter: "public GitHub repo that matches the app"). Never deploy a local build that isn't pushed.
 - The URL is shared and submitted only at the end (D-010).
-- **Production freeze after the final submission** (proposed, D-006; owner queue): judges use the live URL for weeks, and a push to the deployed branch changes what they score and can look like post-deadline work. Only critical fixes the owner approves, ideally cleared with the organizers first. M0 decides the mechanism (a separate production branch or Vercel's Ignored Build Step).
+- **Production freeze after the final submission** (D-006): no pushes to the deployed branch at all, not even critical fixes; the organizers allow none after the deadline. So the app must be stable when we submit. M0 decides the mechanism (a separate production branch or Vercel's Ignored Build Step).
 - Until winners are announced (mid-December): check the LiteLLM budget and third-party credits weekly.
