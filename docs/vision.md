@@ -19,7 +19,7 @@ Prospecting, researching leads, writing personalized emails, keeping social chan
 
 - A **main agent** (the A-SDR) is what the user talks to. It plans the work and delegates to **specialist subagents**.
 - Subagents have distinct roles, use real tools/APIs, and hand results to each other, with a check or critic step where quality matters.
-- **Memory** (vector DBs or similar) holds the company profile, ideal customer, brand voice and past results, so later work builds on earlier work. Store: TBD.
+- **Memory** (vector DBs or similar) holds the company profile, ideal customer, brand voice and past results, so later work builds on earlier work. Store: Neon Postgres, no vector DB in v0 (D-019).
 - The UI shows the agents at work (see [ui.md](ui.md)).
 
 ## Capabilities

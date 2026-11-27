@@ -15,15 +15,15 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | ID | Item | Type | Blocks | Status | Details |
 |---|---|---|---|---|---|
 | O-1 | Put the LiteLLM values in `.env.local` (and later in the host's env vars). Claude never handles the values. | action | M0 gateway test | done | `.env.local` done 2026-11-28; host env vars at the M0 deploy. Names: [hackathon.md](hackathon.md#litellm) |
-| O-2 | Sign off the stack, including the memory store (comes with the M0 plan) | decision | M0 | todo | Decided: backend and agent framework (D-015), React + Vite on Vercel, backend on Render (D-017). Still open: memory store ([OQ-7](decisions.md#open-questions)) |
-| O-3 | Accounts ready: GitHub; Vercel Hobby (frontend) and Render free (backend), both linked to GitHub; Node 20+ and Python 3.12+; `git config` | action | M0 deploy | todo | D-017 |
+| O-2 | Sign off the stack, including the memory store (comes with the M0 plan) | decision | M0 | todo | All parts decided: backend and agent framework (D-015), React + Vite on Vercel and backend on Render (D-017), Neon Postgres memory (D-019). Signed off with the M0 plan |
+| O-3 | Accounts ready: GitHub; Vercel Hobby (frontend) and Render free (backend), both linked to GitHub; Neon free, with its connection string in `.env.local` and Render's env vars (Claude never handles the value); Node 20+ and Python 3.12+; `git config` | action | M0 deploy | todo | D-017, D-019 |
 | O-4 | Project permission allowlist: a narrow list of safe commands plus `defaultMode: acceptEdits` in a committed `.claude/settings.json` | decision | M0 (fewer remote prompts) | todo | Claude proposes the list; only the owner adds it ([hard rules](../CLAUDE.md#hard-rules)) |
 | O-5 | UI theme (colors, type, mood, references) | action | M0 UI shell | todo | Record in [ui.md](ui.md#theme) |
 | O-6 | Budget plan for the $25: dev vs. judging reserve, per-run caps, low-budget behaviour | decision | M1 plan | todo | [OQ-10](decisions.md#open-questions) |
 | O-7 | Differentiating angle | decision | M1 plan | todo | [OQ-8](decisions.md#open-questions) |
 | O-8 | Demo company | decision | M1 plan | todo | [OQ-9](decisions.md#open-questions) |
 | O-9 | Agent order (M1–M5 below) | decision | M1 plan | todo | [OQ-13](decisions.md#open-questions) |
-| O-10 | Research proposals not yet adopted: no vector DB in v0, starter cards auto-run, recorded-run fallback, build tiers, reference design as the M1 input, per-IP limiter | decision | M1 plan | todo | [OQ-12](decisions.md#open-questions) |
+| O-10 | Research proposals not yet adopted: starter cards auto-run, recorded-run fallback, build tiers, reference design as the M1 input, per-IP limiter | decision | M1 plan | todo | [OQ-12](decisions.md#open-questions) |
 | O-11 | Product principles 4, 6, 7 and the proposed non-goals in vision.md | decision | M1 plan | todo | [vision.md](vision.md#product-principles) |
 | O-12 | Lead data source; create the account and put its key in `.env.local` and Vercel | decision + action | M1 slice 1b | todo | [OQ-3](decisions.md#open-questions) |
 | O-13 | Dummy sender email account; the judges' recipient address; check that SSI's mail filter delivers it | action | M2 | todo | [D-008](decisions.md#decisions), [OQ-2](decisions.md#open-questions) |
@@ -42,7 +42,7 @@ One milestone at a time for agent work (D-003); each has one plan, approved by t
 
 | M | Goal | Rubric | Needs | Status | Plan |
 |---|---|---|---|---|---|
-| M0 | **Foundation.** Stack decision (including the memory store, OQ-7); a spend cap for M0 development calls; scaffold with build, typecheck, lint and tests; CI; `.env.example`; LiteLLM client with Pydantic AI (D-015); the remaining gateway checks ([hackathon.md](hackathon.md#gateway-test-results); the main test is done); deploy from the repo (Vercel + Render, D-017); smoke-test script against the live URL; production-branch and freeze mechanism (D-006), covering both hosts; UI shell with the theme and the backend wake-up loader | Technical, Presentation | O-2…O-5, O-20 | planning | |
+| M0 | **Foundation.** Stack sign-off (D-015, D-017, D-019); a spend cap for M0 development calls; scaffold with build, typecheck, lint and tests; CI; `.env.example`; LiteLLM client with Pydantic AI (D-015); the remaining gateway checks ([hackathon.md](hackathon.md#gateway-test-results); the main test is done); deploy from the repo (Vercel + Render, D-017); smoke-test script against the live URL; production-branch and freeze mechanism (D-006), covering both hosts; UI shell with the theme and the backend wake-up loader | Technical, Presentation | O-2…O-5, O-20 | planning | |
 | M1 | **Main agent + Lead Finder (Email Scraper) + qualification check**, in slices, each deployed and checked live: **1a** main agent alone (goal → visible plan → events streamed to the UI); **1b** + Lead Finder with one real tool, handoff visible; **1c** + check step that can send work back; **1d** polish to the [Definition of done](workflow.md#5-definition-of-done) | Completeness, all | O-6…O-12 | todo | |
 | M2 | Emailer + email critic + send tool (D-008) | Completeness, Business value | O-13, O-16 | todo | |
 | M3 | Competitor Analyst | Business value, Creativity | O-14 | todo | |
