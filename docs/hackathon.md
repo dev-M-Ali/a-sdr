@@ -17,7 +17,7 @@ Source: the organizers' updated kickoff slides ([official/](official/), local on
 | Languages | JavaScript/TypeScript (Next.js) or Python (FastAPI or Flask, e.g. with LangGraph). |
 | Agent frameworks | Optional. "Agents can be plain code"; LangGraph or the Vercel AI SDK are optional helpers. |
 | Models | Claude, through a personal **LiteLLM** key (SSI's OpenAI-compatible gateway, used via the `openai` library). Two models; see below. |
-| Hosting | Vercel recommended (free Hobby plan, auto-deploy on push to `main`). **Any public host works** (confirmed in the slides); the host is chosen in M0. Streamlit/Gradio only on hosts that support them (not Vercel). |
+| Hosting | Vercel recommended (free Hobby plan, auto-deploy on push to `main`). **Any public host works** (confirmed in the slides). Ours: Vercel (frontend) + Render (backend), D-017. Streamlit/Gradio only on hosts that support them (not Vercel). |
 
 ### LiteLLM
 
@@ -33,7 +33,7 @@ From the kickoff slides unless noted:
 - Env vars from the guide: `LITELLM_BASE_URL` (ends in `/v1`), `LITELLM_API_KEY` (`sk-…`), `LITELLM_MODEL`. The guide assumes one model. With two models we need a second variable; names are decided in M0.
 - Keep the values exactly as sent, including the `/v1`.
 - Check access (the owner runs this, since it uses the key) with `curl.exe <LITELLM_BASE_URL>/models -H "Authorization: Bearer <LITELLM_API_KEY>"` (use `curl.exe` in PowerShell). Claude runs gateway tests only through a script that reads the env vars by name and never prints them. It lists model **names** only; the behaviour is in the test results below.
-- Secrecy rules: [CLAUDE.md](../CLAUDE.md#hard-rules). Slides: "A key in the repo can take your entry out of the running." Anything named `NEXT_PUBLIC_*` is shipped to every visitor's browser.
+- Secrecy rules: [CLAUDE.md](../CLAUDE.md#hard-rules). Slides: "A key in the repo can take your entry out of the running." Anything named `NEXT_PUBLIC_*` is shipped to every visitor's browser; with Vite (D-017) the same applies to `VITE_*`.
 - Anyone who finds the URL spends our budget. The organizers suggest "a simple passcode box in front of your app" as a stretch goal. We add no gate (D-007); the URL stays private until submission (D-010).
 
 ### Gateway test results
@@ -68,7 +68,7 @@ Run on 2026-11-28 by the owner, with curl and the `.env.local` values; it cost w
 
 ## Platform limits
 
-From the event guide, for Vercel's free plan (other hosts have different limits). They shape the architecture (scheduler, memory, long agent chains). The $25 budget and 60 requests/min (above) apply on any host.
+From the event guide, for Vercel's free plan (other hosts have different limits). Our backend runs on Render (D-017), so the request-time row applies only to the frontend; Render's free-tier limits are in D-017. They shape the architecture (scheduler, memory, long agent chains). The $25 budget and 60 requests/min (above) apply on any host.
 
 | Limit | Impact on A-SDR | Mitigation (organizers' advice) |
 |---|---|---|

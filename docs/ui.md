@@ -17,6 +17,14 @@
 8. **Desktop-first, tablet and mobile safe.** Judges will most likely use a laptop, but nothing may break on smaller screens.
 9. **One consistent visual system.** The same tokens, components and tone everywhere.
 
+## Backend wake-up
+
+The backend sleeps on Render's free tier when idle ([D-017](decisions.md#decisions)), so the frontend handles a cold backend:
+- On page open, ping `/health` in the background, before the visitor clicks anything.
+- Treat any failure as "waking up": while the service starts, Render's own proxy answers, often without CORS headers, so the browser sees a network error rather than a clean status.
+- Retry with a short per-try timeout (~5 s) every few seconds; after ~90 s, show a friendly "try again".
+- While waking, show a loader that says what is happening and roughly how long it takes; disable the run actions until `/health` answers.
+
 ## Proposals (the owner decides)
 
 **Live agent reasoning** (proposed 2026-11-28; serves Presentation and Completeness). Next to each agent's step, show a short summary of its thinking as it works.

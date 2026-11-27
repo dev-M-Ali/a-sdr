@@ -55,7 +55,8 @@ Run this before the submission. Items marked **[F]** also apply to each finished
 - [ ] Production URL (on Vercel, the short `<name>.vercel.app`, not a per-deployment link) opens in a private/incognito window with **no login**.
 - [ ] **[F]** The main flow works end to end there, on the deployed build.
 - [ ] **[F]** No crash paths: no input, API failure, rate limit (60/min) or exhausted budget can take the app down or leave a dead screen.
-- [ ] Latest deployment is live and healthy.
+- [ ] Latest deployment is live and healthy, on both hosts (D-017).
+- [ ] Keep-alive pinger running (O-21): its history shows `/health` succeeding every ~10 min.
 - [ ] A first-time visitor understands what A-SDR does and what to click within ~10 seconds.
 - [ ] Sample or seeded inputs let a judge try it without preparing anything, with the seeded demo data intact (D-009).
 
@@ -69,7 +70,7 @@ Run this before the submission. Items marked **[F]** also apply to each finished
 
 **Technical execution and safety**
 - [ ] Search the repo and its git history for `sk-` and other key patterns: nothing found. `.env*` files are in `.gitignore`.
-- [ ] **[F]** LiteLLM (and every third-party API key) is used only in server code; no secret in any `NEXT_PUBLIC_*` variable. The base URL is in env vars, not the repo.
+- [ ] **[F]** LiteLLM (and every third-party API key) is used only in server code; no secret in any `VITE_*` variable (shipped to the browser). The base URL is in env vars, not the repo.
 - [ ] **[F]** Loops and agent rounds are capped; rate-limit errors retry with backoff.
 - [ ] **[F]** No request exceeds the host's time limit; long runs show progress.
 - [ ] **[F]** Errors show a friendly message, never a stack trace or a blank screen.
