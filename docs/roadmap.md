@@ -4,7 +4,7 @@
 
 **NOW:** M0 planning: write the M0 plan (stack decision included) for the owner's approval.
 **NEXT:** M0 tasks, once the plan is approved.
-**WAITING ON OWNER:** O-3 (accounts), O-4 (allowlist, once proposed), O-5 (theme), O-20 (Pydantic AI plugin). O-2 comes with the M0 plan.
+**WAITING ON OWNER:** O-3 (accounts), O-4 (allowlist, once proposed), O-16 (organizer questions). O-2 comes with the M0 plan.
 
 Update these three lines whenever a task starts or finishes.
 
@@ -18,7 +18,7 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-2 | Sign off the stack, including the memory store (comes with the M0 plan) | decision | M0 | todo | All parts decided: backend and agent framework (D-015), React + Vite on Vercel and backend on Render (D-017), Neon Postgres memory (D-019). Signed off with the M0 plan |
 | O-3 | Accounts ready: GitHub; Vercel Hobby (frontend) and Render free (backend), both linked to GitHub; Neon free, with its connection string in `.env.local` and Render's env vars (Claude never handles the value); Node 20+ and Python 3.12+; `git config` | action | M0 deploy | todo | D-017, D-019 |
 | O-4 | Project permission allowlist: a narrow list of safe commands plus `defaultMode: acceptEdits` in a committed `.claude/settings.json` | decision | M0 (fewer remote prompts) | todo | Claude proposes the list; only the owner adds it ([hard rules](../CLAUDE.md#hard-rules)) |
-| O-5 | UI theme (colors, type, mood, references) | action | M0 UI shell | todo | Record in [ui.md](ui.md#theme) |
+| O-5 | UI theme (colors, type, mood, references) | action | M0 UI shell | done | Sage, D-021; tokens in [ui.md](ui.md#theme) |
 | O-6 | Budget plan for the $25: dev vs. judging reserve, per-run caps, low-budget behaviour | decision | M1 plan | todo | [OQ-10](decisions.md#open-questions) |
 | O-7 | Differentiating angle | decision | M1 plan | todo | [OQ-8](decisions.md#open-questions) |
 | O-8 | Demo company | decision | M1 plan | todo | [OQ-9](decisions.md#open-questions) |
@@ -32,7 +32,7 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-16 | Send the organizer questions | action | M0 (gateway format), M2 (judges' address) | todo | [List](decisions.md#questions-for-the-organizers) |
 | O-17 | Production freeze after the final submission | decision | M0 freeze mechanism, M7 | done | D-006: no pushes at all after submission |
 | O-19 | Timers mechanism and notification channel (Claude proposes options) | decision | M6 | todo | [OQ-6](decisions.md#open-questions) |
-| O-20 | Install the Pydantic AI plugin for Claude Code (`claude plugin install pydantic-ai@claude-plugins-official`; name from research, check it in the catalog). It keeps Claude on current v2 APIs | action | M0 agent code | todo | D-015; plugins change Claude's tooling, so the owner installs them |
+| O-20 | Install the Pydantic AI plugin for Claude Code (`claude plugin install pydantic-ai@claude-plugins-official`; name from research, check it in the catalog). It keeps Claude on current v2 APIs | action | M0 agent code | done | D-015; plugins change Claude's tooling, so the owner installs them. Installed 2026-11-28 |
 | O-21 | Keep-alive pinger: a cron-job.org account and a job calling the backend's `/health` every ~10 min. **Set up last, on the final day** (owner's choice) | action | M7 | todo | D-017; Claude gives the exact URL and settings |
 | O-18 | Confirm the registration email is the one used to submit | action | M7 | todo | Required by the portal |
 
