@@ -17,6 +17,15 @@
 8. **Desktop-first, tablet and mobile safe.** Judges will most likely use a laptop, but nothing may break on smaller screens.
 9. **One consistent visual system.** The same tokens, components and tone everywhere.
 
+## Proposals (the owner decides)
+
+**Live agent reasoning** (proposed 2026-11-28; serves Presentation and Completeness). Next to each agent's step, show a short summary of its thinking as it works.
+- **Costs no extra LLM call.** With `thinking: {type: "adaptive", display: "summarized"}`, the summary comes back in the same response as the answer, and when we stream it arrives first ([gateway test](hackathon.md#gateway-test-results)).
+- **Easy steps have no reasoning to show:** the model skips thinking when the next step is obvious. Show those steps' status instead.
+- **It will mostly show Sonnet's steps.** Haiku 5.5 thinks too (its default effort is `medium`), but on our simple Haiku steps it usually doesn't. Its summaries are untested through the gateway.
+- **Budget trade-off:** lower effort means shorter summaries or none.
+- **Agent notes, not facts:** a summary can repeat text from a web page the agent read. Render it as plain text, labelled as the agent's reasoning.
+
 ## Theme
 
 **TBD: the owner will provide a rough theme.** Record it here (colors, typography, mood, references) when it arrives; it becomes the source of truth for all UI work.
