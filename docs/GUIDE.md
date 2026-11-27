@@ -10,7 +10,7 @@ Routes you to the **minimum** set of docs a task needs. Read [roadmap.md](roadma
 | [engineering.md](engineering.md) | **Binding** rules for building agents: orchestration, models, gateway rules, tools, critics, caps, security, memory, prompts, evals | Any agent, prompt, tool or LLM-call work |
 | [workflow.md](workflow.md) | Planning and approval, reviewer template, building an agent, **Definition of done**, parallel sessions, deploy and freeze | Planning; spawning a reviewer; before calling anything done; working in parallel |
 | [rubric.md](rubric.md) | Scoring rubric, pass/fail filter, pre-submit checklist | Writing or reviewing a plan; before calling a feature done; before submitting |
-| [hackathon.md](hackathon.md) | LiteLLM (models, budget, env vars), gateway test checklist, host limits, deploy notes, submission | Env vars, hosting, timeouts, long-running work, the gateway test, submitting |
+| [hackathon.md](hackathon.md) | LiteLLM (models, budget, env vars), gateway test results, host limits, deploy notes, submission | Env vars, hosting, timeouts, long-running work, the gateway test, submitting |
 | [vision.md](vision.md) | What A-SDR is, who it's for, capabilities, principles, non-goals | Any product or feature question; before designing an agent |
 | [ui.md](ui.md) | UI principles, theme, per-screen checklist | Any UI work |
 | [decisions.md](decisions.md) | Decision log; context for open questions | Before reopening a settled question; when logging a decision |

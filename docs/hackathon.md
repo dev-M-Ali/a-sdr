@@ -32,37 +32,39 @@ From the kickoff slides unless noted:
 
 - Env vars from the guide: `LITELLM_BASE_URL` (ends in `/v1`), `LITELLM_API_KEY` (`sk-…`), `LITELLM_MODEL`. The guide assumes one model. With two models we need a second variable; names are decided in M0.
 - Keep the values exactly as sent, including the `/v1`.
-- Check access (the owner runs this, since it uses the key) with `curl.exe <LITELLM_BASE_URL>/models -H "Authorization: Bearer <LITELLM_API_KEY>"` (use `curl.exe` in PowerShell). Claude runs gateway tests only through a script that reads the env vars by name and never prints them. It lists model **names** only; confirm the exact IDs and the behaviour with the test-call checklist below.
+- Check access (the owner runs this, since it uses the key) with `curl.exe <LITELLM_BASE_URL>/models -H "Authorization: Bearer <LITELLM_API_KEY>"` (use `curl.exe` in PowerShell). Claude runs gateway tests only through a script that reads the env vars by name and never prints them. It lists model **names** only; the behaviour is in the test results below.
 - Secrecy rules: [CLAUDE.md](../CLAUDE.md#hard-rules). Slides: "A key in the repo can take your entry out of the running." Anything named `NEXT_PUBLIC_*` is shipped to every visitor's browser.
 - Anyone who finds the URL spends our budget. The organizers suggest "a simple passcode box in front of your app" as a stretch goal. We add no gate (D-007); the URL stays private until submission (D-010).
 
-### First test call checklist
+### Gateway test results
 
-An M0 task, run once the owner has put the values in `.env.local` (owner queue O-1), by a script that reads env vars by name and never prints the key or base URL. It spends the $25: use Haiku except for items that need Sonnet, and stay within the M0 spend cap. Items marked **[B]** block the agent design; the others can wait. The results rewrite [engineering.md's gateway rules](engineering.md#gateway-and-api-rules). Background: [research §4 and §6](research/agent-design.md#6-structured-outputs-and-the-litellm-gateway).
+Run on 2026-11-28 by the owner, with curl and the `.env.local` values; it cost well under $0.20. The results rewrote [engineering.md's gateway rules](engineering.md#gateway-and-api-rules) and decided the framework (D-015).
 
-1. **[B]** Which model `LITELLM_MODEL` really is: check `/models` and the `model` field in a response.
-2. **[B]** `tools` + `tool_choice: "auto"`:
-   - `tool_calls` are returned, with arguments that parse as JSON and `finish_reason: "tool_calls"`;
-   - a full round trip works (`role: "tool"` reply → the model continues).
-3. **[B]** A 3-step tool loop, run twice:
-   - once echoing each assistant message exactly as returned;
-   - once rebuilding it from `content` + `tool_calls`.
-   - Does the rebuilt version 400 (thinking blocks lost)? Which thinking fields does LiteLLM return?
-4. **[B]** `tool_choice: "required"` and a named function: do they return a 400 (expected on Sonnet 5.5 / Opus 5.5)?
-5. **[B]** `response_format` json_schema, alone and together with `tools`: does valid JSON arrive in `content`, with no stray `json_tool_call`?
-6. **[B]** Effort:
-   - Does `reasoning_effort` work, or does it map to `budget_tokens` (a 400 on 5.5 models)?
-   - Can `output_config.effort` pass through `extra_body`?
-   - Measure latency and output tokens at the default effort and at `low`.
-7. **[B]** Without `max_tokens`, does a long JSON answer end with `finish_reason: "length"`?
-8. **[B]** Token usage per call, and the shapes of the budget and rate-limit errors (for the fatal vs retryable split). Check that error bodies don't echo the key or the base URL into anything public.
-9. Two independent lookups in one prompt: do parallel calls appear? Is `parallel_tool_calls: false` honoured?
-10. Is `strict: true` enforced? Tempt the model with an off-enum value.
-11. Streamed vs non-streamed tool arguments: are they identical?
-12. `temperature` or another unsupported parameter: silently dropped or an error? (We don't send them anyway.)
-13. A schema field named `reasoning`: refusal? How is it mapped (`finish_reason`, `content_filter`)?
-14. Is `cache_control` honoured? Check the cached-token usage on a repeated prefix of at least 4,096 tokens.
-15. Is `/embeddings` available? Is `retry-after` passed through?
+**How the gateway works**
+- Besides the OpenAI format, it serves the **Anthropic format** at `<LITELLM_BASE_URL>/messages` (header `x-api-key`, same key). We use that (D-015). The Anthropic SDK adds `/v1/messages` itself, so its base URL is `LITELLM_BASE_URL` without the trailing `/v1`.
+- Behind LiteLLM, **Claude runs on AWS Bedrock**; LiteLLM translates our requests. `claude-haiku` is Haiku 5.5.
+- Non-streamed responses report the alias as `model`. The streamed `message_start` event reports an **internal AWS identifier** instead, which must never reach the browser ([Security](engineering.md#security)).
+- Features that exist only on Anthropic's own API (built-in web search and fetch, the Files API, server-side fallbacks) are probably unavailable on this route. Untested; we don't plan to use them.
+
+| Check | Result |
+|---|---|
+| Anthropic-format call | ✅ Works |
+| `output_config.effort` | ✅ Reaches the model: an invalid value is rejected upstream, and `low` works |
+| `thinking` setting | ✅ Reaches the model: `disabled` returns a 400 on Sonnet 5.5, as documented |
+| Forced `tool_choice` (`any`) on Sonnet 5.5 | 400, as documented |
+| Parallel tool calls, two-turn loop | ✅ Two `tool_use` blocks, then the final answer |
+| Thinking in a tool loop | ✅ Thinking blocks (summary + signature) come back; sent back unchanged, the model uses them. **A damaged block is dropped silently** (no error): the model thinks again, at about 5× the output tokens |
+| Adaptive thinking | Skips thinking on easy steps even at `high` effort. `display: "summarized"` returns a readable summary |
+| JSON output (`output_config.format`) | Haiku: pure JSON. Sonnet 5.5: schema-shaped JSON inside a ```` ```json ```` fence, so **not guaranteed** |
+| Streaming | ✅ Standard Anthropic events, about 4 tokens per chunk |
+| Error bodies | `{"error":{"message":"<provider message>…","code":"400"}}`, with no key or base URL in them |
+| Latency (short steps) | Haiku 1–2.5 s; Sonnet 1.5–2.5 s, about 5 s when it thinks at `high` |
+
+**Still to check in M0** (not blocking):
+- the shapes of the rate-limit (429) and budget errors, and whether `retry-after` is passed through;
+- whether `cache_control` produces cached-token usage on a repeated prefix;
+- whether `strict: true` on tools is enforced;
+- whether an output field named `reasoning` triggers a refusal.
 
 ## Platform limits
 

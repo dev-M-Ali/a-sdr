@@ -74,7 +74,7 @@ The reviewer must form its own judgment: two earlier review passes missed an iss
 
 ## Stack at a glance
 
-**TBD (M0).** Models go through the organizers' LiteLLM gateway (OpenAI-compatible API, required): `claude-sonnet-5-5` (planning, reasoning, tool use) and `claude-haiku` (Haiku 5.5: fast and cheap, for simple steps), with no image model. Next.js or Python (FastAPI/Flask) are the recommended options; Vercel is recommended, and any public host works. Host limits that shape the design: [docs/hackathon.md](docs/hackathon.md#platform-limits). M0 adds the commands (build, test, lint, smoke test) here.
+**Backend: Python; agents built with Pydantic AI**, calling the gateway in the Anthropic format (D-015). The rest is TBD (M0). Models go through the organizers' LiteLLM gateway (required; it runs Claude on AWS Bedrock): `claude-sonnet-5-5` (planning, reasoning, tool use) and `claude-haiku` (Haiku 5.5: fast and cheap, for simple steps), with no image model. Next.js or Python (FastAPI/Flask) are the recommended options; Vercel is recommended, and any public host works. Host limits that shape the design: [docs/hackathon.md](docs/hackathon.md#platform-limits). M0 adds the commands (build, test, lint, smoke test) here.
 
 ## Repo layout
 

@@ -7,7 +7,7 @@
 **Related docs.**
 - Evidence and source list: [agent-design-sources.md](agent-design-sources.md). Keys like `[BEA]` point there.
 - Proposed A-SDR design that applies these rules: [reference-design.md](reference-design.md).
-- Gateway test checklist: [hackathon.md](../hackathon.md#first-test-call-checklist).
+- Gateway test checklist: [hackathon.md](../hackathon.md#gateway-test-results).
 
 **How to use it.** Read §0 before any agent work, then the sections your task touches. Fast-moving facts (model behaviour, LiteLLM, Vercel, free tiers) were checked on 2026-11-26/27. Re-check them, and test them through our own gateway.
 
@@ -333,7 +333,7 @@ The tool returns "10 of 37 shown; narrow business_type for more", then one line 
   - **`drop_params`** silently removes unsupported parameters; without it you get an error.
   - **Every tool call needs a tool result in history.**
   - **Streamed tool arguments** had a parse bug, fixed 7 Nov 2026; behaviour depends on the organizers' version.
-  - Only the [gateway test](../hackathon.md#first-test-call-checklist) settles any of this.
+  - Only the [gateway test](../hackathon.md#gateway-test-results) settles any of this.
 
 ## 7. Verification: critics, judges and grounding
 
@@ -587,7 +587,7 @@ These are inputs only; the owner decides ([decisions.md](../decisions.md)).
 **Open questions:**
 - **OQ-2 (sending):** draft-first plus an allow-listed or sandbox recipient. On a no-login app, the recipient control matters more than the approval click (§10).
 - **OQ-3 (lead data):** cap paid refines and cache queries (§5). Seed data made up or masked (§9).
-- **OQ-5 (tool calling):** the [gateway test](../hackathon.md#first-test-call-checklist). Code-driven tool use and the JSON-action fallback sit behind one interface (§5).
+- **OQ-5 (tool calling):** the [gateway test](../hackathon.md#gateway-test-results). Code-driven tool use and the JSON-action fallback sit behind one interface (§5).
 - **OQ-7 (memory store):** JSON documents in Postgres (Neon) or Redis (Upstash); avoid free tiers that pause (§8).
 - **OQ-8 (angle):** visible claim-by-claim verification is a ready-made "trust layer" (§7, §11).
 - **OQ-10 (budget):** derive the per-run budget, eval reserve and live caps from the spend cap. Mind Vercel's 30-day lockout (§9).

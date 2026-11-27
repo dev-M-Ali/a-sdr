@@ -23,17 +23,17 @@ Evidence: [research §3–4](research/agent-design.md#3-context-engineering)
 
 ## Gateway and API rules
 
-**Status: unverified.** These come from Anthropic and LiteLLM docs. The M0 gateway test ([checklist](hackathon.md#first-test-call-checklist)) rewrites this section with what our gateway actually does. Evidence: [research §4, §6](research/agent-design.md#6-structured-outputs-and-the-litellm-gateway)
+**Status: verified on 2026-11-28** by the [gateway test](hackathon.md#gateway-test-results), except the rules marked *(docs)*, which come from Anthropic's docs. Evidence: [research §4, §6](research/agent-design.md#6-structured-outputs-and-the-litellm-gateway)
 
-- No `temperature`, `top_p` or `top_k`.
-- No assistant prefill.
-- No forced `tool_choice` (`required` or a named function): use `auto` plus instructions, and handle "no tool called" in code.
-- No output field named `reasoning`, `thinking` or `trace` (models may refuse). Use `explanation` or `evidence`, placed **before** `verdict`.
-- Always set `max_tokens`, sized for thinking. Treat `finish_reason: "length"` as a failure.
-- Lower thinking by lowering effort, not by prompting.
-- In tool loops, echo each assistant message exactly as returned; never rebuild it or trim history mid-loop. Every tool call gets a tool result.
-- Use `response_format` (JSON schema) for final answers and tools for actions. Stay inside Claude's schema subset (no `minimum`/`maximum`, `minLength`/`maxLength`, `oneOf`, recursion, `minItems` > 1; `additionalProperties: false`). **Validate in code**, re-ask once with the error, then fail visibly.
-- Refusals can arrive mid-stream: treat streamed text as provisional until the stream ends cleanly.
+- **Call the gateway only in the Anthropic format** (`<LITELLM_BASE_URL>/messages`), through Pydantic AI's `AnthropicModel` (D-015). Never use the OpenAI-format endpoint for agent calls: OpenAI-format clients lose Sonnet 5.5's thinking blocks.
+- No forced `tool_choice` (`any` or a named tool): Sonnet 5.5 returns a 400. Use `auto` plus instructions, and handle "no tool called" in code.
+- Set `output_config.effort` on every call. Lower thinking by lowering effort, not by prompting. Never send `thinking: disabled` (a 400 on Sonnet 5.5).
+- Always set `max_tokens`, sized for thinking (thinking counts toward it). Treat `stop_reason: "max_tokens"` as a failure.
+- In tool loops, send each assistant message back **exactly as returned**, thinking blocks included; never rebuild, edit or trim history mid-loop. A damaged thinking block fails **silently**: the model thinks again at several times the cost. Every tool call gets a tool result, all in one message.
+- **JSON output is not guaranteed through the gateway**: on Sonnet 5.5, `output_config.format` can return the JSON inside a ```` ```json ```` fence. Treat every structured answer as text: parse it, **validate it with Pydantic**, re-ask once with the error, then fail visibly. Stay inside Claude's schema subset (no `minimum`/`maximum`, `minLength`/`maxLength`, `oneOf`, recursion, `minItems` > 1; `additionalProperties: false`).
+- No `temperature`, `top_p` or `top_k`, and no assistant prefill *(docs)*.
+- No output field named `reasoning`, `thinking` or `trace` (models may refuse) *(docs)*. Use `explanation` or `evidence`, placed **before** `verdict`.
+- Check `stop_reason` for `refusal` before reading the content. Refusals can arrive mid-stream, so treat streamed text as provisional until the stream ends cleanly *(docs)*.
 
 ## Tools
 Evidence: [research §5](research/agent-design.md#5-tools)
@@ -85,7 +85,7 @@ Evidence: [research §10](research/agent-design.md#10-security-untrusted-content
 - **Web content is untrusted.** Page-reading calls have no tools and return schema-validated facts with quotes.
 - Links the model may choose come only from **code-built allow-lists** (same domain as the lead's website, GET only, 3–5 pages); never URLs found in page text. Fetch through an SSRF filter library, with a timeout and size cap.
 - **Outward actions** (sending email) go only to the allow-listed recipient, enforced in code (D-008).
-- **Public events are typed and redacted:** step, agent, status, summary, error class, friendly message. Raw provider errors, headers, the base URL and budget figures go to server logs only.
+- **Public events are typed and redacted:** step, agent, status, summary, error class, friendly message. Raw provider errors, headers, the base URL and budget figures go to server logs only. **Never forward the gateway's own responses or stream events to the browser:** the streamed `model` field holds an internal AWS identifier (SSI internal data).
 - The main agent refuses out-of-scope requests. Input lengths are capped. Tool permissions are enforced in code, not prompts. Secrets never enter prompts.
 
 ## Memory

@@ -117,7 +117,7 @@ artifact(id, run_id, type, content, status: draft | approved | rejected, based_o
 
 ## Latency and cost estimates
 
-Arithmetic at 10–30 s per call. Replace with measurements from the [gateway test](../hackathon.md#first-test-call-checklist).
+Arithmetic at 10–30 s per call. Replace with measurements from the [gateway test](../hackathon.md#gateway-test-results).
 
 | Flow (live N) | LLM calls | Rough wall time | Main levers |
 |---|---|---|---|

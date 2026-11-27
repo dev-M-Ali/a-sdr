@@ -4,7 +4,7 @@
 
 **NOW:** M0 planning: write the M0 plan (stack decision included) for the owner's approval.
 **NEXT:** M0 tasks, once the plan is approved.
-**WAITING ON OWNER:** O-1 (LiteLLM values), O-3 (accounts), O-4 (allowlist, once proposed), O-5 (theme), O-17 (freeze decision). O-2 comes with the M0 plan.
+**WAITING ON OWNER:** O-3 (accounts), O-4 (allowlist, once proposed), O-5 (theme), O-17 (freeze decision), O-20 (Pydantic AI plugin). O-2 comes with the M0 plan.
 
 Update these three lines whenever a task starts or finishes.
 
@@ -14,8 +14,8 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 
 | ID | Item | Type | Blocks | Status | Details |
 |---|---|---|---|---|---|
-| O-1 | Put the LiteLLM values in `.env.local` (and later in the host's env vars). Claude never handles the values. | action | M0 gateway test | todo | Values arrive by email. Names: [hackathon.md](hackathon.md#litellm) |
-| O-2 | Sign off the stack, including the memory store (comes with the M0 plan) | decision | M0 | todo | [OQ-7](decisions.md#open-questions) |
+| O-1 | Put the LiteLLM values in `.env.local` (and later in the host's env vars). Claude never handles the values. | action | M0 gateway test | done | `.env.local` done 2026-11-28; host env vars at the M0 deploy. Names: [hackathon.md](hackathon.md#litellm) |
+| O-2 | Sign off the stack, including the memory store (comes with the M0 plan) | decision | M0 | todo | Backend and agent framework decided (D-015); still open: frontend, host, memory store ([OQ-7](decisions.md#open-questions)) |
 | O-3 | Accounts ready: GitHub, a hosting account linked to GitHub (Vercel Hobby if chosen), Node 20+ or Python 3.12+, `git config` | action | M0 deploy | todo | |
 | O-4 | Project permission allowlist: a narrow list of safe commands plus `defaultMode: acceptEdits` in a committed `.claude/settings.json` | decision | M0 (fewer remote prompts) | todo | Claude proposes the list; only the owner adds it ([hard rules](../CLAUDE.md#hard-rules)) |
 | O-5 | UI theme (colors, type, mood, references) | action | M0 UI shell | todo | Record in [ui.md](ui.md#theme) |
@@ -32,6 +32,7 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-16 | Send the organizer questions | action | M2 (external APIs), M7 | todo | [List](decisions.md#questions-for-the-organizers) |
 | O-17 | Production freeze after the final submission | decision | M0 freeze mechanism, M7 | todo | D-006 (proposed) |
 | O-19 | Timers mechanism and notification channel (Claude proposes options) | decision | M6 | todo | [OQ-6](decisions.md#open-questions) |
+| O-20 | Install the Pydantic AI plugin for Claude Code (`claude plugin install pydantic-ai@claude-plugins-official`; name from research, check it in the catalog). It keeps Claude on current v2 APIs | action | M0 agent code | todo | D-015; plugins change Claude's tooling, so the owner installs them |
 | O-18 | Confirm the registration email is the one used to submit | action | M7 | todo | Required by the portal |
 
 ## Milestones
@@ -40,7 +41,7 @@ One milestone at a time for agent work (D-003); each has one plan, approved by t
 
 | M | Goal | Rubric | Needs | Status | Plan |
 |---|---|---|---|---|---|
-| M0 | **Foundation.** Stack decision (including the memory store, OQ-7); a spend cap for M0 development calls; scaffold with build, typecheck, lint and tests; CI; `.env.example`; LiteLLM client; gateway test (results rewrite [engineering.md](engineering.md#gateway-and-api-rules)); deploy from the repo; smoke-test script against the live URL; production-branch and freeze mechanism (per O-17); UI shell with the theme | Technical, Presentation | O-1…O-5, O-17 | planning | |
+| M0 | **Foundation.** Stack decision (including the memory store, OQ-7); a spend cap for M0 development calls; scaffold with build, typecheck, lint and tests; CI; `.env.example`; LiteLLM client with Pydantic AI (D-015); the remaining gateway checks ([hackathon.md](hackathon.md#gateway-test-results); the main test is done); deploy from the repo; smoke-test script against the live URL; production-branch and freeze mechanism (per O-17); UI shell with the theme | Technical, Presentation | O-2…O-5, O-17, O-20 | planning | |
 | M1 | **Main agent + Lead Finder (Email Scraper) + qualification check**, in slices, each deployed and checked live: **1a** main agent alone (goal → visible plan → events streamed to the UI); **1b** + Lead Finder with one real tool, handoff visible; **1c** + check step that can send work back; **1d** polish to the [Definition of done](workflow.md#5-definition-of-done) | Completeness, all | O-6…O-12 | todo | |
 | M2 | Emailer + email critic + send tool (D-008) | Completeness, Business value | O-13, O-16 | todo | |
 | M3 | Competitor Analyst | Business value, Creativity | O-14 | todo | |
