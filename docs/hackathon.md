@@ -105,6 +105,8 @@ From the event guide, for Vercel's free plan (other hosts have different limits)
   4. **Render again:** set `FRONTEND_ORIGINS` to `https://<name>.vercel.app` (no trailing slash) and save; Render redeploys.
   5. **Smoke test**, from `backend/`: `uv run python scripts/smoke.py --frontend https://<name>.vercel.app --backend https://<service>.onrender.com`. Every check must pass.
   6. Open the Vercel URL in a private window: the shell loads with no login and the wake-up banner turns into "Connected". Then sign off M0. Don't write the live URLs into the repo until M9 (D-028).
+- **`render.yaml` changes reach Render through the Blueprint**, not the git push alone: after a push that changes it (M1 added `TAVILY_API_KEY` and a graceful-shutdown flag on the start command), open the Blueprint in Render and apply the sync; a new `sync: false` variable then asks for its value there.
+- **Client IP for the visitor limits (D-045):** the backend reads `CF-Connecting-IP`, then `True-Client-IP`, then the leftmost `X-Forwarded-For`. Render's own docs don't say which it sets. A log line per run request names the header used and a salted key (never the address), so a forged header shows up as a changing key (checked in M1-T7).
 - **Changing an env var requires a redeploy.** A wrong `MODEL_*` value fails the Render deploy at start-up while the previous version keeps serving, so check the deploy's events after changing one.
 - Debugging: build failures in Deployments → Build Logs; runtime errors in the Logs tab (`console.error` / `print`).
 - `npm run build` locally reproduces Vercel build errors.

@@ -13,6 +13,14 @@ and shows every agent's steps as it works. Built for SSI's Agent-A-Thon 2026.
 
 Listed as each one ships (plan: [roadmap](docs/roadmap.md#milestones)).
 
+- **A main agent you can chat with:** A-SDR, SSI's AI sales development rep, plans its work
+  and answers in a live, streamed conversation. Its plan and progress show on an
+  "Agents at work" panel next to the chat.
+- **Runs that survive a refresh:** each run happens on the server and every step is saved, so
+  reloading the page, or opening the chat on another screen, replays it and keeps following.
+- **Shared chat history:** a sidebar lists every visitor's chats.
+- **Fair use built in:** per-browser and per-network run limits, a daily cap and a budget floor
+  keep the live demo running for everyone.
 - **No login, no frozen screen:** the app explains its own cold start while the backend wakes up.
 - **Secrets stay server-side:** every key lives in host settings, logs redact them, and a
   secret-scan script checks the repo and its full history.

@@ -102,11 +102,15 @@ docs/agents/         one contract doc per agent (+ template)
 docs/plans/          dated specs and plans
 docs/research/       background research (not binding)
 backend/app/         FastAPI app: main (health, CORS, errors), config, llm (gateway models),
-                     db (memory store), log_setup (secret redaction)
+                     db (memory store), log_setup (secret redaction), api (chat routes, SSE),
+                     runs (run engine, event hub), limits (visitor limits), run_errors
+backend/app/agents/  main agent (prompt, SSI profile, brief schema)
+backend/app/checks/  code checks (source check)
 backend/migrations/  SQL migrations, applied at start-up; additive only (D-024)
 backend/scripts/     gateway_check, secret_scan, smoke
 backend/tests/
-frontend/src/        React app; theme.ts is the single tokens file (ui.md)
+frontend/src/        React app; theme.ts is the single tokens file (ui.md); chat/ holds the
+                     event types, reducer, API client and the live-stream hook
 render.yaml          Render Blueprint for the backend
 ```
 
