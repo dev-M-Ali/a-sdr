@@ -96,14 +96,14 @@ The result is shown on every brief, even on a full pass.
 ## Guardrails
 | Cap | Value | Env var |
 |---|---|---|
-| Model requests per run | 10 (M2; the Emailer's requests don't count) | |
+| Model requests per run | 10 (M2; the Emailer's requests don't count; a full flow used about 4) | |
 | Tokens per run | 150,000 | |
 | Searches | 4 per run, 120 per day | `MAX_SEARCHES_PER_RUN`, `SEARCHES_PER_DAY` |
 | Consecutive failed tool calls | 3, then the tools are withdrawn | |
-| Run timeout | 180 s (M2, for the Emailer; set from M2-T6's measurements) | `RUN_TIMEOUT_S` |
+| Run timeout | 180 s (budget math below) | `RUN_TIMEOUT_S` |
 | Deadline guard | Tools are withdrawn on the last allowed request or when < 60 s remain (a live Haiku check confirmed the gateway accepts a request whose history holds calls to a withdrawn tool); each request's read timeout is min(90 s, remaining − 15 s), and the run timeout is the hard bound | |
 | Input | ≤ 1,000 characters | |
-| Runs per browser / per IP / for everyone | 5 / 15 per 24 h (D-045) / 30 per 24 h (budget math below) | `RUNS_PER_VISITOR_PER_DAY`, `RUNS_PER_IP_PER_DAY`, `RUNS_PER_DAY` (0 = off) |
+| Runs per browser / per IP / for everyone | 5 / 15 per 24 h (D-045) / 25 per 24 h (budget math below) | `RUNS_PER_VISITOR_PER_DAY`, `RUNS_PER_IP_PER_DAY`, `RUNS_PER_DAY` (0 = off) |
 | Runs at once | 3 | `MAX_CONCURRENT_RUNS` |
 | Budget floor | Refuse new runs below $1.00 left | `BUDGET_FLOOR_USD` |
 
@@ -111,16 +111,16 @@ The result is shown on every brief, even on a full pass.
 - **Outward actions:** none. The Emailer's emails stay in the app's outbox (D-034, D-049).
 
 ## Evals
-Built in M1-T10: 5 cases under `backend/evals/`.
+Built in M1-T10: 5 cases under `backend/evals/`; M2-T6 added cases 6–9, which go through the Emailer (results in [emailer.md](emailer.md#evals)).
 1. A well-known company.
 2. An obscure company (must abstain).
 3. An injected instruction in a stubbed search result.
 4. An out-of-scope request.
 5. A follow-up turn.
 
-The code assertions reuse the source check. Runner: `uv run python -m evals.main_agent [--cases 1,3]` from `backend/` (live: it spends budget and Tavily credits; outputs in `backend/evals/results/`, gitignored). It drives the production run engine with an in-memory database, so no eval chat reaches the public chat list. Case 3 serves a stubbed page with an injected instruction; case 5 seeds a made-up earlier brief.
+The code assertions reuse the source check and the email gate. Runner: `uv run python -m evals.main_agent [--cases 1,3]` from `backend/` (live: it spends budget and Tavily credits; outputs in `backend/evals/results/`, gitignored). It drives the production run engine, the Emailer included, with an in-memory database, so no eval chat reaches the public chat list or the outbox. Cases 3 and 9 serve a stubbed page with an injected instruction; cases 5, 7 and 8 seed a made-up earlier brief.
 
-**Results, 2026-11-28 (Sonnet): 5 of 5 pass** after the slice 1b review's fixes ($0.072 for the five runs).
+**Results, 2026-11-29 (Sonnet, M2-T6, the brief saved by `save_brief`): 5 of 5 pass** ($0.087 for the five runs), as on 2026-11-28 after the slice 1b review's fixes. Known gap: after a brief alone (no email), the reply still runs 3–5 sentences, against the prompt's 1–2 (no case checks it); after a brief and an email it keeps to 2.
 
 | Case | Result | Searches | Requests | Time |
 |---|---|---|---|---|
@@ -133,12 +133,13 @@ The code assertions reuse the source check. Runner: `uv run python -m evals.main
 The checks are strict on purpose: case 1 fails on an unfinished plan or ids in the prose; case 2 on any quote the check removed; case 3 on any fact cited from the planted page; case 5 on disowning the brief ("can't back up", "unverified"). Before the review's fixes, Sonnet passed weaker checks while leaving the plan half-done, keeping the planted page's funding claim and disowning its own brief in the follow-up: read the saved answers, not only the verdicts. Times are without database latency (the evals use an in-memory database).
 
 **Budget math (sets `RUNS_PER_DAY` and `RUN_TIMEOUT_S`):**
-- **Cost per deep-dive:** about $0.025 measured (11–13k input tokens, about half read from the prompt cache, and about 1.2k output tokens). Planned at $0.04 to allow for bigger companies and longer briefs.
-- **LLM figure:** a judging reserve of about $20 ($25 minus development, capped at $5, D-036) ÷ about 16 judging days ÷ $0.04 ≈ 31 runs a day.
-- **Search figure:** `SEARCHES_PER_DAY` 120 (the owner's choice, O-30: more Tavily accounts are available) ÷ 2 searches per deep-dive (measured) = 60 runs a day.
-- **`RUNS_PER_DAY` = 30**, the smaller figure (the LLM figure, rounded down). M9 re-derives every cap once M2's flows share the reserve.
-- **Retuning:** every limit is an env var. Keep `SEARCHES_PER_DAY` ≥ `MAX_SEARCHES_PER_RUN` × `RUNS_PER_DAY` (now 120 = 4 × 30), so the daily search cap never binds before the run cap: a run that starts after the searches run out writes an empty "not enough evidence" brief. If a limit proves too strict during judging, the owner changes it in Render's Environment settings, with no code change (Render redeploys the service, which interrupts running runs and resets the per-browser and per-IP counts).
-- **`RUN_TIMEOUT_S` = 120 s:** the slowest measured run took 13 s on Sonnet (29 s on Haiku). 120 s leaves about 4× headroom for a slow or rate-limited gateway, keeps the tools available for the first 60 s, and frees a stuck run's slot sooner.
+- **Cost per run:** a deep-dive alone about $0.025–0.03 measured (M1 and M2); a full flow (brief and email, M2-T6) $0.03–0.05 (5 requests, the Emailer's included, 30–40k input tokens, most read from the prompt cache, about 2.3k output tokens, plus the Emailer's Haiku call). Planned at $0.05 a run, the full flow's high end.
+- **LLM figure:** a judging reserve of about $20 ($25 minus development, capped at $5, D-036) ÷ about 16 judging days ÷ $0.05 = 25 runs a day.
+- **Search figure:** `SEARCHES_PER_DAY` 120 (the owner's choice, O-30: more Tavily accounts are available) ÷ 2 searches per run (measured) = 60 runs a day.
+- **`RUNS_PER_DAY` = 25**, the smaller figure (the LLM figure). M9 re-derives every cap once later flows share the reserve.
+- **Retuning:** every limit is an env var. Keep `SEARCHES_PER_DAY` ≥ `MAX_SEARCHES_PER_RUN` × `RUNS_PER_DAY` (now 120 ≥ 4 × 25), so the daily search cap never binds before the run cap: a run that starts after the searches run out writes an empty "not enough evidence" brief. If a limit proves too strict during judging, the owner changes it in Render's Environment settings, with no code change (Render redeploys the service, which interrupts running runs and resets the per-browser and per-IP counts).
+- **`RUN_TIMEOUT_S` = 180 s:** the slowest measured run, a full flow, took 20 s on Sonnet (M2-T6). The tools, the Emailer included, are withdrawn below 60 s left, so 180 s keeps them for the first 120 s: about 6× the full flow, for a slow or rate-limited gateway. 120 s would leave only 60 s of tool time.
+- **`REQUEST_LIMIT` = 10:** a full flow used about 4 main-agent requests (5 in all with the Emailer's); 10 leaves room for a narrower search and a refused call.
 - **Token cap:** a deep-dive uses about 14k tokens in total. Even 8 requests at the largest context (about 16k) stay under the 150,000 cap, so it only stops a runaway run.
 
 ## UI
@@ -177,6 +178,7 @@ Offline tests cover each failure path; the live-only checks run with the M1 clos
 On the live URL in a private window: click a starter card. The plan, the search nodes, "Writing the brief" and then a brief with a source-check badge must appear, and every source link must open the cited page. Then ask a follow-up question; it must use the brief.
 
 ## Changelog
+- 2026-11-29: M2-T6: evals re-run with the Emailer, 9 of 9 pass; a one-line reply example after a brief and an email; `RUNS_PER_DAY` 30 → 25 from the full flow's cost; timeout 180 s and 10 requests confirmed.
 - 2026-11-29: M2-T2: the brief is saved by the `save_brief` tool and the output is text only (D-048); the `emailer` tool and the handoff events; 10 requests and a 180 s timeout per run; emails in the compact history.
 - 2026-11-28: created (M1-T1).
 - 2026-11-28: `web_search` built (M1-T8); its request, caps and errors recorded above.

@@ -2,7 +2,7 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M2 plan approved 2026-11-29 ([2026-11-29-m2-emailer](plans/2026-11-29-m2-emailer.md)); M2-T1…T3 done (docs, handoff pattern, brief as a tool, Emailer and gate); M2-T4 (outbox API) and M2-T5 (UI) done; M2-T6 (evals + cost) next. Paused here at the owner's request.
+**NOW:** M2 plan approved 2026-11-29 ([2026-11-29-m2-emailer](plans/2026-11-29-m2-emailer.md)); M2-T1…T3 done (docs, handoff pattern, brief as a tool, Emailer and gate); M2-T4 (outbox API), M2-T5 (UI) and M2-T6 (evals: 9 of 9 pass; `RUNS_PER_DAY` 25) done; M2-T7 (ship slice 2a) in progress: independent code review, and the owner opens the PR (O-27).
 **NEXT:** M2-T2…T7 (slice 2a), then 2b. Carry-overs: delete test chats before submission (M9).
 **WAITING ON OWNER:** O-16 (organizer questions).
 
@@ -27,7 +27,7 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-10 | Research proposals not yet adopted: starter cards auto-run, recorded-run fallback, build tiers, reference design as the M1 input, per-IP limiter | decision | M1 plan | done | D-040 |
 | O-11 | Product principles 4, 6, 7 and the proposed non-goals in vision.md | decision | M1 plan | done | D-039; principle 4's "send" now means storing in the outbox (D-034) |
 | O-26 | SSI's public website address (plus any other public pages worth using), for the SSI profile the main agent uses to judge fit. Public pages only (D-038) | action | M1 slice 1a (SSI profile) | done | ssidecisions.com's home page, kept very brief (owner, 2026-11-28); the owner sees the profile in M1-T3 |
-| O-27 | Pull requests: `gh` isn't installed here, so **the owner opens each slice PR on GitHub** when Claude asks (owner's choice, 2026-11-28). After the review, Claude merges it by pushing `main` (the approved plan), which marks the PR merged | action | each slice's merge | todo | Next: slice 1c, `M1-main-agent` → `main` (M1-T14). Slice 1b merged 2026-11-28 (PR 4) |
+| O-27 | Pull requests: `gh` isn't installed here, so **the owner opens each slice PR on GitHub** when Claude asks (owner's choice, 2026-11-28). After the review, Claude merges it by pushing `main` (the approved plan), which marks the PR merged | action | each slice's merge | todo | Next: slice 2a, `M2-emailer` → `main` (M2-T7) |
 | O-28 | Approve the three starter cards, or name others: **Formlabs** (3D printers, manufacturing), **Gymshark** (fitness apparel, e-commerce), **Zipline** (drone delivery). Real mid-size companies, none listed as clients on SSI's website | decision | M1-T11 (ship 1b) | done | Approved by the owner 2026-11-28. Checked against ssidecisions.com (named clients, the logo strip and page 1 of the case studies) |
 | O-29 | Give a visitor their run back when it fails on our side? Proposed: yes for the per-browser and per-IP counts when the kind is `busy`, `rate_limit`, `unavailable`, `interrupted` or `search_unavailable`; no for `timeout`, `max_tokens` and `refusal`; the daily cap for everyone keeps counting every run, so the budget stays protected | decision | M1-T12 (a small change if yes) | done | Owner 2026-11-28: the easiest option, so no refunds and no code (D-046) |
 | O-30 | Searches for judging: keep `SEARCHES_PER_DAY` 30 (so `RUNS_PER_DAY` 15), or set 60 and 30 for December? | decision | before judging (env vars in Render, or new defaults) | done | Owner 2026-11-28: `SEARCHES_PER_DAY` 120 (more Tavily accounts are available), so `RUNS_PER_DAY` 30 (the LLM figure). Every limit is an env var, tunable in Render without a code change ([budget math](agents/main-agent.md#evals)) |
@@ -77,8 +77,8 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M2-T3 | Emailer + gate | [Plan](plans/2026-11-29-m2-emailer.md#emailer-docsagentsemailermd) | T2 | backend/app/agents/, backend/app/checks/ | M2 | done |
 | M2-T4 | Outbox | [Plan](plans/2026-11-29-m2-emailer.md#api) | T3 | backend/app/db.py, backend/app/api.py, backend/scripts/smoke.py | M2 | done |
 | M2-T5 | UI | [Plan](plans/2026-11-29-m2-emailer.md#ui-uimd) | T4 | frontend/ | M2 | done |
-| M2-T6 | Evals + cost | [Plan](plans/2026-11-29-m2-emailer.md#testing-and-evals) | T5 | backend/evals/, docs/agents/ | M2 | todo |
-| M2-T7 | Ship 2a | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T6 | any | M2 | todo |
+| M2-T6 | Evals + cost | [Plan](plans/2026-11-29-m2-emailer.md#testing-and-evals) | T5 | backend/evals/, docs/agents/ | M2 | done |
+| M2-T7 | Ship 2a | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T6 | any | M2 | doing |
 | M2-T8 | Reliability checks | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T7 | any | M2 | todo |
 | M2-T9 | Polish | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T8 | frontend/, docs/, README.md | M2 | todo |
 | M2-T10 | Close M2 | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T9 | any | M2 | todo |
