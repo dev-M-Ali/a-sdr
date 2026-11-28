@@ -30,7 +30,7 @@ From the kickoff slides unless noted:
 | Limits | **60 requests a minute** per key, shared by every judge using the app at once (D-009). The key is valid until about 29 Dec. |
 | Base URL | In the slides and the organizers' email. It goes in an env var only, never in the public repo. |
 
-- Env vars from the guide: `LITELLM_BASE_URL` (ends in `/v1`), `LITELLM_API_KEY` (`sk-…`), `LITELLM_MODEL`. The guide assumes one model. With two models we need a second variable; names are decided in M0.
+- Env vars from the guide: `LITELLM_BASE_URL` (ends in `/v1`), `LITELLM_API_KEY` (`sk-…`), `LITELLM_MODEL`. We use the first two; **there is no `LITELLM_MODEL`**: the two model names are constants in `backend/app/llm.py` (D-026). Every env var we use is listed, names only, in [`.env.example`](../.env.example).
 - Keep the values exactly as sent, including the `/v1`.
 - Check access (the owner runs this, since it uses the key) with `curl.exe <LITELLM_BASE_URL>/models -H "Authorization: Bearer <LITELLM_API_KEY>"` (use `curl.exe` in PowerShell). Claude runs gateway tests only through a script that reads the env vars by name and never prints them. It lists model **names** only; the behaviour is in the test results below.
 - Secrecy rules: [CLAUDE.md](../CLAUDE.md#hard-rules). Slides: "A key in the repo can take your entry out of the running." Anything named `NEXT_PUBLIC_*` is shipped to every visitor's browser; with Vite (D-017) the same applies to `VITE_*`.
@@ -93,7 +93,11 @@ From the event guide, for Vercel's free plan (other hosts have different limits)
 
 - Repo on GitHub, **public** (evaluators read the code), with the code and any supplementary docs. `.env.local` stays local and gitignored.
 - **Deploy only from the repo.** The filter checks for a "public GitHub repo that matches the app", so never deploy a local build that isn't pushed.
-- Vercel: import the repo, add the three env vars in project settings, deploy. Every push to `main` redeploys; other branches get preview URLs.
+- **Our setup (D-017):**
+  - **Vercel** serves the frontend: Root Directory `frontend`, Vite preset, one env var, `VITE_API_BASE_URL` (the Render URL; not a secret).
+  - **Render** runs the backend from [`render.yaml`](../render.yaml) (Blueprint, free plan, region Singapore like Neon). The secrets go only into Render's env-var screen: `LITELLM_BASE_URL`, `LITELLM_API_KEY`, `DATABASE_URL`, plus `FRONTEND_ORIGINS` (the Vercel production origin).
+  - Both deploy every push to `main`; Vercel also builds preview URLs for other branches (the backend's CORS doesn't allow them).
+  - After each deploy, run the smoke test ([CLAUDE.md](../CLAUDE.md#stack-at-a-glance)).
 - **Changing an env var requires a redeploy.**
 - Debugging: build failures in Deployments → Build Logs; runtime errors in the Logs tab (`console.error` / `print`).
 - `npm run build` locally reproduces Vercel build errors.

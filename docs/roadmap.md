@@ -4,7 +4,7 @@
 
 **NOW:** M0 tasks on branch `M0-foundation` ([plan](plans/2026-11-28-m0-foundation.md)).
 **NEXT:** M1 plan (needs O-6…O-12).
-**WAITING ON OWNER:** O-3 (Neon `DATABASE_URL`, local `TEST_DATABASE_URL`, Vercel/Render accounts), O-4 (allowlist: plan appendix A), O-16 (organizer questions).
+**WAITING ON OWNER:** O-3 (local `TEST_DATABASE_URL`, Vercel/Render accounts; `DATABASE_URL` is done), O-4 (allowlist: plan appendix A), O-16 (organizer questions).
 
 Update these three lines whenever a task starts or finishes.
 
@@ -62,15 +62,15 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 
 | ID | Task | Plan section | Depends on | Touches | Session | Status |
 |---|---|---|---|---|---|---|
-| M0-T1 | Branch + plan + docs bookkeeping | [Tasks](plans/2026-11-28-m0-foundation.md#tasks) | | docs/ | M0 | doing |
-| M0-T2 | Backend scaffold | [Backend](plans/2026-11-28-m0-foundation.md#backend-t2) | T1 | backend/ | M0 | todo |
-| M0-T3 | LLM client | [LLM client](plans/2026-11-28-m0-foundation.md#llm-client-t3-following-engineeringmds-gateway-rules) | T2 | backend/app/llm.py | M0 | todo |
-| M0-T4 | Live gateway checks + spend | [Gateway checks](plans/2026-11-28-m0-foundation.md#live-gateway-checks-t4-d-022) | T3 | backend/scripts/, docs/ | M0 | todo |
-| M0-T5 | Neon memory store | [Neon](plans/2026-11-28-m0-foundation.md#neon-memory-store-t5-d-019-d-024) | T2, O-3 | backend/app/db.py, backend/migrations/ | M0 | todo |
-| M0-T6 | React UI shell | [UI shell](plans/2026-11-28-m0-foundation.md#react-ui-shell-t6-uimd) | T1 | frontend/ | M0 | todo |
-| M0-T7 | Local secret scan | [Secret scan](plans/2026-11-28-m0-foundation.md#local-secret-scan-t7-no-ci-in-m0-d-029) | T2 | backend/scripts/ | M0 | todo |
-| M0-T8 | Smoke-test script | [Smoke test](plans/2026-11-28-m0-foundation.md#smoke-test-t8) | T2, T6 | backend/scripts/smoke.py | M0 | todo |
-| M0-T9 | Docs to match reality | [Tasks](plans/2026-11-28-m0-foundation.md#tasks) | T2–T8 | CLAUDE.md, README.md, .env.example, docs/ | M0 | todo |
+| M0-T1 | Branch + plan + docs bookkeeping | [Tasks](plans/2026-11-28-m0-foundation.md#tasks) | | docs/ | M0 | done |
+| M0-T2 | Backend scaffold | [Backend](plans/2026-11-28-m0-foundation.md#backend-t2) | T1 | backend/ | M0 | done |
+| M0-T3 | LLM client | [LLM client](plans/2026-11-28-m0-foundation.md#llm-client-t3-following-engineeringmds-gateway-rules) | T2 | backend/app/llm.py | M0 | done |
+| M0-T4 | Live gateway checks + spend | [Gateway checks](plans/2026-11-28-m0-foundation.md#live-gateway-checks-t4-d-022) | T3 | backend/scripts/, docs/ | M0 | done |
+| M0-T5 | Neon memory store | [Neon](plans/2026-11-28-m0-foundation.md#neon-memory-store-t5-d-019-d-024) | T2, O-3 | backend/app/db.py, backend/migrations/ | M0 | blocked (DB tests need O-3's TEST_DATABASE_URL; code done, migration applied on Neon) |
+| M0-T6 | React UI shell | [UI shell](plans/2026-11-28-m0-foundation.md#react-ui-shell-t6-uimd) | T1 | frontend/ | M0 | done |
+| M0-T7 | Local secret scan | [Secret scan](plans/2026-11-28-m0-foundation.md#local-secret-scan-t7-no-ci-in-m0-d-029) | T2 | backend/scripts/ | M0 | done |
+| M0-T8 | Smoke-test script | [Smoke test](plans/2026-11-28-m0-foundation.md#smoke-test-t8) | T2, T6 | backend/scripts/smoke.py | M0 | done |
+| M0-T9 | Docs to match reality | [Tasks](plans/2026-11-28-m0-foundation.md#tasks) | T2–T8 | CLAUDE.md, README.md, .env.example, docs/ | M0 | done |
 | M0-T10 | Independent code review | [Tasks](plans/2026-11-28-m0-foundation.md#tasks) | T1–T9 | any | M0 | todo |
 | M0-T11 | Merge + deploy + live smoke test | [Deploy](plans/2026-11-28-m0-foundation.md#deploy-t11-last) | T10, O-3 | render.yaml, docs/roadmap.md | M0 | todo |
 

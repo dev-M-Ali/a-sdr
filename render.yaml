@@ -1,0 +1,31 @@
+# Render Blueprint for the A-SDR backend (D-017). Deploys from the repo's main branch.
+# Secret values are pasted into Render's dashboard by the owner; this file names them only.
+services:
+  - type: web
+    name: a-sdr-api
+    runtime: python
+    plan: free
+    region: singapore # same region as the Neon database
+    rootDir: backend
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: uv sync --frozen --no-dev
+    startCommand: uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PYTHON_VERSION
+        value: 3.14.0
+      - key: UV_VERSION
+        value: 0.13.10
+      - key: UV_PYTHON_DOWNLOADS
+        value: never # use Render's Python; fail the build on a version mismatch
+      - key: LITELLM_BASE_URL
+        sync: false
+      - key: LITELLM_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: FRONTEND_ORIGINS # the Vercel production origin, e.g. https://<name>.vercel.app
+        sync: false

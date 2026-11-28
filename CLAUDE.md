@@ -74,7 +74,22 @@ The reviewer must form its own judgment: two earlier review passes missed an iss
 
 ## Stack at a glance
 
-**Backend: Python; agents built with Pydantic AI**, calling the gateway in the Anthropic format (D-015). The rest is TBD (M0). Models go through the organizers' LiteLLM gateway (required; it runs Claude on AWS Bedrock): `claude-sonnet-5-5` (planning, reasoning, tool use) and `claude-haiku` (Haiku 5.5: fast and cheap, for simple steps), with no image model. Next.js or Python (FastAPI/Flask) are the recommended options; Vercel is recommended, and any public host works. Host limits that shape the design: [docs/hackathon.md](docs/hackathon.md#platform-limits). M0 adds the commands (build, test, lint, smoke test) here.
+- **Backend:** Python 3.14 + FastAPI on Render (D-017); agents built with Pydantic AI, calling the gateway in the Anthropic format (D-015); `uv`, sync psycopg (D-026).
+- **Memory:** Neon Postgres with JSONB documents (D-019); one database for dev and prod (D-024).
+- **Frontend:** React + TypeScript + Vite on Vercel (D-017).
+- **Models**, through the organizers' LiteLLM gateway (required; it runs Claude on AWS Bedrock): `claude-sonnet-5-5` for the main agent, `claude-haiku` (Haiku 5.5) by default for every subagent (D-027). No image model. All model setup lives in `backend/app/llm.py`.
+- Host limits that shape the design: [docs/hackathon.md](docs/hackathon.md#platform-limits).
+
+**Quality gates, run locally before every push** (no CI, D-029):
+```
+cd backend;  uv run ruff check . ; uv run ruff format --check . ; uv run mypy app tests scripts ; uv run pytest
+             uv run python scripts/secret_scan.py
+cd frontend; npm run lint ; npm run typecheck ; npm test ; npm run build
+```
+- **Run locally:** `uv run uvicorn app.main:app --port 8000` in `backend/`; `npm run dev` in `frontend/`.
+- **Smoke test** (after each deploy): `uv run python scripts/smoke.py --frontend <url> --backend <url>`.
+- **Live gateway check** (spends budget; only when the gateway's behaviour is in question): `uv run python scripts/gateway_check.py`.
+- Database tests need `TEST_DATABASE_URL` (a local Postgres 18 database) and are skipped without it.
 
 ## Repo layout
 
@@ -86,8 +101,14 @@ docs/engineering.md  binding rules for building agents
 docs/agents/         one contract doc per agent (+ template)
 docs/plans/          dated specs and plans
 docs/research/       background research (not binding)
+backend/app/         FastAPI app: main (health, CORS, errors), config, llm (gateway models),
+                     db (memory store), log_setup (secret redaction)
+backend/migrations/  SQL migrations, applied at start-up; additive only (D-024)
+backend/scripts/     gateway_check, secret_scan, smoke
+backend/tests/
+frontend/src/        React app; theme.ts is the single tokens file (ui.md)
+render.yaml          Render Blueprint for the backend
 ```
-Code layout: added by M0.
 
 ## Owner's general instructions
 
