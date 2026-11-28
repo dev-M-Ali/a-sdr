@@ -2,6 +2,7 @@ import type { Handoff, PlanStep, ToolCall } from '../chat/events'
 import styles from './GraphPanel.module.css'
 
 const MAX_TOOL_NODES = 5
+const MAX_HANDOFF_NODES = 3
 const AGENT_NAMES: Record<string, string> = { emailer: 'Emailer' }
 const AGENT_STATES: Record<Handoff['status'], string> = {
   working: 'working',
@@ -30,12 +31,6 @@ function latest({ running, writing, plan, tools, handoffs }: Props): string | nu
   return plan.find((step) => step.status === 'doing')?.title ?? 'Planning the work'
 }
 
-/** Each subagent's latest handoff this run, in the order they were first called. */
-function latestByAgent(handoffs: Handoff[]): Handoff[] {
-  const byAgent = new Map<string, Handoff>()
-  for (const handoff of handoffs) byAgent.set(handoff.agent, handoff)
-  return [...byAgent.values()]
-}
 
 /**
  * The orchestration graph (ui.md, "Layout", D-025): the orchestrator in the centre; each
@@ -47,7 +42,9 @@ export function GraphPanel(props: Props) {
   const { running, plan, tools, handoffs } = props
   const shown = tools.slice(-MAX_TOOL_NODES)
   const hidden = tools.length - shown.length
-  const agents = latestByAgent(handoffs)
+  // One node per handoff (two emails are two jobs), the latest few.
+  const agents = handoffs.slice(-MAX_HANDOFF_NODES)
+  const hiddenHandoffs = handoffs.length - agents.length
   const now = latest(props)
 
   return (
@@ -66,10 +63,11 @@ export function GraphPanel(props: Props) {
           </div>
           {agents.length > 0 && (
             <ul className={styles.agents} aria-label="Subagents">
+              {hiddenHandoffs > 0 && <li className={styles.more}>+{hiddenHandoffs} more</li>}
               {agents.map((handoff) => {
                 const back = handoff.status === 'needs_input' || handoff.status === 'failed'
                 return (
-                  <li key={handoff.agent} className={styles.agentRow}>
+                  <li key={handoff.callId} className={styles.agentRow}>
                     <div className={styles.arrows}>
                       <p className={styles.arrowOut}>
                         <span className={styles.arrowLabel}>job</span> {handoff.job}
