@@ -1,0 +1,223 @@
+"""The Emailer subagent (contract: docs/agents/emailer.md; plan: M2).
+
+Writes one cold email from the chat's checked brief. It has no tools (D-049): code builds its
+input from the source-checked facts, checks each draft with the code gate (`ModelRetry` sends a
+failing draft back) and saves the passing email as an `email` event, which is the outbox.
+"""
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Final, Protocol
+
+from pydantic import BaseModel, Field
+from pydantic_ai import Agent, ModelRetry, RunContext
+from pydantic_ai.exceptions import UnexpectedModelBehavior
+from pydantic_ai.models import Model
+from pydantic_ai.models.anthropic import AnthropicModelSettings
+from pydantic_ai.output import ToolOutput
+from pydantic_ai.usage import RunUsage, UsageLimits
+
+from app.agents.handoff import Emit, HandoffResult, Handoffs, StopGuard, hand_off
+from app.checks.email_gate import CHECKS_PASSED, check_draft, find_emails
+
+_HERE = Path(__file__).resolve().parent
+PROMPT: Final = (_HERE / "prompts" / "emailer.md").read_text(encoding="utf-8").strip()
+SSI_PROFILE: Final = (_HERE / "ssi_profile.md").read_text(encoding="utf-8").strip()
+
+AGENT: Final = "emailer"
+SENDER: Final = "A-SDR for SSI"
+SIGN_OFF: Final = "Best regards,\nThe SSI team"
+GATE_RETRIES: Final = 2
+USAGE_LIMITS: Final = UsageLimits(request_limit=4, total_tokens_limit=60_000)
+MAX_TOKENS: Final = 4_000
+
+
+class EmailJob(BaseModel):
+    """What the main agent chooses; code loads everything else."""
+
+    to_email: str
+    to_name: str | None = None
+    lead_with: list[str] = []
+
+
+class EmailDraft(BaseModel):
+    subject: str = Field(description="3 to 90 characters, specific to the prospect.")
+    body: str = Field(
+        description="Starts with the greeting ('Hi Sam,' or 'Hi,'); 50 to 180 words; no "
+        "sign-off, links, addresses or placeholders."
+    )
+    uses: list[str] = Field(description="The fact and signal ids the email relies on.")
+
+
+class NeedsInput(BaseModel):
+    gaps: list[str] = Field(description="Short items saying what is missing to write the email.")
+
+
+class EmailerContext(Protocol):
+    """The run state the Emailer uses. The main agent's `MainDeps` provides it."""
+
+    @property
+    def emit(self) -> Emit: ...
+    @property
+    def handoffs(self) -> Handoffs: ...
+    @property
+    def brief(self) -> dict[str, Any] | None: ...  # the chat's latest checked brief
+    @property
+    def user_texts(self) -> list[str]: ...  # every user message of this chat, oldest first
+
+
+@dataclass
+class GateDeps:
+    facts: dict[str, str]  # id → its text and quote, for the gate's checks
+
+
+def brief_facts(brief: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """The brief's checked facts and signals, by id."""
+    return {item["id"]: item for item in [*brief.get("about", []), *brief.get("signals", [])]}
+
+
+def _job_message(job: EmailJob, name: str | None, brief: dict[str, Any], latest: str) -> str:
+    """The Emailer's input, in a fixed order (stable bytes for the cache)."""
+    facts = [
+        {
+            "id": item["id"],
+            "kind": item.get("kind", "fact"),
+            "text": item.get("text", ""),
+            "quote": item.get("quote", ""),
+            "source": (item.get("source") or {}).get("domain", ""),
+            **({"date": item["date"]} if item.get("date") else {}),
+        }
+        for item in brief_facts(brief).values()
+    ]
+    job_data = {
+        "recipient": {"name": name, "greeting": f"Hi {name.split()[0]}," if name else "Hi,"},
+        "company": brief.get("company", ""),
+        "lead_with": job.lead_with,
+        "fit_services": (brief.get("fit") or {}).get("ssi_services", []),
+        "facts_and_signals": facts,
+    }
+    return (
+        f"<job>\n{json.dumps(job_data, ensure_ascii=False, indent=1)}\n</job>\n\n"
+        f"<ssi_profile>\n{SSI_PROFILE}\n</ssi_profile>\n\n"
+        f"<salesperson_message>\n{latest}\n</salesperson_message>"
+    )
+
+
+def build_emailer_agent(model: Model) -> Agent[GateDeps, EmailDraft | NeedsInput]:
+    agent: Agent[GateDeps, EmailDraft | NeedsInput] = Agent(
+        model,
+        name=AGENT,
+        deps_type=GateDeps,
+        output_type=[
+            ToolOutput(EmailDraft, name="return_email", description="Return the email draft."),
+            ToolOutput(
+                NeedsInput,
+                name="needs_input",
+                description="Only when nothing specific can be written: say what is missing.",
+            ),
+        ],
+        instructions=PROMPT,
+        model_settings=AnthropicModelSettings(
+            max_tokens=MAX_TOKENS,
+            anthropic_effort="low",
+            anthropic_cache_instructions=True,
+            request_timeout=60.0,
+        ),
+        retries=GATE_RETRIES,
+        capabilities=[StopGuard()],
+    )
+
+    @agent.output_validator
+    def gate(ctx: RunContext[GateDeps], output: EmailDraft | NeedsInput) -> EmailDraft | NeedsInput:
+        if isinstance(output, EmailDraft):
+            issues = check_draft(
+                output.subject, output.body, output.uses, ctx.deps.facts, SSI_PROFILE
+            )
+            if issues:
+                raise ModelRetry(
+                    "Fix these issues and return the email again:\n- " + "\n- ".join(issues)
+                )
+        return output
+
+    return agent
+
+
+class Emailer:
+    """The main agent's `emailer` tool runs this through the handoff helper."""
+
+    def __init__(self, model: Model) -> None:
+        self.agent = build_emailer_agent(model)
+
+    async def __call__(self, ctx: EmailerContext, job: EmailJob, *, call_id: str) -> HandoffResult:
+        address = job.to_email.strip().lower()
+        brief = ctx.brief
+        name = (job.to_name or "").strip() or None
+        if name and not any(name.lower() in text.lower() for text in ctx.user_texts):
+            name = None  # only names the user wrote
+        company = (brief or {}).get("company") or "the company"
+        latest = ctx.user_texts[-1] if ctx.user_texts else ""
+        missing: HandoffResult | None = None
+        if address not in find_emails(ctx.user_texts):
+            missing = HandoffResult(
+                status="needs_input",
+                summary="No email written: the address isn't one the user gave in this chat.",
+                gaps=["the recipient's email address, as the user types it in the chat"],
+            )
+        elif brief is None:
+            missing = HandoffResult(
+                status="needs_input",
+                summary="No email written: this chat has no prospect brief yet.",
+                gaps=["a prospect brief: research the company first"],
+            )
+
+        async def work(usage: RunUsage) -> HandoffResult:
+            if missing is not None or brief is None:
+                return missing or HandoffResult(status="failed", summary="No brief.")
+            facts = {
+                fact_id: f"{item.get('text', '')} {item.get('quote', '')}"
+                for fact_id, item in brief_facts(brief).items()
+            }
+            try:
+                result = await self.agent.run(
+                    _job_message(job, name, brief, latest),
+                    deps=GateDeps(facts=facts),
+                    usage=usage,
+                    usage_limits=USAGE_LIMITS,
+                )
+            except UnexpectedModelBehavior:  # the gate's retries ran out
+                return HandoffResult(
+                    status="failed",
+                    summary="Couldn't produce a clean draft that passed the checks.",
+                )
+            output = result.output
+            if isinstance(output, NeedsInput):
+                return HandoffResult(
+                    status="needs_input",
+                    summary="No email written: not enough to say about the prospect.",
+                    gaps=[gap.strip() for gap in output.gaps if gap.strip()][:4],
+                )
+            email = {
+                "to_email": address,
+                "to_name": name,
+                "company": company,
+                "subject": output.subject.strip(),
+                "body": f"{output.body.strip()}\n\n{SIGN_OFF}",
+                "from": SENDER,
+            }
+            event = await ctx.emit("email", {"email": email})
+            ref = event.get("id") if isinstance(event, dict) else None
+            return HandoffResult(
+                status="done",
+                ref=ref,
+                summary=f'Checks passed ({CHECKS_PASSED}). Saved: "{email["subject"]}"',
+            )
+
+        return await hand_off(
+            ctx.handoffs,
+            ctx.emit,
+            agent=AGENT,
+            call_id=call_id,
+            summary=f"Write to {name or address} at {company}",
+            work=work,
+        )

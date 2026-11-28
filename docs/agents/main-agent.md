@@ -1,6 +1,6 @@
 # Main agent (A-SDR)
 
-**Status:** building  ·  **Last updated:** 2026-11-28  ·  **Plan:** [2026-11-28-m1-main-agent](../plans/2026-11-28-m1-main-agent.md)
+**Status:** building  ·  **Last updated:** 2026-11-29  ·  **Plans:** [M1](../plans/2026-11-28-m1-main-agent.md), [M2](../plans/2026-11-29-m2-emailer.md)
 
 ## Purpose
 SSI's sales development representative (D-038). It owns the chat, states its plan, does the work or (from M2) delegates it to subagents, and combines the results. In M1, alone, it runs the **prospect deep-dive** (D-041): the user names a company, and it returns a sourced brief on whether SSI's services might fit.
@@ -30,9 +30,8 @@ Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instr
 ## Interface
 - **Called by:** the API, once per user message (one run).
 - **Input:** the user's text (≤ 1,000 characters) plus a compact history: the chat's last 3 turns, each as the user's text and the final answer or brief rendered as text. A brief's text says it was researched in this chat and source-checked, with each fact's source domain; without that, Sonnet disowned its own earlier brief in a follow-up.
-- **Output:** one of these:
-  - a `ProspectBrief`, for a deep-dive;
-  - plain text, for anything else (clarifying questions, refusals, follow-up answers).
+- **Output:** plain text: a one- or two-sentence reply after saving a brief or handing off an email, and the answer itself for anything else. The brief is saved mid-run by the `save_brief` tool (D-048), so one message can run research → brief → Emailer → reply.
+- **Compact history:** each of the chat's last 3 finished turns as the user's text, then one answer text: the brief rendered as text, a line per email ("The Emailer wrote an email to …, saved in the outbox: \"subject\"") and the reply.
 
 **ProspectBrief.** The model never writes URLs, dates or titles: code fills them in from the search results, by id.
 - `company`;
@@ -58,14 +57,19 @@ Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instr
 | `text_delta` | `text` (not saved) |
 | `message` | `text`, `partial` |
 | `brief` | `brief` as checked (each fact and signal has `source: {id, title, url, domain, published}` instead of `source_id`; signals add `date`), `check: {verified, total, removed: [{id, reason}]}` |
+| `handoff_started` | `call_id`, `agent` (`emailer`), `summary` (≤ 120 chars) |
+| `handoff_finished` | `call_id`, `agent`, `status: ok\|needs_input\|failed`, `summary` (≤ 200 chars; on a pass, the gate's checks) |
+| `email` | `email: {to_email, to_name, company, subject, body, from}` (the outbox entry) |
 | `run_finished` | `status: done\|failed\|interrupted`, `error_kind`, `message`; no `id` if the database was down as the run ended (published only) |
 
-- **Hands off to:** nobody in M1. From M2 it calls subagents as tools (D-018), and they read the brief by reference: its `run_history` row id.
+- **Hands off to:** the [Emailer](emailer.md), through the `emailer` tool and the [handoff pattern](README.md#handoff-pattern). Code gives the Emailer the chat's latest checked brief.
 
 ## Tools and APIs
 | Tool / API | Purpose | Env var(s) (names only) | Cost / limits |
 |---|---|---|---|
 | `plan_update(steps)` | States or revises the plan; a deep-dive calls it first, alongside the first searches | none | No extra request |
+| `save_brief(brief)` | Runs the source check, saves the `brief` event, returns how many facts passed. One per run; refused when called in the same response as a search | none | |
+| `emailer(to_email, to_name, lead_with)` | Hands the cold email to the Emailer; offered only when the Emailer is configured | `MODEL_EMAILER` | See [emailer.md](emailer.md) |
 | `web_search(query, recent_only)` (shared, `app/tools/web_search.py`) | Tavily search, 5 results, wrapped as untrusted (D-043, D-044) | `TAVILY_API_KEY` | 1 credit each; 1,000 free a month per account (the owner can swap in another account's key); ≤ 4 per run (`MAX_SEARCHES_PER_RUN`), ≤ 120 a day (`SEARCHES_PER_DAY`, O-30) |
 
 **`web_search` in detail** (checked against Tavily's API reference and two live calls, 2026-11-28):
@@ -92,11 +96,11 @@ The result is shown on every brief, even on a full pass.
 ## Guardrails
 | Cap | Value | Env var |
 |---|---|---|
-| Model requests per run | 8 | |
+| Model requests per run | 10 (M2; the Emailer's requests don't count) | |
 | Tokens per run | 150,000 | |
 | Searches | 4 per run, 120 per day | `MAX_SEARCHES_PER_RUN`, `SEARCHES_PER_DAY` |
 | Consecutive failed tool calls | 3, then the tools are withdrawn | |
-| Run timeout | 120 s (from M1-T10's measurements, below) | `RUN_TIMEOUT_S` |
+| Run timeout | 180 s (M2, for the Emailer; set from M2-T6's measurements) | `RUN_TIMEOUT_S` |
 | Deadline guard | Tools are withdrawn on the last allowed request or when < 60 s remain (a live Haiku check confirmed the gateway accepts a request whose history holds calls to a withdrawn tool); each request's read timeout is min(90 s, remaining − 15 s), and the run timeout is the hard bound | |
 | Input | ≤ 1,000 characters | |
 | Runs per browser / per IP / for everyone | 5 / 15 per 24 h (D-045) / 30 per 24 h (budget math below) | `RUNS_PER_VISITOR_PER_DAY`, `RUNS_PER_IP_PER_DAY`, `RUNS_PER_DAY` (0 = off) |
@@ -104,7 +108,7 @@ The result is shown on every brief, even on a full pass.
 | Budget floor | Refuse new runs below $1.00 left | `BUDGET_FLOOR_USD` |
 
 - **Scope:** in scope are prospect research for SSI, questions about SSI's services, and follow-ups. Anything else gets a short refusal.
-- **No outward action exists in M1.**
+- **Outward actions:** none. The Emailer's emails stay in the app's outbox (D-034, D-049).
 
 ## Evals
 Built in M1-T10: 5 cases under `backend/evals/`.
@@ -173,6 +177,7 @@ Offline tests cover each failure path; the live-only checks run with the M1 clos
 On the live URL in a private window: click a starter card. The plan, the search nodes, "Writing the brief" and then a brief with a source-check badge must appear, and every source link must open the cited page. Then ask a follow-up question; it must use the brief.
 
 ## Changelog
+- 2026-11-29: M2-T2: the brief is saved by the `save_brief` tool and the output is text only (D-048); the `emailer` tool and the handoff events; 10 requests and a 180 s timeout per run; emails in the compact history.
 - 2026-11-28: created (M1-T1).
 - 2026-11-28: `web_search` built (M1-T8); its request, caps and errors recorded above.
 - 2026-11-28: slice 1b review fixes: the source check matches words (titles included), notes and drops the angle on partial removals, says "not enough public information" when nothing was found, and strips ids from the prose; a finished run ticks off its plan; the history marks a brief as researched and checked; the prompt treats a page with planted instructions as unreliable.

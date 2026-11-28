@@ -10,12 +10,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.agents.emailer import Emailer
 from app.agents.main_agent import build_main_agent
 from app.api import router
 from app.config import Settings, get_settings
 from app.db import Database
 from app.limits import Limits
-from app.llm import budget_left, build_client, main_agent_model
+from app.llm import budget_left, build_client, main_agent_model, subagent_model
 from app.log_setup import install_redaction
 from app.runs import RunEngine
 from app.tools.web_search import TOOL_NAME as SEARCH_TOOL
@@ -77,6 +78,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             main_agent_model(settings, client=build_client(settings))
         ),
         search=search,
+        emailer_factory=lambda: Emailer(
+            subagent_model(settings.model_emailer, settings, client=build_client(settings))
+        ),
     )
     limits = Limits(
         settings,

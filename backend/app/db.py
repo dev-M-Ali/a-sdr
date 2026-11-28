@@ -314,7 +314,8 @@ class Database:
         return await self._run(op)
 
     async def recent_turns(self, session_id: UUID, *, turns: int) -> list[dict[str, Any]]:
-        """The user messages, final messages and briefs of the chat's last `turns` finished
+        """The user messages, final messages, briefs and emails of the chat's last `turns`
+        finished
         (`done`) runs, oldest first: the compact history for the next turn."""
 
         def op(conn: psycopg.Connection[DictRow]) -> list[dict[str, Any]]:
@@ -323,7 +324,7 @@ class Database:
                 " WHERE h.run_id IN ("
                 "   SELECT id FROM runs WHERE session_id = %s AND status = 'done'"
                 "   ORDER BY created_at DESC LIMIT %s)"
-                " AND h.kind IN ('user_message', 'message', 'brief')"
+                " AND h.kind IN ('user_message', 'message', 'brief', 'email')"
                 " ORDER BY h.id",
                 (session_id, turns),
             ).fetchall()

@@ -48,11 +48,12 @@ class Settings(BaseSettings):
     # `model_<agent>` field, which falls back to `model_subagents` when unset.
     model_main_agent: ModelAlias = "claude-sonnet-5-5"
     model_subagents: ModelAlias = "claude-haiku"
+    model_emailer: ModelAlias | None = None
     # Run limits (M1 plan, D-040, D-045; docs/agents/main-agent.md). For the visitor, IP and
     # daily limits and the budget floor, 0 turns the limit off. The timeout and the daily caps
     # come from M1-T10's measurements and O-30 (the agent doc's "Budget math"). Every one is an
     # env var, so the host's settings can retune it without a code change.
-    run_timeout_s: float = 120.0
+    run_timeout_s: float = 180.0
     runs_per_visitor_per_day: int = 5
     runs_per_ip_per_day: int = 15
     runs_per_day: int = 30
@@ -60,6 +61,9 @@ class Settings(BaseSettings):
     budget_floor_usd: float = 1.0
     searches_per_day: int = 120
     max_searches_per_run: int = 4
+    # Handoff caps (engineering.md, Caps; the handoff pattern in docs/agents/README.md).
+    max_subagent_calls_per_run: int = 6
+    max_gap_rounds_per_run: int = 2
 
     @property
     def is_production(self) -> bool:

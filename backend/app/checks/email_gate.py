@@ -1,0 +1,89 @@
+"""The code gate on every Emailer draft (contract: docs/agents/emailer.md, "Quality check").
+
+Plain rules, no model: each returns an issue the Emailer can fix. Run as the Emailer's output
+validator, so a failing draft goes back to it with the issues (Pydantic AI's retry).
+"""
+
+import re
+from collections.abc import Iterable
+from typing import Final
+
+CHECKS_PASSED: Final = "length, no links, no placeholders, facts cited"
+MIN_SUBJECT, MAX_SUBJECT = 3, 90
+MIN_WORDS, MAX_WORDS = 50, 180
+
+_URL = re.compile(r"https?://|www\.", re.IGNORECASE)
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_PLACEHOLDER = re.compile(r"\[[^\]]*\]|\{\{|\}\}|<[^>]+>|\byour name\b", re.IGNORECASE)
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+_MEETING_LENGTH = re.compile(r"\b\d+[- ]?(?:minutes?|mins?)\b", re.IGNORECASE)  # "a 20-minute call"
+BANNED: Final = (
+    "delve",
+    "landscape",
+    "cutting-edge",
+    "game-changer",
+    "game changer",
+    "it's worth noting",
+    "revolutionize",
+    "synergy",
+    "i hope this email finds you well",
+    "i hope this finds you well",
+    "touch base",
+    "circle back",
+    "just checking in",
+)
+
+
+def find_emails(texts: Iterable[str]) -> set[str]:
+    """Every email address in the texts, lower-cased."""
+    return {match.lower() for text in texts for match in _EMAIL.findall(text)}
+
+
+def check_draft(
+    subject: str, body: str, uses: list[str], facts: dict[str, str], ssi: str
+) -> list[str]:
+    """The issues with a draft (empty when it passes).
+
+    `facts` maps each brief fact or signal id to its text and quote; `ssi` is the SSI profile.
+    Numbers in the body must appear in a cited fact or in the profile, so no metric is invented.
+    """
+    issues: list[str] = []
+    subject = subject.strip()
+    if not MIN_SUBJECT <= len(subject) <= MAX_SUBJECT:
+        issues.append(f"The subject must be {MIN_SUBJECT} to {MAX_SUBJECT} characters.")
+    words = len(body.split())
+    if not MIN_WORDS <= words <= MAX_WORDS:
+        issues.append(f"The body has {words} words; keep it between {MIN_WORDS} and {MAX_WORDS}.")
+    text = f"{subject}\n{body}"
+    if _URL.search(text):
+        issues.append("Remove every link: the email must contain no URL.")
+    if _EMAIL.search(text):
+        issues.append("Remove the email address from the text: code adds the recipient.")
+    placeholder = _PLACEHOLDER.search(text)
+    if placeholder:
+        issues.append(f'Replace the placeholder "{placeholder.group(0)}" with real words.')
+    lowered = text.lower()
+    banned = [phrase for phrase in BANNED if phrase in lowered]
+    if banned:
+        issues.append("Drop these phrases: " + ", ".join(f'"{p}"' for p in banned) + ".")
+    unknown = [fact_id for fact_id in uses if fact_id not in facts]
+    if unknown:
+        issues.append("These ids aren't in the brief: " + ", ".join(unknown) + ".")
+    if not any(fact_id in facts for fact_id in uses):
+        issues.append("Cite in uses at least one brief fact or signal the email relies on.")
+    allowed = " ".join([ssi, *(facts[f] for f in uses if f in facts)])
+    allowed_numbers = {n.replace(",", "") for n in _NUMBER.findall(allowed)}
+    invented = sorted(
+        {
+            n
+            for n in _NUMBER.findall(_MEETING_LENGTH.sub("", text))
+            if n.replace(",", "") not in allowed_numbers
+        }
+    )
+    if invented:
+        issues.append(
+            "These numbers aren't in the facts you cited: "
+            + ", ".join(invented)
+            + ". Remove them, or cite the fact that has them."
+        )
+    return issues

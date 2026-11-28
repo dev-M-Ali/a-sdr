@@ -1,6 +1,8 @@
-"""The main agent, A-SDR (contract: docs/agents/main-agent.md; plan: M1).
+"""The main agent, A-SDR (contract: docs/agents/main-agent.md; plans: M1, M2).
 
-One Pydantic AI agent. Code enforces the limits (engineering.md, Caps): the request and token caps
+One Pydantic AI agent. It researches, saves the prospect brief with a tool (`save_brief`, D-048)
+and hands emails to the Emailer subagent (`emailer`, the handoff pattern); its output is always
+a short text reply. Code enforces the limits (engineering.md, Caps): the request and token caps
 are passed at run time (`USAGE_LIMITS`); this module withdraws the tools on the last allowed
 request, near the deadline or after repeated tool failures, so the model writes its answer
 instead of failing after spending; and it turns a `max_tokens` or refusal stop into a failure.
@@ -9,28 +11,33 @@ instead of failing after spending; and it turns a `max_tokens` or refusal stop i
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Final, Literal
+from typing import Any, Final, Literal
 
 from pydantic import BaseModel
 from pydantic_ai import Agent, RunContext
-from pydantic_ai.capabilities import AbstractCapability
-from pydantic_ai.messages import ModelResponse
-from pydantic_ai.models import Model, ModelRequestContext
+from pydantic_ai.messages import ModelResponse, ToolCallPart
+from pydantic_ai.models import Model
 from pydantic_ai.models.anthropic import AnthropicModelSettings
-from pydantic_ai.output import ToolOutput
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import UsageLimits
 
 from app.agents.brief import ProspectBrief
+from app.agents.emailer import Emailer, EmailJob
+from app.agents.handoff import Handoffs, ModelStoppedError, StopGuard
+from app.checks.sources import check_brief
+from app.tools.web_search import TOOL_NAME as SEARCH_TOOL
 from app.tools.web_search import Emit, Source, WebSearch, offer_web_search, web_search
+
+__all__ = ["BRIEF_TOOL", "USAGE_LIMITS", "MainDeps", "ModelStoppedError", "build_main_agent"]
 
 _HERE = Path(__file__).resolve().parent
 PROMPT: Final = (_HERE / "prompts" / "main_agent.md").read_text(encoding="utf-8")
 SSI_PROFILE: Final = (_HERE / "ssi_profile.md").read_text(encoding="utf-8")
 INSTRUCTIONS: Final = f"{PROMPT.strip()}\n\n<ssi_profile>\n{SSI_PROFILE.strip()}\n</ssi_profile>"
 
-BRIEF_TOOL: Final = "write_brief"
-REQUEST_LIMIT: Final = 8
+BRIEF_TOOL: Final = "save_brief"
+EMAILER_TOOL: Final = "emailer"
+REQUEST_LIMIT: Final = 10
 USAGE_LIMITS: Final = UsageLimits(request_limit=REQUEST_LIMIT, total_tokens_limit=150_000)
 MAX_TOKENS: Final = 12_000
 WITHDRAW_TOOLS_BELOW_S: Final = 60.0
@@ -47,6 +54,11 @@ class MainDeps:
     emit: Emit
     deadline: float  # time.monotonic() value at which the run times out
     search: WebSearch | None = None  # None without a search key: the tool isn't offered
+    emailer: Emailer | None = None  # None: the tool isn't offered
+    handoffs: Handoffs = field(default_factory=lambda: Handoffs(max_calls=6, max_gap_rounds=2))
+    user_texts: list[str] = field(default_factory=list)  # this chat's user messages, oldest first
+    brief: dict[str, Any] | None = None  # the chat's latest checked brief (this run's, once saved)
+    brief_saved: bool = False
     sources: dict[str, Source] = field(default_factory=dict)
     plan: list[dict[str, str]] = field(default_factory=list)  # the last plan shown
     searches: int = 0
@@ -56,26 +68,14 @@ class MainDeps:
         return self.deadline - time.monotonic()
 
 
-class ModelStoppedError(RuntimeError):
-    """The model stopped on `max_tokens` or refused: a failed run (engineering.md)."""
-
-    def __init__(self, kind: Literal["max_tokens", "refusal"]) -> None:
-        super().__init__(kind)
-        self.kind = kind
-
-
 @dataclass
-class RunGuard(AbstractCapability[MainDeps]):
-    """Withdraws the tools when the model must answer now, and fails bad stops."""
-
-    @classmethod
-    def get_serialization_name(cls) -> str | None:
-        return None
+class RunGuard(StopGuard):
+    """Withdraws the tools when the model must answer now; fails bad stops (StopGuard)."""
 
     async def prepare_tools(
-        self, ctx: RunContext[MainDeps], tool_defs: list[ToolDefinition]
+        self, ctx: RunContext[Any], tool_defs: list[ToolDefinition]
     ) -> list[ToolDefinition]:
-        deps = ctx.deps
+        deps: MainDeps = ctx.deps
         if (
             ctx.usage.requests >= REQUEST_LIMIT - 1
             or deps.remaining() < WITHDRAW_TOOLS_BELOW_S
@@ -83,19 +83,6 @@ class RunGuard(AbstractCapability[MainDeps]):
         ):
             return []
         return tool_defs
-
-    async def after_model_request(
-        self,
-        ctx: RunContext[MainDeps],
-        *,
-        request_context: ModelRequestContext,
-        response: ModelResponse,
-    ) -> ModelResponse:
-        if response.finish_reason == "length":
-            raise ModelStoppedError("max_tokens")
-        if response.finish_reason == "content_filter":
-            raise ModelStoppedError("refusal")
-        return response
 
 
 def _model_settings(ctx: RunContext[MainDeps]) -> AnthropicModelSettings:
@@ -136,25 +123,91 @@ async def plan_update(ctx: RunContext[MainDeps], steps: list[PlanStep]) -> str:
     return "Plan shown to the user."
 
 
-def build_main_agent(model: Model) -> Agent[MainDeps, ProspectBrief | str]:
-    agent: Agent[MainDeps, ProspectBrief | str] = Agent(
+def _sibling_search(ctx: RunContext[MainDeps]) -> bool:
+    """Whether the response that made this call also called web_search (parallel calls)."""
+    last = ctx.messages[-1] if ctx.messages else None
+    return isinstance(last, ModelResponse) and any(
+        isinstance(part, ToolCallPart) and part.tool_name == SEARCH_TOOL for part in last.parts
+    )
+
+
+async def save_brief(ctx: RunContext[MainDeps], brief: ProspectBrief) -> str:
+    """Save the prospect brief once your research is done; the user sees it as a report card.
+
+    Call it on its own, after your searches have returned, never in the same response as a
+    search. Code checks every quote against its search result and removes any it can't find,
+    then tells you how many facts passed. One brief per run.
+
+    Args:
+        brief: The prospect brief.
+    """
+    deps = ctx.deps
+    if deps.brief_saved:
+        return "A brief is already saved in this run. Don't save another; carry on."
+    if _sibling_search(ctx):
+        return (
+            "Not saved: call save_brief on its own, after your searches have returned, so "
+            "every fact can be checked against its result."
+        )
+    checked, check = check_brief(brief, deps.sources)
+    await deps.emit("brief", {"brief": checked, "check": check})
+    deps.brief, deps.brief_saved = checked, True
+    note = (
+        f"Brief saved and shown to the user: {check['verified']} of {check['total']} facts "
+        "verified."
+    )
+    if check["removed"]:
+        note += f" {len(check['removed'])} removed because their quote wasn't found."
+    return note
+
+
+async def emailer(
+    ctx: RunContext[MainDeps],
+    to_email: str,
+    to_name: str | None = None,
+    lead_with: list[str] | None = None,
+) -> str:
+    """Hand the cold email to the Emailer, who writes it from this chat's latest brief.
+
+    Use it when the user asks you to email the prospect and has given the recipient's address
+    in this chat. Call it after save_brief has returned (or when the chat already has a brief).
+    Code checks the draft and saves the email to the app's outbox; nothing is sent. The user
+    sees the email, so don't repeat it. If the result says something is missing, ask the user
+    for it or fix it, then call again.
+
+    Args:
+        to_email: The recipient's address exactly as the user wrote it.
+        to_name: The recipient's name, only if the user wrote it.
+        lead_with: The brief's fact or signal ids (F1, G2...) the email should open with.
+    """
+    deps = ctx.deps
+    if deps.emailer is None:  # not offered then, so only a stray call gets here
+        return "The Emailer isn't available right now. Tell the user."
+    job = EmailJob(to_email=to_email, to_name=to_name, lead_with=lead_with or [])
+    result = await deps.emailer(deps, job, call_id=ctx.tool_call_id or EMAILER_TOOL)
+    return result.for_model()
+
+
+async def offer_emailer(
+    ctx: RunContext[MainDeps], tool_def: ToolDefinition
+) -> ToolDefinition | None:
+    return tool_def if ctx.deps.emailer is not None else None
+
+
+def build_main_agent(model: Model) -> Agent[MainDeps, str]:
+    agent: Agent[MainDeps, str] = Agent(
         model,
         name="main_agent",
         deps_type=MainDeps,
-        output_type=[
-            ToolOutput(
-                ProspectBrief,
-                name=BRIEF_TOOL,
-                description="Return the prospect brief for a research request.",
-            ),
-            str,
-        ],
+        output_type=str,
         instructions=INSTRUCTIONS,
         model_settings=_model_settings,
         capabilities=[RunGuard()],
     )
     agent.tool(plan_update)
     agent.tool(prepare=offer_web_search)(web_search)
+    agent.tool(save_brief)
+    agent.tool(prepare=offer_emailer)(emailer)
 
     @agent.instructions
     def search_note(ctx: RunContext[MainDeps]) -> str:

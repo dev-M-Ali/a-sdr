@@ -1,0 +1,194 @@
+"""The handoff helper and the Emailer, with a scripted model (FunctionModel): no spend."""
+
+from dataclasses import dataclass, field
+from typing import Any
+
+import pytest
+from pydantic_ai.exceptions import ModelHTTPError
+from pydantic_ai.messages import ModelMessage, ModelResponse, ToolCallPart
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.usage import RunUsage
+
+from app.agents.emailer import SIGN_OFF, Emailer, EmailJob
+from app.agents.handoff import HandoffResult, Handoffs, hand_off
+
+BRIEF: dict[str, Any] = {
+    "company": "Acme",
+    "about": [],
+    "signals": [
+        {
+            "id": "G1",
+            "kind": "expansion",
+            "text": "Acme opened new plants in Ohio.",
+            "quote": "Acme opened its new plants in Ohio",
+            "source": {"domain": "news.example"},
+            "date": "2026-10-01",
+        }
+    ],
+    "fit": {"verdict": "possible", "ssi_services": ["Software development"]},
+}
+BODY = (
+    "Hi Sam,\n\nCongratulations on opening the new plants in Ohio. Expansions like that usually "
+    "bring a wave of software work, from planning tools to the data platforms that keep several "
+    "sites in step.\n\nSSI builds this kind of software for manufacturers, with dedicated teams "
+    "that can start quickly beside your own engineers.\n\nWould a 20-minute call next week be "
+    "useful to see whether we could help?"
+)
+GOOD = {"subject": "Your new Ohio plants", "body": BODY, "uses": ["G1"]}
+BAD = {**GOOD, "body": "Hi [Name], short."}
+
+
+@dataclass
+class Ctx:
+    """The run state the Emailer reads (the main agent's MainDeps provides it)."""
+
+    brief: dict[str, Any] | None = field(default_factory=lambda: BRIEF)
+    user_texts: list[str] = field(
+        default_factory=lambda: ["Research Acme and email their rep, Sam Taylor (sam@example.com)"]
+    )
+    handoffs: Handoffs = field(default_factory=lambda: Handoffs(max_calls=6, max_gap_rounds=2))
+    events: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+
+    async def emit(self, kind: str, data: dict[str, Any]) -> dict[str, Any]:
+        self.events.append((kind, data))
+        return {"id": len(self.events), "type": kind, **data}
+
+    def kinds(self) -> list[str]:
+        return [kind for kind, _ in self.events]
+
+
+def drafts(
+    *outputs: dict[str, Any] | BaseException, seen: list[str] | None = None
+) -> FunctionModel:
+    queue = list(outputs)
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        if seen is not None:
+            seen.append(str(messages[0].parts[-1].content))  # type: ignore[union-attr]
+        output = queue.pop(0)
+        if isinstance(output, BaseException):
+            raise output
+        tool = "needs_input" if "gaps" in output else "return_email"
+        return ModelResponse(parts=[ToolCallPart(tool, output)])
+
+    return FunctionModel(respond)
+
+
+JOB = EmailJob(to_email="Sam@Example.com", to_name="Sam Taylor", lead_with=["G1"])
+
+
+@pytest.mark.anyio
+async def test_a_passing_draft_is_saved_as_an_email_event() -> None:
+    ctx = Ctx()
+    seen: list[str] = []
+    result = await Emailer(drafts(GOOD, seen=seen))(ctx, JOB, call_id="c1")
+
+    assert result.status == "done" and result.ref == 2
+    assert "Checks passed" in result.summary
+    assert ctx.kinds() == ["handoff_started", "email", "handoff_finished"]
+    email = ctx.events[1][1]["email"]
+    assert email["to_email"] == "sam@example.com" and email["to_name"] == "Sam Taylor"
+    assert email["company"] == "Acme" and email["from"] == "A-SDR for SSI"
+    assert email["body"].endswith(SIGN_OFF)
+    assert ctx.events[0][1] == {
+        "call_id": "c1",
+        "agent": "emailer",
+        "summary": "Write to Sam Taylor at Acme",
+    }
+    assert ctx.events[2][1]["status"] == "ok"
+    # Code built the input from the checked brief: the fact, the greeting and the profile.
+    assert '"greeting": "Hi Sam,"' in seen[0] and "Acme opened its new plants" in seen[0]
+    assert "<ssi_profile>" in seen[0] and "sam@example.com" in seen[0].lower()
+
+
+@pytest.mark.anyio
+async def test_a_failing_draft_goes_back_with_the_issues_then_passes() -> None:
+    ctx = Ctx()
+    result = await Emailer(drafts(BAD, GOOD))(ctx, JOB, call_id="c1")
+    assert result.status == "done"
+    assert ctx.handoffs.usage.requests == 2  # the retry, counted in the run's usage
+
+
+@pytest.mark.anyio
+async def test_nothing_is_saved_when_the_retries_run_out() -> None:
+    ctx = Ctx()
+    result = await Emailer(drafts(BAD, BAD, BAD))(ctx, JOB, call_id="c1")
+    assert result.status == "failed" and "clean draft" in result.summary
+    assert "email" not in ctx.kinds()
+    assert ctx.events[-1][1]["status"] == "failed"
+
+
+@pytest.mark.anyio
+async def test_an_address_the_user_never_gave_is_refused_without_a_model_call() -> None:
+    ctx = Ctx()
+    job = EmailJob(to_email="ceo@acme.example")
+    result = await Emailer(drafts())(ctx, job, call_id="c1")  # no scripted output: no call
+    assert result.status == "needs_input" and result.gaps
+    assert ctx.kinds() == ["handoff_started", "handoff_finished"]
+    assert ctx.events[-1][1]["status"] == "needs_input"
+
+
+@pytest.mark.anyio
+async def test_no_brief_means_needs_input() -> None:
+    result = await Emailer(drafts())(Ctx(brief=None), JOB, call_id="c1")
+    assert result.status == "needs_input" and "research" in result.gaps[0]
+
+
+@pytest.mark.anyio
+async def test_a_name_the_user_never_wrote_is_dropped() -> None:
+    ctx = Ctx(user_texts=["email their rep at sam@example.com"])
+    seen: list[str] = []
+    await Emailer(drafts(GOOD, seen=seen))(ctx, JOB, call_id="c1")
+    assert '"greeting": "Hi,"' in seen[0]
+    assert ctx.events[1][1]["email"]["to_name"] is None
+
+
+@pytest.mark.anyio
+async def test_the_emailer_can_say_what_is_missing() -> None:
+    ctx = Ctx()
+    result = await Emailer(drafts({"gaps": ["nothing specific about Acme"]}))(ctx, JOB, call_id="c")
+    assert result.status == "needs_input" and result.gaps == ["nothing specific about Acme"]
+    assert "emailer" in ctx.handoffs.waiting_for_input
+
+
+async def _ok(usage: RunUsage) -> HandoffResult:
+    usage.requests += 1
+    return HandoffResult(status="done", summary="ok")
+
+
+async def _missing(usage: RunUsage) -> HandoffResult:
+    return HandoffResult(status="needs_input", summary="missing", gaps=["x"])
+
+
+@pytest.mark.anyio
+async def test_hand_off_caps_calls_and_gap_rounds() -> None:
+    ctx = Ctx(handoffs=Handoffs(max_calls=3, max_gap_rounds=1))
+    args: dict[str, Any] = {"agent": "emailer", "call_id": "c", "summary": "s"}
+    assert (await hand_off(ctx.handoffs, ctx.emit, work=_missing, **args)).status == "needs_input"
+    assert (await hand_off(ctx.handoffs, ctx.emit, work=_missing, **args)).status == "needs_input"
+    refused = await hand_off(ctx.handoffs, ctx.emit, work=_ok, **args)  # a 2nd gap round
+    assert refused.status == "failed" and "Limit reached" in refused.summary
+    assert ctx.handoffs.gap_rounds == 1 and ctx.handoffs.calls == 2
+
+    ctx = Ctx(handoffs=Handoffs(max_calls=1, max_gap_rounds=2))
+    assert (await hand_off(ctx.handoffs, ctx.emit, work=_ok, **args)).status == "done"
+    assert (await hand_off(ctx.handoffs, ctx.emit, work=_ok, **args)).status == "failed"
+    assert ctx.handoffs.usage.requests == 1  # a refused call runs nothing
+
+
+def _http_error(status: int, body: str) -> ModelHTTPError:
+    return ModelHTTPError(status_code=status, model_name="m", body=body)
+
+
+@pytest.mark.anyio
+async def test_a_failure_becomes_a_failed_handoff_but_a_budget_error_ends_the_run() -> None:
+    ctx = Ctx()
+    result = await Emailer(drafts(_http_error(500, "boom")))(ctx, JOB, call_id="c1")
+    assert result.status == "failed" and "try again" in result.summary
+    assert ctx.events[-1][1]["status"] == "failed"
+
+    budget = _http_error(400, "Budget has been exceeded! Current cost: 25.1, Max budget: 25.0")
+    ctx = Ctx()
+    with pytest.raises(ModelHTTPError):
+        await Emailer(drafts(budget))(ctx, JOB, call_id="c1")
+    assert ctx.kinds() == ["handoff_started", "handoff_finished"]

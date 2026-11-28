@@ -15,7 +15,7 @@ Writes one personalized B2B cold email for SSI from the chat's checked prospect 
 - Effort `low`, `max_tokens` 4,000; its own `UsageLimits` (≤ 4 requests).
 
 ## Persona and system prompt
-Generated with `/anthropic-skills:prompt-engineer` in M2-T3; path TBD (`backend/app/agents/prompts/emailer.md`). Persona: SSI's SDR writing a short, specific cold email in plain text, with one clear low-friction ask and no hype.
+Generated with `/anthropic-skills:prompt-engineer` in M2-T3: `backend/app/agents/prompts/emailer.md`, passed as `instructions=`. Code: `backend/app/agents/emailer.py`. Persona: SSI's SDR writing a short, specific cold email in plain text, with one clear low-friction ask and no hype.
 
 ## Interface
 - **Called by:** the main agent, through its `emailer(job)` tool, via the handoff helper ([README](README.md)).
@@ -66,4 +66,5 @@ M2-T6, 4 cases (full flow, follow-up, no address, planted instruction). Results 
 On the live URL in a private window: click a starter card. The brief appears, then the Emailer node works, then an email card; the email is listed on the Outbox page.
 
 ## Changelog
+- 2026-11-29: built (M2-T3): prompt, job checks, gate as the output validator (2 retries), `email` event.
 - 2026-11-29: created (M2-T1).
