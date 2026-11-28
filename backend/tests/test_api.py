@@ -95,6 +95,20 @@ def test_new_chat_starts_a_run() -> None:
     assert [c["id"] for c in listed] == [str(chat_id)]
 
 
+@pytest.mark.anyio
+async def test_outbox_lists_every_chats_emails_newest_first() -> None:
+    s = Setup()
+    chat = await s.db.create_session("t")
+    for subject in ("First", "Second"):
+        email = {"to_email": "sam@example.com", "subject": subject, "body": "Hi", "from": "x"}
+        await s.db.append_event(chat, agent="main", kind="email", data={"email": email})
+    await s.db.append_event(chat, agent="main", kind="message", data={"text": "not an email"})
+    listed = s.client.get("/api/outbox").json()
+    assert [e["subject"] for e in listed] == ["Second", "First"]
+    assert listed[0]["chat_id"] == str(chat) and listed[0]["to_email"] == "sam@example.com"
+    assert isinstance(listed[0]["id"], int)
+
+
 @pytest.mark.parametrize(
     ("text", "status", "kind"), [("x" * 1001, 413, "input_too_long"), ("   ", 422, "other")]
 )

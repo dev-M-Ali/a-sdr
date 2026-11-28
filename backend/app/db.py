@@ -154,6 +154,18 @@ class Database:
 
         return await self._run(op)
 
+    async def list_emails(self, limit: int = 50) -> list[dict[str, Any]]:
+        """The outbox (D-049): the newest saved `email` events of every chat."""
+
+        def op(conn: psycopg.Connection[DictRow]) -> list[dict[str, Any]]:
+            return conn.execute(
+                "SELECT id, session_id, data, created_at FROM run_history"
+                " WHERE kind = 'email' ORDER BY created_at DESC, id DESC LIMIT %s",
+                (limit,),
+            ).fetchall()
+
+        return await self._run(op)
+
     async def session_exists(self, session_id: UUID) -> bool:
         def op(conn: psycopg.Connection[DictRow]) -> bool:
             return (

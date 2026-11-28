@@ -1,4 +1,4 @@
-"""Chat API (M1; contract: docs/agents/main-agent.md).
+"""Chat and outbox API (M1, M2; contracts: docs/agents/main-agent.md, emailer.md).
 
 Every refusal is a status code plus `{error_kind, message}` with friendly text. Checks run in
 this order: input, limits, then writes, so a refused request leaves no row behind.
@@ -20,6 +20,7 @@ from app.runs import RunEngine
 MAX_INPUT_CHARS: Final = 1000
 TITLE_CHARS: Final = 60
 CHAT_LIST_SIZE: Final = 50
+OUTBOX_SIZE: Final = 50
 
 router = APIRouter(prefix="/api")
 
@@ -76,6 +77,25 @@ async def list_chats(request: Request) -> Any:
     except DatabaseUnavailableError:
         return refuse("unavailable", 503)
     return [{"id": str(r["id"]), "title": r["title"], "created_at": r["created_at"]} for r in rows]
+
+
+@router.get("/outbox")
+async def list_outbox(request: Request) -> Any:
+    """Every visitor's saved emails, newest first (D-034, D-049). Nothing here is ever sent."""
+    db, _, _ = _parts(request)
+    try:
+        rows = await db.list_emails(limit=OUTBOX_SIZE)
+    except DatabaseUnavailableError:
+        return refuse("unavailable", 503)
+    return [
+        {
+            "id": r["id"],
+            "chat_id": str(r["session_id"]),
+            "created_at": r["created_at"],
+            **(r["data"].get("email") or {}),
+        }
+        for r in rows
+    ]
 
 
 @router.post("/chats", status_code=202)

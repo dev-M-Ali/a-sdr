@@ -36,6 +36,19 @@ class FakeDatabase:
             :limit
         ]
 
+    async def list_emails(self, limit: int = 50) -> list[dict[str, Any]]:
+        rows = [
+            {
+                "id": e["id"],
+                "session_id": e["session_id"],
+                "data": e["data"],
+                "created_at": e.get("created_at"),
+            }
+            for e in self.events
+            if e["kind"] == "email"
+        ]
+        return rows[::-1][:limit]
+
     async def append_event(
         self,
         session_id: UUID,

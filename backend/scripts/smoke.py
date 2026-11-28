@@ -163,6 +163,13 @@ def main() -> int:
         f"HTTP {status}",
     )
 
+    status, _, body = fetch(f"{backend}/api/outbox")
+    report.check(
+        "outbox answers 200 JSON",
+        status == 200 and isinstance(json.loads(body or "null"), list),
+        f"HTTP {status}",
+    )
+
     # 2. Frontend page and bundle.
     status, _, html = fetch(frontend)
     report.check("frontend page loads", status == 200 and "<title>A-SDR" in html, f"HTTP {status}")

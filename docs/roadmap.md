@@ -2,7 +2,7 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M2 plan approved 2026-11-29 ([2026-11-29-m2-emailer](plans/2026-11-29-m2-emailer.md)); M2-T1…T3 done (docs, handoff pattern, brief as a tool, Emailer and gate); M2-T4 (outbox API) next.
+**NOW:** M2 plan approved 2026-11-29 ([2026-11-29-m2-emailer](plans/2026-11-29-m2-emailer.md)); M2-T1…T3 done (docs, handoff pattern, brief as a tool, Emailer and gate); M2-T4 (outbox API) done; M2-T5 (UI) next.
 **NEXT:** M2-T2…T7 (slice 2a), then 2b. Carry-overs: delete test chats before submission (M9).
 **WAITING ON OWNER:** O-16 (organizer questions).
 
@@ -75,7 +75,7 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M2-T1 | Remove the email critic from the docs | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | approval | docs/, CLAUDE.md | M2 | done |
 | M2-T2 | Handoff pattern + brief as a tool | [Plan](plans/2026-11-29-m2-emailer.md#handoff-pattern-reusable-appagentshandoffpy-documented-in-docsagentsreadmemd) | T1 | backend/app/agents/, backend/app/runs.py, backend/app/config.py, .env.example | M2 | done |
 | M2-T3 | Emailer + gate | [Plan](plans/2026-11-29-m2-emailer.md#emailer-docsagentsemailermd) | T2 | backend/app/agents/, backend/app/checks/ | M2 | done |
-| M2-T4 | Outbox | [Plan](plans/2026-11-29-m2-emailer.md#api) | T3 | backend/app/db.py, backend/app/api.py, backend/scripts/smoke.py | M2 | todo |
+| M2-T4 | Outbox | [Plan](plans/2026-11-29-m2-emailer.md#api) | T3 | backend/app/db.py, backend/app/api.py, backend/scripts/smoke.py | M2 | done |
 | M2-T5 | UI | [Plan](plans/2026-11-29-m2-emailer.md#ui-uimd) | T4 | frontend/ | M2 | todo |
 | M2-T6 | Evals + cost | [Plan](plans/2026-11-29-m2-emailer.md#testing-and-evals) | T5 | backend/evals/, docs/agents/ | M2 | todo |
 | M2-T7 | Ship 2a | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T6 | any | M2 | todo |

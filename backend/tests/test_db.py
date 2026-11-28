@@ -120,6 +120,20 @@ async def test_sessions_and_run_history_round_trip(test_url: str) -> None:
 
 
 @pytest.mark.anyio
+async def test_outbox_lists_email_events_newest_first(test_url: str) -> None:
+    db = Database(test_url)
+    await db.ensure_schema()
+    chat = await db.create_session("outbox")
+    for subject in ("First", "Second"):
+        await db.append_event(
+            chat, agent="main", kind="email", data={"email": {"subject": subject}}
+        )
+    rows = await db.list_emails(limit=50)
+    mine = [r["data"]["email"]["subject"] for r in rows if r["session_id"] == chat]
+    assert mine == ["Second", "First"]
+
+
+@pytest.mark.anyio
 async def test_database_down_at_boot_recovers_later(
     test_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
