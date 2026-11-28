@@ -4,7 +4,7 @@
 
 **NOW:** M0's code is done on branch `M0-foundation` ([plan](plans/2026-11-28-m0-foundation.md)): T1–T10 done; T11, the first deploy, is the owner's (O-24). In parallel, the M1 plan is being brainstormed on branch `M1-main-agent`.
 **NEXT:** M1 plan → independent review → owner approval → slice 1a.
-**WAITING ON OWNER:** O-24 (first deploy), O-14 (search provider, when 1b needs it), O-16 (organizer questions).
+**WAITING ON OWNER:** O-24 (first deploy), O-26 (SSI's public website), O-14 (search provider, when 1b needs it), O-16 (organizer questions).
 
 Update these three lines whenever a task starts or finishes.
 
@@ -26,6 +26,7 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-9 | Agent order | decision | M1 plan | done | D-033: main agent + web search, then Emailer, then Lead Finder |
 | O-10 | Research proposals not yet adopted: starter cards auto-run, recorded-run fallback, build tiers, reference design as the M1 input, per-IP limiter | decision | M1 plan | done | D-040 |
 | O-11 | Product principles 4, 6, 7 and the proposed non-goals in vision.md | decision | M1 plan | done | D-039; principle 4's "send" now means storing in the outbox (D-034) |
+| O-26 | SSI's public website address (plus any other public pages worth using), for the SSI profile the main agent uses to judge fit. Public pages only (D-038) | action | M1 slice 1a (SSI profile) | todo | Claude builds the profile from those pages and shows it to the owner |
 | O-14 | Web-search provider: Claude compares the options in the M1 plan; the owner picks one, creates the account and puts its key in `.env.local` and Render **when slice 1b needs it** (owner: "ask me later") | decision + action | M1 slice 1b | todo | Moved up by D-033 |
 | O-12 | Lead data source (the owner wants one business-email scraper); create the account and put its key in `.env.local` and Render | decision + action | M3 | todo | [OQ-3](decisions.md#open-questions) |
 | O-25 | Who M2's emails go to, and the outbox's personal-data notice | decision | M2 plan | todo | [OQ-14](decisions.md#open-questions) |
