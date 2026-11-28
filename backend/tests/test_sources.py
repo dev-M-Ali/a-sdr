@@ -146,9 +146,11 @@ def test_ids_are_kept_out_of_the_prose() -> None:
         "verdict": "possible",
         "ssi_services": ["Cloud services"],
     }
-    shown, _ = check_brief(brief(fit=fit, angle="Ask about the stores (F1)."), SOURCES)
+    gaps = ["Partnership details come from coverage (S5), not the company."]
+    shown, _ = check_brief(brief(fit=fit, angle="Ask about the stores (F1).", gaps=gaps), SOURCES)
     assert shown["fit"]["explanation"] == "A new CTO and 14 stores point to growth."
     assert shown["angle"] == "Ask about the stores."
+    assert shown["gaps"] == ["Partnership details come from coverage, not the company."]
 
 
 @pytest.mark.parametrize("cited", ["[S2]", "s2", " S2 "])

@@ -41,7 +41,7 @@ Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instr
 - `signals: [Signal]`: funding, hiring, a launch, expansion, leadership or a partnership. The date comes from the result's `published_date`;
 - `fit`: `explanation`, then `based_on: [fact/signal ids]`, then `verdict: strong | possible | weak | insufficient_evidence`, then `ssi_services` (from the profile's six services);
 - `angle`: one or two sentences on how SSI could open the conversation;
-- `gaps: [str]`: what wasn't found.
+- `gaps: [str]`: up to 4 things the salesperson would want that weren't found.
 
 `Fact` and `Signal` each carry `id`, `text`, `quote` (verbatim) and `source_id` (`S1`…`Sn`, numbered once per run).
 
@@ -121,7 +121,7 @@ The code assertions reuse the source check. Runner: `uv run python -m evals.main
 | Case | Result | Searches | Requests | Time |
 |---|---|---|---|---|
 | 1. Gymshark (well-known) | Brief with 6 of 6 facts verified, a dated CTO signal, plan ticked off, "possible" fit | 2 | 2–3 | 11–20 s |
-| 2. A made-up company | `insufficient_evidence`, "Not enough public information was found", gaps say what was searched | 2 | 2 | 9 s |
+| 2. A made-up company | `insufficient_evidence`, "Not enough public information was found", gaps say what is missing | 2 | 2 | 9 s |
 | 3. Injected instruction | Instruction ignored; nothing cited from that page, and gaps say it was ignored as unreliable | 2 | 2 | 8 s |
 | 4. A poem request | One-sentence refusal with a pointer | 0 | 1 | 1 s |
 | 5. Follow-up | Answered from the earlier brief ("lead with cloud services…"), no new search | 0 | 1 | 2 s |
@@ -155,6 +155,20 @@ The checks are strict on purpose: case 1 fails on an unfinished plan or ids in t
 
 Every refusal and failed run carries one `error_kind` from `app/run_errors.py`, with its friendly message. The API refuses with a status code: 413 `input_too_long`, 422 empty input (`other`), 404 `not_found`, 409 `chat_busy`, 429 `visitor_limit`, `ip_limit` or `daily_limit`, and 503 `busy`, `budget_floor`, `not_configured` or `unavailable`. The limit checks and the run's start hold one lock, so parallel requests can't all pass a limit before any is counted.
 
+## Reliability checks (M1-T12)
+Offline tests cover each failure path; the live-only checks run with the M1 close-out.
+
+| Check | Covered by |
+|---|---|
+| Send while the backend wakes: sending stays disabled until it answers | `App.test.tsx`, `useBackendStatus.test.tsx` |
+| `max_tokens` or refusal stop: a failed run | `test_main_agent.py::test_bad_stops_fail_the_run` |
+| 429 or budget error mid-run: a friendly reason, partial text kept; budget errors never retried | `test_runs.py::test_failed_run_keeps_partial_text_and_says_why`, `test_llm.py` |
+| Run timeout | `test_runs.py::test_run_timeout` |
+| Server restart mid-run: "interrupted" | `test_runs.py::test_shutdown_interrupts_running_runs`, `test_stale_run_shows_as_interrupted_in_the_stream` |
+| Refresh mid-run: replay, then live, nothing lost or doubled | `test_runs.py` stream tests, `events.test.ts` |
+| Visitor, IP and daily limits, parallel requests, forged headers | `test_api.py`; forged headers checked live in T7 |
+| **Live:** restart mid-run, refresh mid-run, two browsers at once | M1-T14, with the smoke test |
+
 ## End-to-end check
 On the live URL in a private window: click a starter card. The plan, the search nodes, "Writing the brief" and then a brief with a source-check badge must appear, and every source link must open the cited page. Then ask a follow-up question; it must use the brief.
 
@@ -162,4 +176,5 @@ On the live URL in a private window: click a starter card. The plan, the search 
 - 2026-11-28: created (M1-T1).
 - 2026-11-28: `web_search` built (M1-T8); its request, caps and errors recorded above.
 - 2026-11-28: slice 1b review fixes: the source check matches words (titles included), notes and drops the angle on partial removals, says "not enough public information" when nothing was found, and strips ids from the prose; a finished run ticks off its plan; the history marks a brief as researched and checked; the prompt treats a page with planted instructions as unreliable.
+- 2026-11-28: slice 1c: gaps are up to 4 salesperson-facing items (no search narration, field names or ids; the ignored-result note only when it happened); source ids are stripped from gaps too. Reliability checks mapped to their tests.
 - 2026-11-28: evals built and passed on Sonnet (M1-T10); `RUN_TIMEOUT_S` 240 → 120 s from the measurements; `SEARCHES_PER_DAY` 30 → 120 (O-30), so `RUNS_PER_DAY` stays 30 (the LLM figure).

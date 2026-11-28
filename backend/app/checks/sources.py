@@ -28,8 +28,8 @@ UNSUPPORTED_FIT = (
 # Added when only some did: the reader should discount what rested on the removed ones.
 PARTLY_UNSUPPORTED = "Some facts behind this assessment failed the source check and were removed."
 NOTHING_FOUND_FIT = "Not enough public information was found to judge fit."
-# "(G1, G2)", "(F2)" or "(F1 and G3)": ids the reader never sees on the card.
-_ID_REFS = re.compile(r"\s*\((?:[FG]\d+)(?:\s*(?:,|and|&)\s*[FG]\d+)*\)")
+# "(G1, G2)", "(F2)", "(S5)" or "(F1 and G3)": ids the reader never sees on the card.
+_ID_REFS = re.compile(r"\s*\((?:[FGS]\d+)(?:\s*(?:,|and|&)\s*[FGS]\d+)*\)")
 
 
 def _without_ids(text: str) -> str:
@@ -114,7 +114,7 @@ def check_brief(
         "signals": signals,
         "fit": fit,
         "angle": angle,
-        "gaps": brief.gaps,
+        "gaps": [_without_ids(gap) for gap in brief.gaps],
     }
     check = {
         "verified": len(about) + len(signals),

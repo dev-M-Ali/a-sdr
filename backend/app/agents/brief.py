@@ -58,7 +58,9 @@ class ProspectBrief(BaseModel):
         description="One or two sentences a salesperson could open with, tied to one "
         "specific signal or fact."
     )
-    gaps: list[str] = Field(description="What you looked for and didn't find.")
+    gaps: list[str] = Field(
+        description="Up to 4 short items the salesperson would want but you couldn't find."
+    )
 
 
 def brief_as_text(brief: dict[str, Any]) -> str:
