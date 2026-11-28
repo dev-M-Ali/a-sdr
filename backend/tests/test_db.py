@@ -15,7 +15,7 @@ from app.db import Database, DatabaseUnavailableError
 from app.main import create_app
 
 UNREACHABLE = "postgresql://nobody:nothing@db.example.test/none"
-TABLES = ("knowledge", "run_history", "sessions", "schema_migrations")
+TABLES = ("knowledge", "run_history", "runs", "sessions", "schema_migrations")
 
 
 @pytest.fixture
@@ -92,7 +92,7 @@ async def test_migrations_are_idempotent(test_url: str) -> None:
     await again.ensure_schema()  # nothing pending: must not fail or re-apply
     with psycopg.connect(test_url) as conn:
         rows = conn.execute("SELECT version FROM schema_migrations").fetchall()
-    assert rows == [("001_init",)]
+    assert sorted(rows) == [("001_init",), ("002_runs",)]
 
 
 @pytest.mark.anyio
@@ -100,7 +100,7 @@ async def test_concurrent_migrations_are_serialised(test_url: str) -> None:
     await asyncio.gather(*(Database(test_url).ensure_schema() for _ in range(3)))
     with psycopg.connect(test_url) as conn:
         count = conn.execute("SELECT count(*) FROM schema_migrations").fetchone()
-    assert count == (1,)
+    assert count == (2,)
 
 
 @pytest.mark.anyio
@@ -144,3 +144,100 @@ async def test_database_down_at_boot_recovers_later(
     session_id = await db.create_session("after the outage")  # first use applies the schema
     assert db.ready
     assert session_id
+
+
+# --- runs (M1, D-042) ---
+
+INTERRUPTED = "This run was interrupted."
+
+
+@pytest.mark.anyio
+async def test_run_finishes_once(test_url: str) -> None:
+    db = Database(test_url)
+    chat = await db.create_session("Research Example Co")
+    run = await db.create_run(chat, timeout_s=60)
+
+    assert await db.active_run(chat) == run
+    assert await db.finish_run(run, status="done", usage={"requests": 2}) is True
+    assert await db.finish_run(run, status="failed", usage={}) is False  # already ended
+    assert await db.run_status(run) == "done"
+    assert await db.active_run(chat) is None
+
+
+@pytest.mark.anyio
+async def test_only_runs_past_their_deadline_are_interrupted(test_url: str) -> None:
+    # Two "servers" on one database (dev and prod share it, D-024): neither may end the
+    # other's live run, but either may end a run whose deadline has long passed.
+    server_a, server_b = Database(test_url), Database(test_url)
+    chat = await server_a.create_session("Research Example Co")
+    live = await server_a.create_run(chat, timeout_s=60)
+    dead = await server_a.create_run(chat, timeout_s=-120)
+
+    assert await server_b.expire_stale_runs(message=INTERRUPTED) == [dead]
+    assert await server_b.run_status(live) == "running"
+    assert await server_b.run_status(dead) == "interrupted"
+    assert await server_a.finish_run(dead, status="done", usage={}) is False
+
+    finished = [e for e in await server_b.read_events(chat) if e["kind"] == "run_finished"]
+    assert [(e["run_id"], e["data"]["status"]) for e in finished] == [(dead, "interrupted")]
+    assert await server_b.expire_stale_runs(message=INTERRUPTED) == []  # only once
+
+
+@pytest.mark.anyio
+async def test_stale_sweep_can_be_scoped_to_one_chat(test_url: str) -> None:
+    db = Database(test_url)
+    chat_a, chat_b = await db.create_session("a"), await db.create_session("b")
+    dead_a = await db.create_run(chat_a, timeout_s=-120)
+    dead_b = await db.create_run(chat_b, timeout_s=-120)
+
+    assert await db.expire_stale_runs(message=INTERRUPTED, session_id=chat_a) == [dead_a]
+    assert await db.run_status(dead_b) == "running"
+
+
+@pytest.mark.anyio
+async def test_daily_counts(test_url: str) -> None:
+    db = Database(test_url)
+    chat = await db.create_session("counts")
+    run = await db.create_run(chat, timeout_s=60)
+    await db.create_run(chat, timeout_s=60)
+    for tool in ("web_search", "web_search", "other_tool"):
+        await db.append_event(
+            chat, run_id=run, agent="main", kind="tool_started", data={"tool": tool}
+        )
+    await db.append_event(
+        chat, run_id=run, agent="main", kind="tool_finished", data={"tool": "web_search"}
+    )
+
+    assert await db.count_runs_since(hours=24) == 2
+    assert await db.count_tool_calls_since("web_search", hours=24) == 2
+
+
+@pytest.mark.anyio
+async def test_recent_turns_keep_only_finished_runs(test_url: str) -> None:
+    db = Database(test_url)
+    chat = await db.create_session("turns")
+
+    async def turn(text: str, status: str) -> None:
+        run = await db.create_run(chat, timeout_s=60)
+        await db.append_event(
+            chat, run_id=run, agent="main", kind="user_message", data={"text": text}
+        )
+        await db.append_event(chat, run_id=run, agent="main", kind="plan", data={"steps": []})
+        await db.append_event(
+            chat, run_id=run, agent="main", kind="message", data={"text": f"re {text}"}
+        )
+        await db.finish_run(run, status=status, usage={})
+
+    await turn("one", "done")
+    await turn("two", "failed")
+    await turn("three", "done")
+
+    rows = await db.recent_turns(chat, turns=3)
+    assert [(r["kind"], r["data"]["text"]) for r in rows] == [
+        ("user_message", "one"),
+        ("message", "re one"),
+        ("user_message", "three"),
+        ("message", "re three"),
+    ]
+    last = await db.recent_turns(chat, turns=1)
+    assert [r["data"]["text"] for r in last] == ["three", "re three"]

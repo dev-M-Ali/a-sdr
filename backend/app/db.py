@@ -23,6 +23,8 @@ logger = logging.getLogger("app.db")
 MIGRATIONS_DIR: Final = Path(__file__).resolve().parents[1] / "migrations"
 CONNECT_TIMEOUT_S: Final = 10
 _MIGRATION_LOCK_KEY: Final = 7_202_611  # any constant; serialises migrations across processes
+# A `running` run past its deadline by more than this is dead (its server stopped).
+STALE_MARGIN_S: Final = 30
 
 
 class DatabaseUnavailableError(RuntimeError):
@@ -152,16 +154,31 @@ class Database:
 
         return await self._run(op)
 
+    async def session_exists(self, session_id: UUID) -> bool:
+        def op(conn: psycopg.Connection[DictRow]) -> bool:
+            return (
+                conn.execute("SELECT 1 FROM sessions WHERE id = %s", (session_id,)).fetchone()
+                is not None
+            )
+
+        return await self._run(op)
+
     async def append_event(
-        self, session_id: UUID, *, agent: str, kind: str, data: dict[str, Any]
+        self,
+        session_id: UUID,
+        *,
+        agent: str,
+        kind: str,
+        data: dict[str, Any],
+        run_id: UUID | None = None,
     ) -> int:
         """Appends one run-history row and returns its id (an artifact's reference)."""
 
         def op(conn: psycopg.Connection[DictRow]) -> int:
             row = conn.execute(
-                "INSERT INTO run_history (session_id, agent, kind, data)"
-                " VALUES (%s, %s, %s, %s) RETURNING id",
-                (session_id, agent, kind, Jsonb(data)),
+                "INSERT INTO run_history (session_id, run_id, agent, kind, data)"
+                " VALUES (%s, %s, %s, %s, %s) RETURNING id",
+                (session_id, run_id, agent, kind, Jsonb(data)),
             ).fetchone()
             assert row is not None
             event_id: int = row["id"]
@@ -172,9 +189,143 @@ class Database:
     async def read_events(self, session_id: UUID, *, after_id: int = 0) -> list[dict[str, Any]]:
         def op(conn: psycopg.Connection[DictRow]) -> list[dict[str, Any]]:
             return conn.execute(
-                "SELECT id, agent, kind, data, created_at FROM run_history"
+                "SELECT id, run_id, agent, kind, data, created_at FROM run_history"
                 " WHERE session_id = %s AND id > %s ORDER BY id",
                 (session_id, after_id),
+            ).fetchall()
+
+        return await self._run(op)
+
+    # --- runs (M1, D-042) ---
+
+    async def create_run(self, session_id: UUID, *, timeout_s: float) -> UUID:
+        """A new `running` run. The deadline uses the database's clock, shared by every server."""
+
+        def op(conn: psycopg.Connection[DictRow]) -> UUID:
+            row = conn.execute(
+                "INSERT INTO runs (session_id, deadline_at)"
+                " VALUES (%s, now() + make_interval(secs => %s)) RETURNING id",
+                (session_id, timeout_s),
+            ).fetchone()
+            assert row is not None
+            run_id: UUID = row["id"]
+            return run_id
+
+        return await self._run(op)
+
+    async def finish_run(self, run_id: UUID, *, status: str, usage: dict[str, Any]) -> bool:
+        """Sets a run's final status, only if it is still `running` (another server or the
+        stale-run sweep may have ended it). Returns whether this call ended it."""
+
+        def op(conn: psycopg.Connection[DictRow]) -> bool:
+            cur = conn.execute(
+                "UPDATE runs SET status = %s, usage = %s, finished_at = now()"
+                " WHERE id = %s AND status = 'running'",
+                (status, Jsonb(usage), run_id),
+            )
+            return cur.rowcount == 1
+
+        return await self._run(op)
+
+    async def run_status(self, run_id: UUID) -> str | None:
+        def op(conn: psycopg.Connection[DictRow]) -> str | None:
+            row = conn.execute("SELECT status FROM runs WHERE id = %s", (run_id,)).fetchone()
+            return None if row is None else str(row["status"])
+
+        return await self._run(op)
+
+    async def active_run(self, session_id: UUID) -> UUID | None:
+        """The chat's run that is still `running` and within its deadline, if any."""
+
+        def op(conn: psycopg.Connection[DictRow]) -> UUID | None:
+            row = conn.execute(
+                "SELECT id FROM runs WHERE session_id = %s AND status = 'running'"
+                " AND now() <= deadline_at + make_interval(secs => %s)"
+                " ORDER BY created_at DESC LIMIT 1",
+                (session_id, STALE_MARGIN_S),
+            ).fetchone()
+            if row is None:
+                return None
+            run_id: UUID = row["id"]
+            return run_id
+
+        return await self._run(op)
+
+    async def expire_stale_runs(
+        self, *, message: str, session_id: UUID | None = None
+    ) -> list[UUID]:
+        """Marks runs past their deadline (plus a margin) `interrupted` and appends their
+        `run_finished` event, in one transaction. Scoped to one chat when `session_id` is set."""
+
+        def op(conn: psycopg.Connection[DictRow]) -> list[UUID]:
+            with conn.transaction():
+                rows = conn.execute(
+                    "UPDATE runs SET status = 'interrupted', finished_at = now()"
+                    " WHERE status = 'running'"
+                    " AND now() > deadline_at + make_interval(secs => %s)"
+                    " AND (%s::uuid IS NULL OR session_id = %s)"
+                    " RETURNING id, session_id",
+                    (STALE_MARGIN_S, session_id, session_id),
+                ).fetchall()
+                for row in rows:
+                    conn.execute(
+                        "INSERT INTO run_history (session_id, run_id, agent, kind, data)"
+                        " VALUES (%s, %s, 'main', 'run_finished', %s)",
+                        (
+                            row["session_id"],
+                            row["id"],
+                            Jsonb(
+                                {
+                                    "status": "interrupted",
+                                    "error_kind": "interrupted",
+                                    "message": message,
+                                }
+                            ),
+                        ),
+                    )
+            return [row["id"] for row in rows]
+
+        return await self._run(op)
+
+    async def count_runs_since(self, hours: float) -> int:
+        def op(conn: psycopg.Connection[DictRow]) -> int:
+            row = conn.execute(
+                "SELECT count(*) AS n FROM runs"
+                " WHERE created_at > now() - make_interval(secs => %s)",
+                (hours * 3600,),
+            ).fetchone()
+            assert row is not None
+            return int(row["n"])
+
+        return await self._run(op)
+
+    async def count_tool_calls_since(self, tool: str, hours: float) -> int:
+        """Tool calls started in the window, from the saved `tool_started` events."""
+
+        def op(conn: psycopg.Connection[DictRow]) -> int:
+            row = conn.execute(
+                "SELECT count(*) AS n FROM run_history WHERE kind = 'tool_started'"
+                " AND created_at > now() - make_interval(secs => %s) AND data->>'tool' = %s",
+                (hours * 3600, tool),
+            ).fetchone()
+            assert row is not None
+            return int(row["n"])
+
+        return await self._run(op)
+
+    async def recent_turns(self, session_id: UUID, *, turns: int) -> list[dict[str, Any]]:
+        """The user messages, final messages and briefs of the chat's last `turns` finished
+        (`done`) runs, oldest first: the compact history for the next turn."""
+
+        def op(conn: psycopg.Connection[DictRow]) -> list[dict[str, Any]]:
+            return conn.execute(
+                "SELECT h.run_id, h.kind, h.data FROM run_history h"
+                " WHERE h.run_id IN ("
+                "   SELECT id FROM runs WHERE session_id = %s AND status = 'done'"
+                "   ORDER BY created_at DESC LIMIT %s)"
+                " AND h.kind IN ('user_message', 'message', 'brief')"
+                " ORDER BY h.id",
+                (session_id, turns),
             ).fetchall()
 
         return await self._run(op)
