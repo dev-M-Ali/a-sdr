@@ -62,12 +62,23 @@ class ProspectBrief(BaseModel):
 
 
 def brief_as_text(brief: dict[str, Any]) -> str:
-    """A saved brief as short plain text, for the next turn's compact history."""
-    lines = [f"Prospect brief: {brief.get('company', '')}"]
+    """A saved brief as short plain text, for the next turn's compact history. It says where the
+    facts came from: without that, the model treats its own earlier brief as unsourced claims
+    and disowns it (seen in M1's slice 1b review)."""
+    lines = [
+        f"Prospect brief: {brief.get('company', '')}",
+        "(You researched this with web search earlier in this chat; code checked every fact "
+        "below against its search result.)",
+    ]
+
+    def sourced(item: dict[str, Any]) -> str:
+        domain = (item.get("source") or {}).get("domain")
+        return f"{item.get('text', '')} (source: {domain})" if domain else item.get("text", "")
+
     for fact in brief.get("about", []):
-        lines.append(f"- {fact.get('text', '')}")
+        lines.append(f"- {sourced(fact)}")
     for signal in brief.get("signals", []):
-        lines.append(f"- Signal ({signal.get('kind', 'other')}): {signal.get('text', '')}")
+        lines.append(f"- Signal ({signal.get('kind', 'other')}): {sourced(signal)}")
     fit = brief.get("fit", {})
     lines.append(f"Fit: {fit.get('verdict', '')}. {fit.get('explanation', '')}")
     if brief.get("angle"):

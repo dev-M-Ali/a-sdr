@@ -33,18 +33,13 @@ from pydantic_ai.messages import (
 from pydantic_ai.usage import RunUsage
 
 from app.agents.brief import ProspectBrief, brief_as_text
-from app.agents.main_agent import (
-    BRIEF_TOOL,
-    USAGE_LIMITS,
-    MainDeps,
-    ModelStoppedError,
-    SearchUnavailableError,
-)
+from app.agents.main_agent import BRIEF_TOOL, USAGE_LIMITS, MainDeps, ModelStoppedError
 from app.checks.sources import check_brief
 from app.config import Settings
 from app.db import Database, DatabaseUnavailableError
 from app.llm import classify_llm_error
 from app.run_errors import ErrorKind, friendly
+from app.tools.web_search import SearchUnavailableError, WebSearch
 
 logger = logging.getLogger("app.runs")
 
@@ -157,13 +152,13 @@ class RunEngine:
         db: Database,
         settings: Settings,
         agent_factory: Callable[[], MainAgent],
-        search_available: Callable[[], bool] = lambda: False,
+        search: WebSearch | None = None,
     ) -> None:
         self.db = db
         self.settings = settings
+        self.search = search  # None without a search key
         self.hub = RunHub()
         self._agent_factory = agent_factory
-        self._search_available = search_available
         self._agent: MainAgent | None = None
         self._tasks: dict[UUID, tuple[UUID, asyncio.Task[None]]] = {}
         self._closing = False
@@ -273,7 +268,7 @@ class RunEngine:
         deps = MainDeps(
             emit=lambda kind, data: self.save(chat_id, run_id, kind, data),
             deadline=time.monotonic() + timeout,
-            search_available=self._search_available(),
+            search=self.search,
         )
         streamed: list[str] = []
         usage: dict[str, int] = {}
@@ -291,6 +286,12 @@ class RunEngine:
                     event_stream_handler=self._stream_handler(chat_id, run_id, streamed),
                 )
             usage = _usage_dict(result.usage)
+            logger.info("Run %s answered by %s", run_id, result.response.model_name)
+            if any(step["status"] != "done" for step in deps.plan):
+                # Models often stop updating the plan once they answer: tick it off, so a
+                # finished run never shows a half-done plan.
+                done = [{**step, "status": "done"} for step in deps.plan]
+                await self.save(chat_id, run_id, "plan", {"steps": done})
             if isinstance(result.output, ProspectBrief):
                 brief, check = check_brief(result.output, deps.sources)
                 await self.save(chat_id, run_id, "brief", {"brief": brief, "check": check})

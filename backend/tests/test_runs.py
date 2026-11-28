@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 from uuid import UUID
 
+import httpx2
 import pytest
 from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, TextPart, UserPromptPart
@@ -17,7 +18,9 @@ from app.config import Settings
 from app.db import DatabaseUnavailableError
 from app.run_errors import friendly
 from app.runs import RunEngine
+from app.tools.web_search import WebSearch
 from tests.fake_db import FakeDatabase
+from tests.fake_tavily import FakeTavily, found, make_search, result
 
 # A text chunk, ("tool", name, args), ("sleep", seconds) or ("raise", exception).
 Chunk = Any
@@ -71,12 +74,17 @@ def streamed_model(
     return FunctionModel(stream_function=stream)
 
 
-def make_engine(model: FunctionModel, *, timeout: float = 240.0) -> tuple[RunEngine, FakeDatabase]:
+def make_engine(
+    model: FunctionModel, *, timeout: float = 240.0, search: WebSearch | None = None
+) -> tuple[RunEngine, FakeDatabase]:
     # Tools are withdrawn when under 60 s remain, so a short timeout means no tools.
     db = FakeDatabase()
     settings = Settings(_env_file=None, run_timeout_s=timeout)
     engine = RunEngine(
-        db=db.as_db(), settings=settings, agent_factory=lambda: build_main_agent(model)
+        db=db.as_db(),
+        settings=settings,
+        agent_factory=lambda: build_main_agent(model),
+        search=search,
     )
     return engine, db
 
@@ -114,7 +122,9 @@ async def test_text_run_saves_and_publishes_events_in_order() -> None:
 
     run_id = await run_once(engine, chat, "What does SSI do?")
 
-    assert kinds(db) == ["user_message", "run_started", "plan", "message", "run_finished"]
+    # The model left its step "doing"; a finished run ticks the plan off before the answer.
+    assert kinds(db) == ["user_message", "run_started", "plan", "plan", "message", "run_finished"]
+    assert saved(db, "plan")[-1] == {"steps": [{"title": "Answer", "status": "done"}]}
     assert saved(db, "message") == [{"text": "SSI builds software.", "partial": False}]
     assert saved(db, "run_finished") == [{"status": "done"}]
     assert db.runs[run_id]["status"] == "done"
@@ -146,6 +156,57 @@ async def test_unsourced_brief_is_checked_and_downgraded() -> None:
     assert data["brief"]["website"] is None
     assert data["brief"]["fit"]["verdict"] == "insufficient_evidence"
     assert data["brief"]["angle"] == ""  # it rested on the removed fact
+
+
+@pytest.mark.anyio
+async def test_research_run_checks_the_brief_against_the_search_results() -> None:
+    page = result(
+        1, url="https://www.example.com/", content="Example Co: We sell widgets to shops."
+    )
+    model = streamed_model(
+        [("tool", "web_search", {"query": "Example Co", "recent_only": False})],
+        [("tool", BRIEF_TOOL, BRIEF)],
+    )
+    engine, db = make_engine(model, search=make_search(FakeTavily(found(page))))
+    chat = await db.create_session("t")
+    await run_once(engine, chat, "Research Example Co")
+
+    assert kinds(db) == [
+        "user_message",
+        "run_started",
+        "tool_started",
+        "tool_finished",
+        "writing",
+        "brief",
+        "run_finished",
+    ]
+    [data] = saved(db, "brief")
+    assert data["check"] == {"verified": 1, "total": 1, "removed": []}
+    assert data["brief"]["website"] == "example.com"
+    assert data["brief"]["about"][0]["source"]["url"] == "https://www.example.com/"
+    assert data["brief"]["fit"]["verdict"] == "possible"
+
+
+@pytest.mark.anyio
+async def test_search_quota_error_ends_the_run_early() -> None:
+    model = streamed_model(
+        [("tool", "web_search", {"query": "Example Co", "recent_only": False})],
+        ["Never written."],
+    )
+    engine, db = make_engine(model, search=make_search(FakeTavily(httpx2.Response(432))))
+    chat = await db.create_session("t")
+    await run_once(engine, chat, "Research Example Co")
+
+    assert kinds(db) == [
+        "user_message",
+        "run_started",
+        "tool_started",
+        "tool_finished",
+        "run_finished",
+    ]
+    [finished] = saved(db, "run_finished")
+    assert finished["error_kind"] == "search_unavailable"
+    assert finished["message"] == friendly("search_unavailable")
 
 
 @pytest.mark.anyio
@@ -347,5 +408,7 @@ async def test_stale_run_shows_as_interrupted_in_the_stream() -> None:
     assert event["type"] == "run_finished" and event["error_kind"] == "interrupted"
 
 
-def test_settings_default_timeout() -> None:
-    assert Settings(_env_file=None).run_timeout_s == 240.0
+def test_settings_defaults_from_the_t10_measurements() -> None:
+    settings = Settings(_env_file=None)
+    assert (settings.run_timeout_s, settings.runs_per_day) == (120.0, 30)
+    assert settings.searches_per_day == 120  # O-30

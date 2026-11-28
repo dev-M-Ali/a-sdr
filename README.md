@@ -16,6 +16,14 @@ Listed as each one ships (plan: [roadmap](docs/roadmap.md#milestones)).
 - **A main agent you can chat with:** A-SDR, SSI's AI sales development rep, plans its work
   and answers in a live, streamed conversation. Its plan and progress show on an
   "Agents at work" panel next to the chat.
+- **Prospect research with checked sources:** name a company, or click a starter card, and
+  A-SDR plans the research, searches the web and writes a prospect brief: what the company does,
+  recent signals, its fit with SSI's services and an opening line for a salesperson. Code checks
+  every quote against the search result it cites, removes what it can't find, and shows the
+  count on the brief ("Source check: 6 of 6 facts verified").
+- **Safe with web content:** search results reach the agent framed as untrusted text; planted
+  instructions are ignored, and the page carrying them isn't cited (one of the live evals in
+  `backend/evals/`).
 - **Runs that survive a refresh:** each run happens on the server and every step is saved, so
   reloading the page, or opening the chat on another screen, replays it and keeps following.
 - **Shared chat history:** a sidebar lists every visitor's chats.

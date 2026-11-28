@@ -28,9 +28,11 @@ class FakeEventSource {
 const json = (body: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(body), { status }))
 
-function backend(overrides: { post?: () => Promise<Response> } = {}) {
+function backend(overrides: { post?: () => Promise<Response>; search?: boolean } = {}) {
   return vi.fn((url: string, init?: RequestInit) => {
-    if (url.endsWith('/health')) return json({ status: 'ok' })
+    if (url.endsWith('/health')) {
+      return json({ status: 'ok', search: overrides.search ? 'configured' : 'missing' })
+    }
     if (url.endsWith('/api/chats') && init?.method === 'POST') {
       return overrides.post ? overrides.post() : json({ chat_id: CHAT, run_id: 'r1' }, 202)
     }
@@ -148,6 +150,27 @@ describe('App', () => {
     })
     expect(screen.getByText('SSI builds software.')).toBeTruthy()
     expect(screen.getByRole('textbox', { name: 'Message A-SDR' })).toHaveProperty('value', '')
+  })
+
+  it('offers starter companies only when web search is configured', async () => {
+    vi.stubGlobal('fetch', backend())
+    const { unmount } = renderApp()
+    await act(async () => {})
+    expect(screen.getByText('Connected')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Research / })).toBeNull()
+    unmount()
+
+    const fetchMock = backend({ search: true })
+    vi.stubGlobal('fetch', fetchMock)
+    renderApp()
+    await act(async () => {})
+    const starters = screen.getAllByRole('button', { name: /^Research / })
+    expect(starters).toHaveLength(3)
+    await act(async () => {
+      fireEvent.click(starters[0])
+    })
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ text: starters[0].textContent })
   })
 
   it('shows a refusal in plain words and keeps the message', async () => {

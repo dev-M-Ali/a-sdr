@@ -29,13 +29,21 @@ describe('chatReducer', () => {
   it('ends a run with its message and clears the live text', () => {
     const state = apply([
       ...textRun,
-      { id: 5, run_id: run, type: 'tool_finished', call_id: 'c1', status: 'ok', summary: '5' },
+      {
+        id: 5,
+        run_id: run,
+        type: 'tool_finished',
+        call_id: 'c1',
+        status: 'ok',
+        summary: '5 results from 4 sites',
+      },
       { id: 6, run_id: run, type: 'message', text: 'SSI builds software.', partial: false },
       { id: 7, run_id: run, type: 'run_finished', status: 'done' },
     ])
     expect(state.running).toBe(false)
     expect(state.streaming).toBe('')
-    expect(state.tools[0].status).toBe('ok')
+    // The node keeps its query and gains the result.
+    expect(state.tools[0]).toMatchObject({ summary: 'q', status: 'ok', result: '5 results from 4 sites' })
     expect(state.items.map((i) => i.kind)).toEqual(['user', 'assistant'])
     expect(state.lastId).toBe(7)
   })

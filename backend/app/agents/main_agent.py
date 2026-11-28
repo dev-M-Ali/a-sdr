@@ -7,10 +7,9 @@ instead of failing after spending; and it turns a `max_tokens` or refusal stop i
 """
 
 import time
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Final, Literal
+from typing import Final, Literal
 
 from pydantic import BaseModel
 from pydantic_ai import Agent, RunContext
@@ -23,6 +22,7 @@ from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import UsageLimits
 
 from app.agents.brief import ProspectBrief
+from app.tools.web_search import Emit, Source, WebSearch, offer_web_search, web_search
 
 _HERE = Path(__file__).resolve().parent
 PROMPT: Final = (_HERE / "prompts" / "main_agent.md").read_text(encoding="utf-8")
@@ -39,24 +39,6 @@ MAX_REQUEST_TIMEOUT_S: Final = 90.0
 MAX_PLAN_STEPS: Final = 6
 MAX_STEP_TITLE: Final = 80
 
-Emit = Callable[[str, dict[str, Any]], Awaitable[object]]
-
-
-class SearchUnavailableError(RuntimeError):
-    """Web search can't be used (quota or auth error): the run ends early (M1 plan)."""
-
-
-@dataclass
-class Source:
-    """One search result, kept for the source check (the model only sees its excerpt)."""
-
-    id: str
-    title: str
-    url: str
-    domain: str
-    published: str | None
-    text: str
-
 
 @dataclass
 class MainDeps:
@@ -64,8 +46,9 @@ class MainDeps:
 
     emit: Emit
     deadline: float  # time.monotonic() value at which the run times out
-    search_available: bool = False
+    search: WebSearch | None = None  # None without a search key: the tool isn't offered
     sources: dict[str, Source] = field(default_factory=dict)
+    plan: list[dict[str, str]] = field(default_factory=list)  # the last plan shown
     searches: int = 0
     consecutive_tool_failures: int = 0
 
@@ -116,7 +99,9 @@ class RunGuard(AbstractCapability[MainDeps]):
 
 
 def _model_settings(ctx: RunContext[MainDeps]) -> AnthropicModelSettings:
-    # Each request must end before the run does, with 15 s to spare (engineering.md, Caps).
+    # A request's timeout, with 15 s to spare before the run's deadline (engineering.md, Caps).
+    # On a streamed request it bounds each read, not the whole call: the run's own timeout
+    # (`asyncio.timeout` in the run engine) is the hard bound.
     request_timeout = max(10.0, min(MAX_REQUEST_TIMEOUT_S, ctx.deps.remaining() - 15.0))
     return AnthropicModelSettings(
         max_tokens=MAX_TOKENS,
@@ -146,6 +131,7 @@ async def plan_update(ctx: RunContext[MainDeps], steps: list[PlanStep]) -> str:
         for step in steps[:MAX_PLAN_STEPS]
         if step.title.strip()
     ]
+    ctx.deps.plan = shown
     await ctx.deps.emit("plan", {"steps": shown})
     return "Plan shown to the user."
 
@@ -168,10 +154,11 @@ def build_main_agent(model: Model) -> Agent[MainDeps, ProspectBrief | str]:
         capabilities=[RunGuard()],
     )
     agent.tool(plan_update)
+    agent.tool(prepare=offer_web_search)(web_search)
 
     @agent.instructions
     def search_note(ctx: RunContext[MainDeps]) -> str:
-        if ctx.deps.search_available:
+        if ctx.deps.search is not None:
             return ""
         return (
             "Web search is unavailable right now, so you can't research companies. If asked to "

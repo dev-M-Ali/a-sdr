@@ -25,6 +25,8 @@ export function useBackendStatus({
   fetchImpl = fetch,
 }: BackendStatusOptions = {}) {
   const [status, setStatus] = useState<BackendStatus>('waking')
+  // Whether the backend has a search key: research (and so the starter cards) needs it.
+  const [search, setSearch] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const fetchRef = useRef(fetchImpl)
   useEffect(() => {
@@ -36,7 +38,8 @@ export function useBackendStatus({
     let retryTimer: ReturnType<typeof setTimeout> | undefined
     const startedAt = Date.now()
 
-    const ping = async (): Promise<boolean> => {
+    /** The /health body once the backend answers "ok", otherwise null. */
+    const ping = async (): Promise<Record<string, unknown> | null> => {
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), pingTimeoutMs)
       // Called as a plain function: `ref.current(...)` would bind `this` to the ref, and
@@ -47,20 +50,22 @@ export function useBackendStatus({
           signal: controller.signal,
           cache: 'no-store',
         })
-        if (!response.ok) return false
+        if (!response.ok) return null
         const body: unknown = await response.json()
-        return typeof body === 'object' && body !== null && 'status' in body && body.status === 'ok'
+        if (typeof body !== 'object' || body === null || !('status' in body)) return null
+        return body.status === 'ok' ? (body as Record<string, unknown>) : null
       } catch {
-        return false
+        return null
       } finally {
         clearTimeout(timeout)
       }
     }
 
     const tryOnce = async () => {
-      const ok = await ping()
+      const health = await ping()
       if (cancelled) return
-      if (ok) {
+      if (health) {
+        setSearch(health.search === 'configured')
         setStatus('ready')
       } else if (Date.now() - startedAt >= giveUpAfterMs) {
         setStatus('failed')
@@ -80,5 +85,5 @@ export function useBackendStatus({
     setStatus('waking')
     setAttempt((n) => n + 1)
   }, [])
-  return { status, retry }
+  return { status, search, retry }
 }

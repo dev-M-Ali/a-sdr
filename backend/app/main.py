@@ -18,6 +18,8 @@ from app.limits import Limits
 from app.llm import budget_left, build_client, main_agent_model
 from app.log_setup import install_redaction
 from app.runs import RunEngine
+from app.tools.web_search import TOOL_NAME as SEARCH_TOOL
+from app.tools.web_search import Tavily, WebSearch
 
 logger = logging.getLogger("app")
 
@@ -60,12 +62,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     install_redaction(settings.secret_values())
     db = Database(settings.database_url.get_secret_value() if settings.database_url else None)
+    search = None
+    if settings.tavily_api_key is not None:  # without a key the tool isn't offered
+        search = WebSearch(
+            tavily=Tavily(settings.tavily_api_key),
+            max_per_run=settings.max_searches_per_run,
+            per_day=settings.searches_per_day,
+            searches_today=lambda: db.count_tool_calls_since(SEARCH_TOOL, 24),
+        )
     engine = RunEngine(
         db=db,
         settings=settings,
         agent_factory=lambda: build_main_agent(
             main_agent_model(settings, client=build_client(settings))
         ),
+        search=search,
     )
     limits = Limits(
         settings,

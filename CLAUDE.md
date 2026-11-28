@@ -48,6 +48,7 @@ Full mechanics: [docs/workflow.md](docs/workflow.md).
   - **Small** (minor UI tweak, bug fix, copy change): act directly, no plan; use judgment.
   - **Medium** (a feature, a screen, a change to one agent): use **plan mode** to write a detailed plan first.
   - **Large or risky/shaky** (a milestone, a new agent, orchestration, memory, scheduler, anything cross-cutting or unclear): run **`/superpowers:brainstorming`** to produce the plan.
+- **Core flows first (D-046).** Non-core flows (limits and their edge cases, refunds, rare failure paths) get the easiest option that is safe and keeps the app up; spend the time on what the judges see.
 - **Every plan gets an independent review (protocol below), then the owner's approval, before implementation.**
 - **Every spec or plan opens with a TL;DR** (goal, rubric criteria served) **and a high-level flow** (a diagram or ≤10 bullets), before any detail. The owner reads these first.
 - **Owner queue.** When work needs the owner (a decision, an account, a key), add it to the [owner queue](docs/roadmap.md#owner-queue) with what it blocks, ahead of need, and move on to unblocked work. Ask whenever the owner's input makes the product better.
@@ -82,7 +83,7 @@ The reviewer must form its own judgment: two earlier review passes missed an iss
 
 **Quality gates, run locally before every push** (no CI, D-029). Each command must pass:
 ```
-backend/:  uv run ruff check .    uv run ruff format --check .    uv run mypy app tests scripts
+backend/:  uv run ruff check .    uv run ruff format --check .    uv run mypy app tests scripts evals
            uv run pytest          uv run python scripts/secret_scan.py
 frontend/: npm run lint    npm run typecheck    npm test    npm run build
 ```
@@ -106,8 +107,10 @@ backend/app/         FastAPI app: main (health, CORS, errors), config, llm (gate
                      runs (run engine, event hub), limits (visitor limits), run_errors
 backend/app/agents/  main agent (prompt, SSI profile, brief schema)
 backend/app/checks/  code checks (source check)
+backend/app/tools/   shared tools (web_search: Tavily, source registry, search caps)
 backend/migrations/  SQL migrations, applied at start-up; additive only (D-024)
 backend/scripts/     gateway_check, secret_scan, smoke
+backend/evals/       live eval cases per agent (spend budget; results gitignored)
 backend/tests/
 frontend/src/        React app; theme.ts is the single tokens file (ui.md); chat/ holds the
                      event types, reducer, API client and the live-stream hook

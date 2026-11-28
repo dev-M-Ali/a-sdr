@@ -373,20 +373,33 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 ## Implementation notes (handoff, 2026-11-28)
 
 **Where it stands:**
+- **Resume here: M1-T11 (ship 1b).** The independent review is done and its fixes applied ("Code review of slice 1b" below). Next: the owner opens the PR `M1-main-agent` → `main` (O-27); merge by fast-forward; smoke test; then the live check: a starter card produces a checked brief, the plan panel ticks off (deferred from T7), every source link opens.
+- **M1-T10 is done:** evals 5/5 on Sonnet ($0.076), `RUN_TIMEOUT_S` 120. The owner chose no refunds for failed runs (O-29, D-046: non-core flows get the easiest safe option) and `SEARCHES_PER_DAY` 120, so `RUNS_PER_DAY` is 30 (O-30). Results, the budget math and the token-cap check are in the [agent doc](../agents/main-agent.md#evals). Gotchas:
+  - the gateway records spend a few seconds after a call, so per-case costs in the runner's output lag (they sum to less than the total); the run's total, read at the end, is right;
+  - the first Haiku dry run found the follow-up check too narrow (the answer said "them", as the question did); it now accepts any detail only the earlier brief holds.
+- **M1-T9 is done**, except the owner's OK on the starter companies (O-28):
+  - most of it shipped in 1a (source check, saved brief, `writing` event, BriefCard, tool nodes on the graph). T9 added the starter cards, shown only when `/health` reports `search: configured` (`useBackendStatus` now returns `search`);
+  - starters: Formlabs, Gymshark and Zipline, each with a short description so a shared name can't trigger a "which one?" question. None appears on SSI's website as a client (named case studies: Benzinga, Thomson Reuters/LSEG, Flywheel Digital, SafeInHome; the logo strip also suggests Kraft, BASF, cryptofi, Locally and TheTie). Only page 1 of 12 of the case-study list was read; the rest are mostly unnamed;
+  - local Haiku check (2026-11-28): the Formlabs card gave 2 searches as tool nodes, the plan ticked off, "Writing the brief", then a brief with 5 of 5 facts verified, a dated launch signal and honest gaps. 2 requests, 12k input tokens (4k from cache), $0.0025, 2 Tavily credits;
+  - polish candidate: Tavily can return crawler-loop URLs (one was `formlabs.com/company--q:utm_content…` repeated). The link text shows only the domain, but the target may not open. Check during M1-T12/T13.
+- **M1-T8 is done** (`app/tools/web_search.py`; its request, caps and errors are recorded in the [agent doc](../agents/main-agent.md#tools-and-apis)):
+  - `Source`, `SearchUnavailableError` and `domain_of` moved into the tool module, since the tool is shared and the main agent and the source check import from it. The tool takes a small `SearchDeps` protocol, so later agents can use it with their own deps;
+  - `RunEngine(search=WebSearch | None)` replaces the `search_available` flag; `main.py` builds it only when `TAVILY_API_KEY` is set;
+  - settled in T8, beyond the spec: `recent_only` also sends `time_range: year` (otherwise "news" can be years old); `include_published_date` is on for every search, so general results get dates too; the tool is hidden once the run's cap is reached, so no request is spent on a refused search;
+  - checked: a tool exception (`SearchUnavailableError`) ends `agent.run` unwrapped, even beside a parallel `plan_update`;
+  - live check: two direct Tavily searches (2 credits, no LLM spend) returned 5 dated results each; excerpts ran 400 to 1,400 characters, so the 800 cap trims some.
 - M1-T1…T6 are done and committed on `M1-main-agent`, which is pushed to `origin`.
-- M1-T7 is in progress: the independent code review is done and its fixes are applied (below). The owner opens the PR on GitHub (O-27).
-- Gates green after the review fixes: backend 92 tests, frontend 23 tests, secret scan clean.
+- M1-T7: slice 1a is merged (`main` at `54775dd`) and live (the URLs stay out of the docs until M9, D-028). The independent review's fixes are applied (below).
+- Smoke test: all 16 checks pass on the live URLs.
+- Live checks (2026-11-28):
+  - a streamed answer, then a follow-up that used it (compact history); a refresh mid-answer showed the complete answer with nothing lost or doubled (the run ended during the ~3 s reload, so live resumption itself is covered by the tests); no console errors;
+  - a layout bug found and fixed: under 900 px on a short window the graph panel covered the Send button (`54775dd`);
+  - the plan panel can't be checked in 1a: the model plans research requests, and search is off until 1b. Check it in M1-T11;
+  - forged headers: a client-sent `CF-Connecting-IP` is refused by Cloudflare in front of Render (403, error 1000), so it can't be forged. Two runs with different forged `X-Forwarded-For` and `True-Client-IP` (17:32:10 and 17:32:18 UTC) logged the same client key, via `cf-connecting-ip` (read by the owner). The IP ceiling holds.
+- Not checked: whether the Blueprint sync applied `--timeout-graceful-shutdown 10` (the owner can see it in the service's Start Command).
+- **M1-T7 is done.**
 
-**Left in T7, in order:**
-1. PR opened by the owner, then merged by pushing `main`.
-2. The owner applies the Render Blueprint sync (`TAVILY_API_KEY` `sync: false`, `--timeout-graceful-shutdown 10`).
-3. Smoke test.
-4. Live checks:
-   - a message shows the plan and a streamed answer;
-   - a refresh mid-run resumes;
-   - the forged-header check: send two run requests with different forged `X-Forwarded-For` / `CF-Connecting-IP` values. The owner reads the Render log lines `Run request: client key … via …`, and the key must not change.
-
-**Spend:** $0.045 so far in total (budget left $24.955; M1's target is ≤ $1.50). Live runs were Haiku plumbing checks only.
+**Spend:** $0.329 so far in total (budget left $24.671 on 2026-11-28; M1's target is ≤ $1.50). Live runs: Haiku plumbing checks locally, four short Sonnet runs in the T7 live checks, one Haiku deep-dive in T9 ($0.0025), T10's evals (Haiku dry run $0.006, Sonnet run $0.076), and the 1b review's re-runs (5 cases plus two of case 1 on Sonnet, one Haiku check: about $0.15). The budget read before T9's run was already $0.029 below the T7 figure, with no local LLM calls in between: probably runs on the live app. Tavily: 22 credits.
 
 **Local development (this machine):**
 - Another session's servers hold ports 5173 (Vite) and 8000 (uvicorn): leave them alone.
@@ -400,27 +413,31 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 - `main_agent_model(settings)` uses the global shared client unless it's given `client=build_client(settings)`. `main.py` passes it, so an unconfigured gateway is refused before any write.
 - `ruff format` turns `\u` escapes back into literal characters, so curly quotes need `# noqa: RUF001`.
 - Prompt caching works through the gateway: the second Haiku run read 4,043 cached tokens.
+- Commit messages in PowerShell 5.1: a here-string piped to `git commit -F -` fails, so write the message to a file in the scratchpad and use `git commit -F <file>`.
+- Merging a slice: the owner opens the PR; Claude fast-forwards with `git push origin M1-main-agent:main`, which marks the PR merged and deploys.
+- After a deploy, the smoke test passes while the backend reports an older commit when only `frontend/` changed: Render redeploys only on `backend/` changes (by design).
+- Reading the remaining budget without a model call: from `backend/`, `uv run python -c "import asyncio; from app.config import Settings; from app.llm import budget_left; print(asyncio.run(budget_left(Settings())))"`.
+- `TAVILY_API_KEY` is in `.env.local` and in Render (O-14 done), so live search checks can run locally once T8 is built (each search costs a Tavily credit; 1,000 a month free).
+- Pydantic AI 2.77 runs a response's tool calls in parallel; event saves are serialised in `RunEngine.save` so ids stay in order.
 
-**Next (T8–T10):**
-- **`web_search` (`app/tools/web_search.py`):**
-  - Tavily over `httpx2`, registered only when `TAVILY_API_KEY` is set. `main.py` passes `search_available=lambda: settings.tavily_api_key is not None` to `RunEngine`.
-  - The tool:
-    - emits `tool_started` and `tool_finished` (with `sources`) through `ctx.deps.emit`;
-    - numbers results `S1…` across the run and stores them in `deps.sources`;
-    - counts `deps.searches` against `MAX_SEARCHES_PER_RUN`, and the daily total through `db.count_tool_calls_since("web_search", 24)`;
-    - keeps `deps.consecutive_tool_failures` up to date;
-    - reserves its search slot (`deps.searches += 1`) before any await: Pydantic AI runs a response's tool calls in parallel, so checking after an await lets parallel calls overshoot the cap.
-  - A quota or auth error raises `SearchUnavailableError`, defined in `app/agents/main_agent.py`. Check that Pydantic AI lets a tool exception end the run.
-  - Wrap results with `pydantic_ai.framing.wrap` and `register_tag` (untrusted data).
-- **Starter cards:** `App.tsx` passes `starters={[]}`. Show them only when `/health` reports `search: configured`, by extending `useBackendStatus`. Pick three real mid-size companies, never one listed as a client on SSI's website (check the site first), and show them to the owner.
-- **T10:**
-  - 5 eval cases under `backend/evals/`, with results gitignored;
-  - measure cost and searches per Sonnet deep-dive;
-  - set the `RUNS_PER_DAY` and `RUN_TIMEOUT_S` defaults;
-  - record the budget math in the agent doc;
-  - decide whether a run that fails on our side (rate limit, outage, restart) should give the visitor's run back (put it to the owner with the measured numbers);
-  - check whether a deep-dive comes near the 150,000-token cap, which only fails a run after the tokens are spent.
+**Next:**
 - **T13:** prune this section's machine-specific notes (ports, launch config) before the repo goes public.
+- **Before judging (M9):** the chat list is public and the database is shared with development (D-024), so delete the test chats (local plumbing checks, the T7 "Forged-header check" chats) before submission.
+
+## Code review of slice 1b (independent, 2026-11-28)
+
+**Applied** (the first three were confirmed in the saved Sonnet eval output; the evals had passed them):
+- **Follow-ups:** Sonnet told the user not to use its own earlier brief ("I can't back up that earlier brief"), since the compact history showed bare claims. The brief's history text now says it was researched in this chat and source-checked, with each fact's domain, and the prompt says the same. Eval 5 now fails on disowning words.
+- **Plan:** on Sonnet the plan stayed "doing, pending, pending" after the brief. A run that finishes cleanly now saves one last plan with every step done.
+- **Planted claims:** case 3's Sonnet brief kept the "$12M Series A" from the page that carried the injected instruction, and opened its angle with it. The prompt now treats such a page as unreliable (cite nothing from it); eval 3 fails if any fact cites it. The agent doc had recorded the Haiku behaviour for Sonnet: corrected.
+- **Source check:** "Not enough public information was found" when nothing was cited, instead of blaming the check; ids such as "(G1, G2)" removed from the prose; `[S2]` and `s2` normalised.
+- **Found while re-running:** two of six Gymshark facts were removed, yet the fit and angle still rested on one of them: the angle congratulated a CTO who is in fact being replaced. Now, when some of the fit's facts are removed, the explanation gets a code-written note and the angle is dropped. Quotes also match word for word, ignoring punctuation, emoji and markdown, and against the result's title as well as its text (the model sees titles; the failing CTO quote was a headline). The next run verified 6 of 6. Each removal is logged on the server with its quote.
+- **Smaller:** the graph's search nodes show their result ("5 results from 4 sites", "Search failed"); queries are capped at 400 characters; the request-timeout comment and doc say it bounds each read, the run timeout being the hard bound; each run logs the model that answered (server log only); README Features list slice 1b; the live URLs are out of the docs (D-028; kept in Claude's private memory); evals added stricter checks.
+- **Withdrawn tools:** a live Haiku check with `MAX_SEARCHES_PER_RUN=1` confirmed the gateway accepts a request whose history holds calls to a withdrawn tool (the run finished "done").
+
+**Rejected or deferred:**
+- **Daily search cap binding before the run cap:** moot at the owner's O-30 values (120 searches ≥ 4 × 30 runs); the agent doc's retuning note keeps that invariant. No code (D-046).
+- **Starter cards using up the shared daily quota with duplicate runs:** deferred to M8 (recorded runs); 30 runs a day for now.
 
 ## Code review of slice 1a (independent, 2026-11-28)
 
