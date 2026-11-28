@@ -38,4 +38,10 @@ describe('App shell', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0)
     expect(screen.queryAllByRole('textbox')).toHaveLength(0)
   })
+
+  it('never names the model an agent uses (D-032)', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    const { container } = render(<App />)
+    expect(container.textContent).not.toMatch(/sonnet|haiku|claude/i)
+  })
 })

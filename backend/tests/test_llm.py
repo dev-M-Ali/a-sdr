@@ -74,9 +74,8 @@ def test_agent_models_default_to_sonnet_main_and_haiku_subagents(settings: Setti
     client = build_client(settings)
     assert main_agent_model(settings, client=client).model_name == SONNET
     assert subagent_model(settings=settings, client=client).model_name == HAIKU
-    assert (
-        subagent_model(SONNET, settings, client=client).model_name == SONNET
-    )  # per-agent override
+    # A subagent's own MODEL_<AGENT> setting wins over MODEL_SUBAGENTS.
+    assert subagent_model(SONNET, settings, client=client).model_name == SONNET
 
 
 def test_agent_models_come_from_env(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> None:
@@ -88,7 +87,7 @@ def test_agent_models_come_from_env(monkeypatch: pytest.MonkeyPatch, settings: S
     assert subagent_model(settings=from_env, client=client).model_name == SONNET
 
 
-def test_unknown_model_name_fails_at_start_up(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_unknown_model_name_is_rejected_by_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     """A typo (or Anthropic's own `claude-haiku-5-5` id) is rejected with a clear error,
     instead of reaching the gateway, which only knows its own names."""
     monkeypatch.setenv("MODEL_SUBAGENTS", "claude-haiku-5-5")

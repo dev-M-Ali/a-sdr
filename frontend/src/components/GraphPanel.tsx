@@ -2,7 +2,8 @@ import styles from './GraphPanel.module.css'
 
 /**
  * The orchestration graph (ui.md, "Layout", D-025): the orchestrator in the centre of a star.
- * M0 shows it idle; subagents, arrows and states arrive with M1. Nodes are not clickable.
+ * M0 shows it idle; tool calls arrive with M1, subagents and arrows with M2. Nodes are not
+ * clickable, and the UI never names the model an agent uses (D-032).
  */
 export function GraphPanel() {
   return (

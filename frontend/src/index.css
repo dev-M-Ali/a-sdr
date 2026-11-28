@@ -30,7 +30,3 @@ p {
 button {
   font: inherit;
 }
-
-.mono {
-  font-family: var(--font-mono);
-}
