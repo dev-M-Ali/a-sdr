@@ -12,6 +12,7 @@ import pytest
 from app.agents.main_agent import MainDeps
 from app.tools.web_search import (
     EXCERPT_CHARS,
+    MAX_QUERY_CHARS,
     SUMMARY_CHARS,
     SearchUnavailableError,
     WebSearch,
@@ -127,11 +128,12 @@ async def test_results_are_numbered_across_the_run_and_kept_in_full() -> None:
 
 
 @pytest.mark.anyio
-async def test_long_query_summary_is_capped() -> None:
-    recorder = Recorder()
-    await call(run_deps(make_search(), recorder), "widgets " * 40)
+async def test_long_query_and_its_summary_are_capped() -> None:
+    fake, recorder = FakeTavily(), Recorder()
+    await call(run_deps(make_search(fake), recorder), "widgets " * 100)
     summary = recorder.events[0][1]["summary"]
     assert len(summary) <= SUMMARY_CHARS and summary.endswith('…"')
+    assert len(fake.bodies()[0]["query"]) == MAX_QUERY_CHARS
 
 
 @pytest.mark.anyio

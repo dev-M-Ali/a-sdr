@@ -33,7 +33,7 @@ def test_search_key_turns_on_web_search(settings: Settings) -> None:
     app = create_app(with_key)
     search = app.state.engine.search
     assert search is not None
-    assert (search.max_per_run, search.per_day) == (4, 30)
+    assert (search.max_per_run, search.per_day) == (4, 120)
     assert TestClient(app).get("/health").json()["search"] == "configured"
 
 

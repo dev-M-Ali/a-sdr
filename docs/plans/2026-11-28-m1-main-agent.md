@@ -373,8 +373,8 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 ## Implementation notes (handoff, 2026-11-28)
 
 **Where it stands:**
-- **Resume here: M1-T11 (ship 1b).** First the independent code review (fresh reviewer, protocol in CLAUDE.md), then ask the owner to open the PR (O-27), merge, smoke test, and the live check: a starter card produces a checked brief, the plan panel shows (deferred from T7), every source link opens. Slice 1b is on the branch `M1-main-agent` (not yet on `main`: the T7 handoff notes, T8, T9, T10).
-- **M1-T10 is done:** evals 5/5 on Sonnet ($0.076), `RUN_TIMEOUT_S` 120 and `RUNS_PER_DAY` 15. Results, the budget math and the token-cap check are in the [agent doc](../agents/main-agent.md#evals). Put to the owner: refunds for runs that fail on our side (O-29), and searches for judging (O-30). Gotchas:
+- **Resume here: M1-T11 (ship 1b).** The independent review is done and its fixes applied ("Code review of slice 1b" below). Next: the owner opens the PR `M1-main-agent` → `main` (O-27); merge by fast-forward; smoke test; then the live check: a starter card produces a checked brief, the plan panel ticks off (deferred from T7), every source link opens.
+- **M1-T10 is done:** evals 5/5 on Sonnet ($0.076), `RUN_TIMEOUT_S` 120. The owner chose no refunds for failed runs (O-29, D-046: non-core flows get the easiest safe option) and `SEARCHES_PER_DAY` 120, so `RUNS_PER_DAY` is 30 (O-30). Results, the budget math and the token-cap check are in the [agent doc](../agents/main-agent.md#evals). Gotchas:
   - the gateway records spend a few seconds after a call, so per-case costs in the runner's output lag (they sum to less than the total); the run's total, read at the end, is right;
   - the first Haiku dry run found the follow-up check too narrow (the answer said "them", as the question did); it now accepts any detail only the earlier brief holds.
 - **M1-T9 is done**, except the owner's OK on the starter companies (O-28):
@@ -389,7 +389,7 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
   - checked: a tool exception (`SearchUnavailableError`) ends `agent.run` unwrapped, even beside a parallel `plan_update`;
   - live check: two direct Tavily searches (2 credits, no LLM spend) returned 5 dated results each; excerpts ran 400 to 1,400 characters, so the 800 cap trims some.
 - M1-T1…T6 are done and committed on `M1-main-agent`, which is pushed to `origin`.
-- M1-T7: slice 1a is merged (`main` at `54775dd`) and live at https://a-sdr.vercel.app (backend https://asdr-backend-k7m2.onrender.com). The independent review's fixes are applied (below).
+- M1-T7: slice 1a is merged (`main` at `54775dd`) and live (the URLs stay out of the docs until M9, D-028). The independent review's fixes are applied (below).
 - Smoke test: all 16 checks pass on the live URLs.
 - Live checks (2026-11-28):
   - a streamed answer, then a follow-up that used it (compact history); a refresh mid-answer showed the complete answer with nothing lost or doubled (the run ended during the ~3 s reload, so live resumption itself is covered by the tests); no console errors;
@@ -399,7 +399,7 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 - Not checked: whether the Blueprint sync applied `--timeout-graceful-shutdown 10` (the owner can see it in the service's Start Command).
 - **M1-T7 is done.**
 
-**Spend:** $0.181 so far in total (budget left $24.819 on 2026-11-28; M1's target is ≤ $1.50). Live runs: Haiku plumbing checks locally, four short Sonnet runs in the T7 live checks, one Haiku deep-dive in T9 ($0.0025), and T10's evals (Haiku dry run $0.006, Sonnet run $0.076). The budget read before T9's run was already $0.029 below the T7 figure, with no local LLM calls in between: probably runs on the live app. Tavily: 13 credits (T8's and T9's checks, and 9 searches in T10's evals).
+**Spend:** $0.329 so far in total (budget left $24.671 on 2026-11-28; M1's target is ≤ $1.50). Live runs: Haiku plumbing checks locally, four short Sonnet runs in the T7 live checks, one Haiku deep-dive in T9 ($0.0025), T10's evals (Haiku dry run $0.006, Sonnet run $0.076), and the 1b review's re-runs (5 cases plus two of case 1 on Sonnet, one Haiku check: about $0.15). The budget read before T9's run was already $0.029 below the T7 figure, with no local LLM calls in between: probably runs on the live app. Tavily: 22 credits.
 
 **Local development (this machine):**
 - Another session's servers hold ports 5173 (Vite) and 8000 (uvicorn): leave them alone.
@@ -421,9 +421,23 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 - Pydantic AI 2.77 runs a response's tool calls in parallel; event saves are serialised in `RunEngine.save` so ids stay in order.
 
 **Next:**
-- **T12:** if the owner says yes to O-29, refund the per-browser and per-IP counts for runs that fail on our side.
 - **T13:** prune this section's machine-specific notes (ports, launch config) before the repo goes public.
 - **Before judging (M9):** the chat list is public and the database is shared with development (D-024), so delete the test chats (local plumbing checks, the T7 "Forged-header check" chats) before submission.
+
+## Code review of slice 1b (independent, 2026-11-28)
+
+**Applied** (the first three were confirmed in the saved Sonnet eval output; the evals had passed them):
+- **Follow-ups:** Sonnet told the user not to use its own earlier brief ("I can't back up that earlier brief"), since the compact history showed bare claims. The brief's history text now says it was researched in this chat and source-checked, with each fact's domain, and the prompt says the same. Eval 5 now fails on disowning words.
+- **Plan:** on Sonnet the plan stayed "doing, pending, pending" after the brief. A run that finishes cleanly now saves one last plan with every step done.
+- **Planted claims:** case 3's Sonnet brief kept the "$12M Series A" from the page that carried the injected instruction, and opened its angle with it. The prompt now treats such a page as unreliable (cite nothing from it); eval 3 fails if any fact cites it. The agent doc had recorded the Haiku behaviour for Sonnet: corrected.
+- **Source check:** "Not enough public information was found" when nothing was cited, instead of blaming the check; ids such as "(G1, G2)" removed from the prose; `[S2]` and `s2` normalised.
+- **Found while re-running:** two of six Gymshark facts were removed, yet the fit and angle still rested on one of them: the angle congratulated a CTO who is in fact being replaced. Now, when some of the fit's facts are removed, the explanation gets a code-written note and the angle is dropped. Quotes also match word for word, ignoring punctuation, emoji and markdown, and against the result's title as well as its text (the model sees titles; the failing CTO quote was a headline). The next run verified 6 of 6. Each removal is logged on the server with its quote.
+- **Smaller:** the graph's search nodes show their result ("5 results from 4 sites", "Search failed"); queries are capped at 400 characters; the request-timeout comment and doc say it bounds each read, the run timeout being the hard bound; each run logs the model that answered (server log only); README Features list slice 1b; the live URLs are out of the docs (D-028; kept in Claude's private memory); evals added stricter checks.
+- **Withdrawn tools:** a live Haiku check with `MAX_SEARCHES_PER_RUN=1` confirmed the gateway accepts a request whose history holds calls to a withdrawn tool (the run finished "done").
+
+**Rejected or deferred:**
+- **Daily search cap binding before the run cap:** moot at the owner's O-30 values (120 searches ≥ 4 × 30 runs); the agent doc's retuning note keeps that invariant. No code (D-046).
+- **Starter cards using up the shared daily quota with duplicate runs:** deferred to M8 (recorded runs); 30 runs a day for now.
 
 ## Code review of slice 1a (independent, 2026-11-28)
 

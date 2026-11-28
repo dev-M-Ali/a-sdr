@@ -133,6 +133,15 @@
   -webkit-line-clamp: 2;
 }
 
+.toolResult {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tool.failed .toolResult {
+  color: var(--warn);
+}
+
 .more {
   align-self: center;
   color: var(--muted);

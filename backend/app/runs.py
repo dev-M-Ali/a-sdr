@@ -286,6 +286,12 @@ class RunEngine:
                     event_stream_handler=self._stream_handler(chat_id, run_id, streamed),
                 )
             usage = _usage_dict(result.usage)
+            logger.info("Run %s answered by %s", run_id, result.response.model_name)
+            if any(step["status"] != "done" for step in deps.plan):
+                # Models often stop updating the plan once they answer: tick it off, so a
+                # finished run never shows a half-done plan.
+                done = [{**step, "status": "done"} for step in deps.plan]
+                await self.save(chat_id, run_id, "plan", {"steps": done})
             if isinstance(result.output, ProspectBrief):
                 brief, check = check_brief(result.output, deps.sources)
                 await self.save(chat_id, run_id, "brief", {"brief": brief, "check": check})

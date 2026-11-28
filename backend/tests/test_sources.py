@@ -2,8 +2,15 @@
 
 from typing import Any
 
+import pytest
+
 from app.agents.brief import ProspectBrief
-from app.checks.sources import UNSUPPORTED_FIT, check_brief
+from app.checks.sources import (
+    NOTHING_FOUND_FIT,
+    PARTLY_UNSUPPORTED,
+    UNSUPPORTED_FIT,
+    check_brief,
+)
 from app.tools.web_search import Source
 
 SOURCES = {
@@ -80,6 +87,28 @@ def test_keeps_verified_items_with_their_sources_and_removes_the_rest() -> None:
     assert shown["fit"]["based_on"] == ["F1", "G1"]
     assert shown["fit"]["verdict"] == "strong"
     assert shown["website"] == "example.com"
+    # F2 was part of the case: the reader is told, and the angle (which may name it) goes.
+    assert shown["fit"]["explanation"] == f"Hiring engineers. {PARTLY_UNSUPPORTED}"
+    assert shown["angle"] == ""
+
+
+def test_quotes_match_by_words_ignoring_punctuation_and_markup() -> None:
+    sources = {
+        "S1": Source(
+            id="S1",
+            title="Example Co names a new CTO",
+            url="https://www.linkedin.com/posts/x",
+            domain="linkedin.com",
+            published=None,
+            text="🚀 Big news: **Jane Roe** joins Example Co as CTO! #hiring",
+        )
+    }
+    fact = {"id": "F1", "text": "x", "quote": "Jane Roe joins Example Co as CTO", "source_id": "S1"}
+    headline = {"id": "F3", "text": "x", "quote": "Example Co names a new CTO", "source_id": "S1"}
+    partial = {"id": "F2", "text": "x", "quote": "Roe joins Example Co as C", "source_id": "S1"}
+    _, check = check_brief(brief(about=[fact, partial, headline], signals=[]), sources)
+    assert check["verified"] == 2  # the headline counts: the model sees titles
+    assert check["removed"] == [{"id": "F2", "reason": "quote not found in the source"}]
 
 
 def test_verdict_downgraded_when_its_evidence_is_removed() -> None:
@@ -95,6 +124,44 @@ def test_verdict_downgraded_when_its_evidence_is_removed() -> None:
     # The model's explanation and angle rest on the removed facts, so they aren't shown.
     assert shown["fit"]["explanation"] == UNSUPPORTED_FIT
     assert shown["angle"] == ""
+
+
+def test_nothing_found_says_so_rather_than_blaming_the_check() -> None:
+    fit = {
+        "explanation": "Nothing public.",
+        "based_on": [],
+        "verdict": "insufficient_evidence",
+        "ssi_services": [],
+    }
+    shown, check = check_brief(brief(about=[], signals=[], fit=fit), SOURCES)
+    assert shown["fit"]["explanation"] == NOTHING_FOUND_FIT
+    assert shown["fit"]["verdict"] == "insufficient_evidence"
+    assert check["total"] == 0
+
+
+def test_ids_are_kept_out_of_the_prose() -> None:
+    fit = {
+        "explanation": "A new CTO (G1, G2) and 14 stores (F1) point to growth (F1 and G1).",
+        "based_on": ["F1", "G1"],
+        "verdict": "possible",
+        "ssi_services": ["Cloud services"],
+    }
+    shown, _ = check_brief(brief(fit=fit, angle="Ask about the stores (F1)."), SOURCES)
+    assert shown["fit"]["explanation"] == "A new CTO and 14 stores point to growth."
+    assert shown["angle"] == "Ask about the stores."
+
+
+@pytest.mark.parametrize("cited", ["[S2]", "s2", " S2 "])
+def test_source_ids_are_normalised(cited: str) -> None:
+    signal = {
+        "id": "G1",
+        "kind": "funding",
+        "text": "Raised a Series B.",
+        "quote": "raised a Series B to hire 50 engineers",
+        "source_id": cited,
+    }
+    _, check = check_brief(brief(signals=[signal]), SOURCES)
+    assert {"id": "G1", "reason": "cites a source this run didn't find"} not in check["removed"]
 
 
 def test_website_only_from_domains_seen_in_results() -> None:

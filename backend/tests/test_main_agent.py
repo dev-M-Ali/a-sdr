@@ -198,3 +198,11 @@ def test_brief_as_text_is_compact() -> None:
     assert text.splitlines()[0] == "Prospect brief: Example Co"
     assert "Fit: possible." in text
     assert "Not found: No recent news found." in text
+
+
+def test_brief_as_text_says_the_facts_were_researched_and_checked() -> None:
+    """Without this, Sonnet disowned its own earlier brief in a follow-up (slice 1b review)."""
+    checked = {**BRIEF, "about": [{**BRIEF["about"][0], "source": {"domain": "example.com"}}]}
+    text = brief_as_text(checked)
+    assert "researched this with web search earlier in this chat" in text
+    assert "- Example Co sells widgets. (source: example.com)" in text

@@ -90,6 +90,8 @@ export interface ToolCall {
   tool: string
   summary: string
   status: 'working' | 'ok' | 'failed'
+  /** What the call found ("5 results from 4 sites", "Search failed"), once it finishes. */
+  result?: string
 }
 
 export interface ChatState {
@@ -154,7 +156,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return {
         ...next,
         tools: state.tools.map((t) =>
-          t.callId === event.call_id ? { ...t, status: event.status } : t,
+          t.callId === event.call_id ? { ...t, status: event.status, result: event.summary } : t,
         ),
       }
     case 'writing':

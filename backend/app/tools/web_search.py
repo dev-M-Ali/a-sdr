@@ -30,6 +30,7 @@ MAX_RESULTS: Final = 5
 EXCERPT_CHARS: Final = 800
 MAX_TITLE: Final = 150
 SUMMARY_CHARS: Final = 120
+MAX_QUERY_CHARS: Final = 400  # Tavily refuses over-long queries with a 400
 # Two attempts fit well inside the 60 s the deadline guard keeps in hand.
 REQUEST_TIMEOUT_S: Final = 15.0
 # Tavily's codes: 401 a missing or invalid key, 432 the plan's limit, 433 the pay-as-you-go limit.
@@ -283,7 +284,7 @@ async def web_search(ctx: RunContext[SearchDeps], query: str, recent_only: bool 
     search = deps.search
     if search is None:  # not offered then (offer_web_search), so only a stray call gets here
         raise SearchUnavailableError("web search isn't configured")
-    query = _one_line(query)
+    query = _one_line(query)[:MAX_QUERY_CHARS]
     if not query:
         return "The query was empty. Say what to search for."
     if deps.searches >= search.max_per_run:

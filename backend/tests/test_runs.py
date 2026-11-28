@@ -122,7 +122,9 @@ async def test_text_run_saves_and_publishes_events_in_order() -> None:
 
     run_id = await run_once(engine, chat, "What does SSI do?")
 
-    assert kinds(db) == ["user_message", "run_started", "plan", "message", "run_finished"]
+    # The model left its step "doing"; a finished run ticks the plan off before the answer.
+    assert kinds(db) == ["user_message", "run_started", "plan", "plan", "message", "run_finished"]
+    assert saved(db, "plan")[-1] == {"steps": [{"title": "Answer", "status": "done"}]}
     assert saved(db, "message") == [{"text": "SSI builds software.", "partial": False}]
     assert saved(db, "run_finished") == [{"status": "done"}]
     assert db.runs[run_id]["status"] == "done"
@@ -408,4 +410,5 @@ async def test_stale_run_shows_as_interrupted_in_the_stream() -> None:
 
 def test_settings_defaults_from_the_t10_measurements() -> None:
     settings = Settings(_env_file=None)
-    assert (settings.run_timeout_s, settings.runs_per_day) == (120.0, 15)
+    assert (settings.run_timeout_s, settings.runs_per_day) == (120.0, 30)
+    assert settings.searches_per_day == 120  # O-30

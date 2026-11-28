@@ -49,6 +49,7 @@ export function GraphPanel(props: Props) {
               <li key={tool.callId} className={`${styles.tool} ${styles[tool.status]}`}>
                 <span className={styles.toolName}>{tool.tool}</span>
                 <span className={styles.toolSummary}>{tool.summary}</span>
+                {tool.result && <span className={styles.toolResult}>{tool.result}</span>}
               </li>
             ))}
           </ul>

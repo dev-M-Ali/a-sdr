@@ -48,6 +48,7 @@ class MainDeps:
     deadline: float  # time.monotonic() value at which the run times out
     search: WebSearch | None = None  # None without a search key: the tool isn't offered
     sources: dict[str, Source] = field(default_factory=dict)
+    plan: list[dict[str, str]] = field(default_factory=list)  # the last plan shown
     searches: int = 0
     consecutive_tool_failures: int = 0
 
@@ -98,7 +99,9 @@ class RunGuard(AbstractCapability[MainDeps]):
 
 
 def _model_settings(ctx: RunContext[MainDeps]) -> AnthropicModelSettings:
-    # Each request must end before the run does, with 15 s to spare (engineering.md, Caps).
+    # A request's timeout, with 15 s to spare before the run's deadline (engineering.md, Caps).
+    # On a streamed request it bounds each read, not the whole call: the run's own timeout
+    # (`asyncio.timeout` in the run engine) is the hard bound.
     request_timeout = max(10.0, min(MAX_REQUEST_TIMEOUT_S, ctx.deps.remaining() - 15.0))
     return AnthropicModelSettings(
         max_tokens=MAX_TOKENS,
@@ -128,6 +131,7 @@ async def plan_update(ctx: RunContext[MainDeps], steps: list[PlanStep]) -> str:
         for step in steps[:MAX_PLAN_STEPS]
         if step.title.strip()
     ]
+    ctx.deps.plan = shown
     await ctx.deps.emit("plan", {"steps": shown})
     return "Plan shown to the user."
 
