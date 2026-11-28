@@ -2,8 +2,8 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M1 ([plan](plans/2026-11-28-m1-main-agent.md), approved 2026-11-28) on branch `M1-main-agent`: T1–T10 done (slice 1a live; slice 1b built: `web_search`, starter cards, evals 5/5 on Sonnet); M1-T11 (ship 1b: independent review, then the owner's PR) in progress. Handoff: [implementation notes](plans/2026-11-28-m1-main-agent.md#implementation-notes-handoff-2026-11-28).
-**NEXT:** M1-T12 (reliability checks), T13 (polish), T14 (close M1).
+**NOW:** M1 ([plan](plans/2026-11-28-m1-main-agent.md), approved 2026-11-28) on branch `M1-main-agent`: T1–T13 done (slices 1a and 1b merged; 1c's reliability checks are covered by offline tests and the polish is done); M1-T14 (close M1) next. Handoff: [implementation notes](plans/2026-11-28-m1-main-agent.md#implementation-notes-handoff-2026-11-28).
+**NEXT:** M1-T14: independent review of the 1c diff, the owner's PR, then one live pass (smoke test, a starter-card brief, every source link, restart and refresh mid-run, two browsers) and the owner's sign-off. The owner chose to run the live checks once, at M1's end.
 **WAITING ON OWNER:** O-16 (organizer questions).
 
 Update these three lines whenever a task starts or finishes.
@@ -27,7 +27,7 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-10 | Research proposals not yet adopted: starter cards auto-run, recorded-run fallback, build tiers, reference design as the M1 input, per-IP limiter | decision | M1 plan | done | D-040 |
 | O-11 | Product principles 4, 6, 7 and the proposed non-goals in vision.md | decision | M1 plan | done | D-039; principle 4's "send" now means storing in the outbox (D-034) |
 | O-26 | SSI's public website address (plus any other public pages worth using), for the SSI profile the main agent uses to judge fit. Public pages only (D-038) | action | M1 slice 1a (SSI profile) | done | ssidecisions.com's home page, kept very brief (owner, 2026-11-28); the owner sees the profile in M1-T3 |
-| O-27 | Pull requests: `gh` isn't installed here, so **the owner opens each slice PR on GitHub** when Claude asks (owner's choice, 2026-11-28). After the review, Claude merges it by pushing `main` (the approved plan), which marks the PR merged | action | each slice's merge | todo | Next: slice 1b, `M1-main-agent` → `main` (M1-T11) |
+| O-27 | Pull requests: `gh` isn't installed here, so **the owner opens each slice PR on GitHub** when Claude asks (owner's choice, 2026-11-28). After the review, Claude merges it by pushing `main` (the approved plan), which marks the PR merged | action | each slice's merge | todo | Next: slice 1c, `M1-main-agent` → `main` (M1-T14). Slice 1b merged 2026-11-28 (PR 4) |
 | O-28 | Approve the three starter cards, or name others: **Formlabs** (3D printers, manufacturing), **Gymshark** (fitness apparel, e-commerce), **Zipline** (drone delivery). Real mid-size companies, none listed as clients on SSI's website | decision | M1-T11 (ship 1b) | done | Approved by the owner 2026-11-28. Checked against ssidecisions.com (named clients, the logo strip and page 1 of the case studies) |
 | O-29 | Give a visitor their run back when it fails on our side? Proposed: yes for the per-browser and per-IP counts when the kind is `busy`, `rate_limit`, `unavailable`, `interrupted` or `search_unavailable`; no for `timeout`, `max_tokens` and `refusal`; the daily cap for everyone keeps counting every run, so the budget stays protected | decision | M1-T12 (a small change if yes) | done | Owner 2026-11-28: the easiest option, so no refunds and no code (D-046) |
 | O-30 | Searches for judging: keep `SEARCHES_PER_DAY` 30 (so `RUNS_PER_DAY` 15), or set 60 and 30 for December? | decision | before judging (env vars in Render, or new defaults) | done | Owner 2026-11-28: `SEARCHES_PER_DAY` 120 (more Tavily accounts are available), so `RUNS_PER_DAY` 30 (the LLM figure). Every limit is an env var, tunable in Render without a code change ([budget math](agents/main-agent.md#evals)) |
@@ -82,9 +82,9 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M1-T8 | `web_search` | [web_search](plans/2026-11-28-m1-main-agent.md#web_search-shared-tool-1b) | T7 | backend/app/tools/ | M1 | done |
 | M1-T9 | Brief + source check + starter cards | [Source check](plans/2026-11-28-m1-main-agent.md#source-check-m1s-check-step-code-only) | T8 | backend/app/checks/, backend/app/runs.py, frontend/ | M1 | done |
 | M1-T10 | Evals + cost | [Testing and evals](plans/2026-11-28-m1-main-agent.md#testing-and-evals) | T9, O-14 | backend/evals/, backend/scripts/, docs/agents/ | M1 | done |
-| M1-T11 | Ship 1b | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T10 | any | M1 | doing |
-| M1-T12 | Reliability checks | [Verification](plans/2026-11-28-m1-main-agent.md#verification-end-to-end-on-the-live-url) | T11 | any | M1 | todo |
-| M1-T13 | Polish | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T12 | frontend/, docs/, README.md | M1 | todo |
+| M1-T11 | Ship 1b | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T10 | any | M1 | done (live check in T14) |
+| M1-T12 | Reliability checks | [Verification](plans/2026-11-28-m1-main-agent.md#verification-end-to-end-on-the-live-url) | T11 | any | M1 | done (live checks in T14) |
+| M1-T13 | Polish | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T12 | frontend/, docs/, README.md | M1 | done |
 | M1-T14 | Close M1 | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T13 | any | M1 | todo |
 
 **Planning steps** (like writing a milestone plan) have no task row and need no claim. **Claiming a task:** set it to `doing` with your session name (the session's title) and commit it. One session at a time (D-023), so the roadmap is edited on the working branch. Details: [workflow.md §6](workflow.md#6-parallel-sessions).

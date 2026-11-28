@@ -373,7 +373,13 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 ## Implementation notes (handoff, 2026-11-28)
 
 **Where it stands:**
-- **Resume here: M1-T11 (ship 1b).** The independent review is done and its fixes applied ("Code review of slice 1b" below). Next: the owner opens the PR `M1-main-agent` → `main` (O-27); merge by fast-forward; smoke test; then the live check: a starter card produces a checked brief, the plan panel ticks off (deferred from T7), every source link opens.
+- **Resume here: M1-T14 (close M1).** Next: an independent review of the 1c diff (`git diff 2b17df5..M1-main-agent`), fixes, then the owner's PR (O-27) and merge. Then one live pass, which the owner chose to run once at M1's end (it also covers T11's live check): the smoke test; a starter card gives a checked brief, the plan ticks off, every source link opens; restart mid-run (the owner clicks Render's "Restart"; first check that the Start Command has `--timeout-graceful-shutdown 10`, or the run shows as running until its deadline), refresh mid-run, two browsers at once; and the states the local walk didn't cover: a failed or interrupted run, a limit refusal, an `insufficient_evidence` brief, a brief with facts removed, an unknown chat link, a follow-up answer, the mobile sidebar toggle, and the Zipline card's gaps. Then the owner's sign-off.
+- **M1-T12 and T13 are done (slice 1c):**
+  - T12: every reliability check maps to an offline test ([agent doc](../agents/main-agent.md#reliability-checks-m1-t12)); only the three live-only checks wait for T14. No new code was needed; forcing a 429 live was skipped (D-046: the tests prove that path);
+  - T13: a local walk of the empty, waking, running and brief states at 1366×768 and 375×812 (no sideways scroll, no console errors beyond the wake-up pings). One fix: a Zipline brief on Haiku listed gaps that narrated the searches, named a schema field ("website is null"), cited "(S5)" and said "no instructions were found, so none were ignored". The prompt now asks for up to 4 salesperson-facing gaps and the ignored-result note only when it happened; code strips S-ids too, from gaps as well. Sonnet evals 1, 2 and 3 pass again with clean gaps ($0.074 + $0.043);
+  - the crawler-loop Formlabs URL (700 characters) answers 200, so those links open: no change.
+  - the 1c independent review (fresh reviewer): applied: the smoke test now requires `search: configured` on the live app (research is the core flow); ids are stripped in `[S5]`, `(S2; S4)` and leading forms, from fact and signal text too, and an empty gap is dropped; gaps capped at 6 in code; the card heading is "Gaps and notes" (gaps also hold the chosen company and the ignored-result note); the evals now check gaps (case 1: at most 4, no ignored-result note; case 2: some gaps; case 3: the unreliable note). Rejected: a gap that warns a funding claim is unverified isn't a leak (it tells the salesperson not to use it); a `.gitattributes` renormalise is churn (D-046). Statuses say the live checks wait for T14.
+- **M1-T11 is done:** slice 1b merged (PR 4, merge commit `2b17df5`).
 - **M1-T10 is done:** evals 5/5 on Sonnet ($0.076), `RUN_TIMEOUT_S` 120. The owner chose no refunds for failed runs (O-29, D-046: non-core flows get the easiest safe option) and `SEARCHES_PER_DAY` 120, so `RUNS_PER_DAY` is 30 (O-30). Results, the budget math and the token-cap check are in the [agent doc](../agents/main-agent.md#evals). Gotchas:
   - the gateway records spend a few seconds after a call, so per-case costs in the runner's output lag (they sum to less than the total); the run's total, read at the end, is right;
   - the first Haiku dry run found the follow-up check too narrow (the answer said "them", as the question did); it now accepts any detail only the earlier brief holds.
@@ -381,7 +387,7 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
   - most of it shipped in 1a (source check, saved brief, `writing` event, BriefCard, tool nodes on the graph). T9 added the starter cards, shown only when `/health` reports `search: configured` (`useBackendStatus` now returns `search`);
   - starters: Formlabs, Gymshark and Zipline, each with a short description so a shared name can't trigger a "which one?" question. None appears on SSI's website as a client (named case studies: Benzinga, Thomson Reuters/LSEG, Flywheel Digital, SafeInHome; the logo strip also suggests Kraft, BASF, cryptofi, Locally and TheTie). Only page 1 of 12 of the case-study list was read; the rest are mostly unnamed;
   - local Haiku check (2026-11-28): the Formlabs card gave 2 searches as tool nodes, the plan ticked off, "Writing the brief", then a brief with 5 of 5 facts verified, a dated launch signal and honest gaps. 2 requests, 12k input tokens (4k from cache), $0.0025, 2 Tavily credits;
-  - polish candidate: Tavily can return crawler-loop URLs (one was `formlabs.com/company--q:utm_content…` repeated). The link text shows only the domain, but the target may not open. Check during M1-T12/T13.
+  - polish candidate: Tavily can return crawler-loop URLs (one was `formlabs.com/company--q:utm_content…` repeated). The link text shows only the domain; T13 found the URL opens (200).
 - **M1-T8 is done** (`app/tools/web_search.py`; its request, caps and errors are recorded in the [agent doc](../agents/main-agent.md#tools-and-apis)):
   - `Source`, `SearchUnavailableError` and `domain_of` moved into the tool module, since the tool is shared and the main agent and the source check import from it. The tool takes a small `SearchDeps` protocol, so later agents can use it with their own deps;
   - `RunEngine(search=WebSearch | None)` replaces the `search_available` flag; `main.py` builds it only when `TAVILY_API_KEY` is set;
@@ -399,14 +405,9 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 - Not checked: whether the Blueprint sync applied `--timeout-graceful-shutdown 10` (the owner can see it in the service's Start Command).
 - **M1-T7 is done.**
 
-**Spend:** $0.329 so far in total (budget left $24.671 on 2026-11-28; M1's target is ≤ $1.50). Live runs: Haiku plumbing checks locally, four short Sonnet runs in the T7 live checks, one Haiku deep-dive in T9 ($0.0025), T10's evals (Haiku dry run $0.006, Sonnet run $0.076), and the 1b review's re-runs (5 cases plus two of case 1 on Sonnet, one Haiku check: about $0.15). The budget read before T9's run was already $0.029 below the T7 figure, with no local LLM calls in between: probably runs on the live app. Tavily: 22 credits.
+**Spend:** $0.449 so far in total (budget left $24.551 on 2026-11-28; M1's target is ≤ $1.50). Live runs: Haiku plumbing checks locally, four short Sonnet runs in the T7 live checks, one Haiku deep-dive in T9 ($0.0025), T10's evals (Haiku dry run $0.006, Sonnet run $0.076), and the 1b review's re-runs (5 cases plus two of case 1 on Sonnet, one Haiku check: about $0.15), and slice 1c's checks (one Haiku Zipline run, Sonnet evals 1 and 3: $0.074; after the 1c review, cases 2 and 3: $0.043). The budget read before T9's run was already $0.029 below the T7 figure, with no local LLM calls in between: probably runs on the live app. Tavily: 32 credits.
 
-**Local development (this machine):**
-- Another session's servers hold ports 5173 (Vite) and 8000 (uvicorn): leave them alone.
-- Backend for checks, from `backend/`: `$env:MODEL_MAIN_AGENT='claude-haiku'; $env:FRONTEND_ORIGINS='http://localhost:5180,http://localhost:5181'; uv run uvicorn app.main:app --port 8010` (run in the background).
-- Frontend: `preview_start` with the `frontend-alt` config in `.claude/launch.json` (gitignored). It runs Vite on 5180 with `VITE_API_BASE_URL=http://localhost:8010` and `--bypass-lock`. The preview tool reports 5181, but Vite binds 5180, so browse to 5180.
-- Each database call opens a new connection from here to Neon in Singapore, about 1 s each, so locally events arrive seconds late. On Render, in Neon's region, they're fast.
-- The browser pane keeps console history across reloads, so check for errors in a fresh tab.
+**Local development:** run the backend on `claude-haiku` for UI checks (`MODEL_MAIN_AGENT`), and point the frontend at it with `VITE_API_BASE_URL`. Locally, events arrive seconds late (each database call goes to Neon's region); on Render they're fast.
 
 **Gotchas learned:**
 - `RunGuard` withdraws the tools when under 60 s remain, so a test engine needs `run_timeout_s` ≥ 60 (the test default is 240).
@@ -421,8 +422,7 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 - Pydantic AI 2.77 runs a response's tool calls in parallel; event saves are serialised in `RunEngine.save` so ids stay in order.
 
 **Next:**
-- **T13:** prune this section's machine-specific notes (ports, launch config) before the repo goes public.
-- **Before judging (M9):** the chat list is public and the database is shared with development (D-024), so delete the test chats (local plumbing checks, the T7 "Forged-header check" chats) before submission.
+- **Before judging (M9):** the chat list is public and the database is shared with development (D-024), so delete the test chats (local plumbing checks, the T7 "Forged-header check" chats, the T9 Formlabs and T13 Zipline starter-card runs) before submission.
 
 ## Code review of slice 1b (independent, 2026-11-28)
 

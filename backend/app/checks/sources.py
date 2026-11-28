@@ -28,12 +28,14 @@ UNSUPPORTED_FIT = (
 # Added when only some did: the reader should discount what rested on the removed ones.
 PARTLY_UNSUPPORTED = "Some facts behind this assessment failed the source check and were removed."
 NOTHING_FOUND_FIT = "Not enough public information was found to judge fit."
-# "(G1, G2)", "(F2)" or "(F1 and G3)": ids the reader never sees on the card.
-_ID_REFS = re.compile(r"\s*\((?:[FG]\d+)(?:\s*(?:,|and|&)\s*[FG]\d+)*\)")
+# "(G1, G2)", "(F2)", "[S5]", "(S2; S4)" or "(F1 and G3)": ids the reader never sees on the card.
+_ID_REFS = re.compile(r"\s*[(\[][FGS]\d+(?:\s*(?:,|;|and|&|-)\s*[FGS]\d+)*[)\]]")
+# The prompt asks for up to 4 gaps; code bounds the card in case the model writes more.
+MAX_GAPS = 6
 
 
 def _without_ids(text: str) -> str:
-    return _ID_REFS.sub("", text)
+    return _ID_REFS.sub("", text).strip()
 
 
 def _words(text: str) -> str:
@@ -72,6 +74,7 @@ def check_brief(
             removed.append({"id": item.id, "reason": "quote not found in the source"})
             return None
         shown: dict[str, Any] = item.model_dump(exclude={"source_id"})
+        shown["text"] = _without_ids(item.text)
         shown["source"] = _public_source(source)
         return shown
 
@@ -114,7 +117,7 @@ def check_brief(
         "signals": signals,
         "fit": fit,
         "angle": angle,
-        "gaps": brief.gaps,
+        "gaps": [gap for gap in map(_without_ids, brief.gaps) if gap][:MAX_GAPS],
     }
     check = {
         "verified": len(about) + len(signals),

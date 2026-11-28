@@ -6,6 +6,7 @@ import pytest
 
 from app.agents.brief import ProspectBrief
 from app.checks.sources import (
+    MAX_GAPS,
     NOTHING_FOUND_FIT,
     PARTLY_UNSUPPORTED,
     UNSUPPORTED_FIT,
@@ -146,9 +147,34 @@ def test_ids_are_kept_out_of_the_prose() -> None:
         "verdict": "possible",
         "ssi_services": ["Cloud services"],
     }
-    shown, _ = check_brief(brief(fit=fit, angle="Ask about the stores (F1)."), SOURCES)
+    gaps = [
+        "Partnership details come from coverage (S5), not the company.",
+        "Funding seen only in news [S2] (S2; S4).",
+        "(S5) Leadership not found",
+        "(S5)",  # nothing left: dropped, not shown as an empty line
+    ]
+    fact = {
+        "id": "F1",
+        "text": "It serves retailers [S1].",
+        "quote": "helps 4,000 retailers",
+        "source_id": "S1",
+    }
+    shown, _ = check_brief(
+        brief(fit=fit, angle="Ask about the stores (F1).", gaps=gaps, about=[fact]), SOURCES
+    )
     assert shown["fit"]["explanation"] == "A new CTO and 14 stores point to growth."
     assert shown["angle"] == "Ask about the stores."
+    assert shown["about"][0]["text"] == "It serves retailers."
+    assert shown["gaps"] == [
+        "Partnership details come from coverage, not the company.",
+        "Funding seen only in news.",
+        "Leadership not found",
+    ]
+
+
+def test_gaps_are_capped() -> None:
+    shown, _ = check_brief(brief(gaps=[f"Gap {n}" for n in range(10)]), SOURCES)
+    assert shown["gaps"] == [f"Gap {n}" for n in range(MAX_GAPS)]
 
 
 @pytest.mark.parametrize("cited", ["[S2]", "s2", " S2 "])
