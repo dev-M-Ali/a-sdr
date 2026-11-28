@@ -34,8 +34,12 @@ The backend sleeps on Render's free tier when idle ([D-017](decisions.md#decisio
 - **Budget trade-off:** lower effort means shorter summaries or none.
 - **Agent notes, not facts:** a summary can repeat text from a web page the agent read. Render it as plain text, labelled as the agent's reasoning.
 
-**Layout: chat beside an orchestration graph** (proposed 2026-11-28 from the design canvas; serves Presentation and Completeness). The owner shaped it on the canvas; adopt it formally in the M0 plan.
-- Chat and graph panel split 50/50. The [sessions list](decisions.md#decisions) (D-020) is a drawer over the chat, opened from a button at the top left.
+## Layout
+
+**Chat beside an orchestration graph** (adopted, D-025; serves Presentation and Completeness). The owner shaped it on the design canvas.
+- **Toggleable left sidebar for chats** (D-031, replacing the earlier drawer): a "New chat" button and the list of past chats, newest first (every visitor's chats, D-020). A button at the top left opens and closes it; open by default on wide screens, closed on narrow ones. Built in M1 slice 1a, with the chat input; until then it stays hidden (principle 6).
+- To its right, chat and graph panel split 50/50; they stack on narrow screens.
+- **Outbox (M2, D-034):** a simple email client (a page or modal) listing every email the agents "sent", one per row, with a visible notice that emails stay in the app and are never sent. Its entry point and layout are set in the M2 plan.
 - The graph draws the star of D-018: the orchestrator in the centre and each subagent around it, joined only to the orchestrator by a pair of arrows (job out, result back, each labelled). Specialists are never joined to each other; tool calls hang off the agent that made them.
 - Node states: done (plain card), working now (accent ring), waiting (dashed). A failed check is a dashed warn arrow back to the orchestrator.
 - Under the graph: the orchestrator's plan (steps ticked off) and its latest decision. Nodes are not clickable.
@@ -46,14 +50,14 @@ The backend sleeps on Render's free tier when idle ([D-017](decisions.md#decisio
 **Sage** (owner's choice, D-021). This section is the source of truth for all UI work. Reference mockup: the "E · Sage" artboard of the [design canvas](https://claude.ai/artifact/MarT99t2sqVgQzuzdrTaX6) (private to the owner).
 
 - **Mood:** calm, light and editorial. No neon, glow, gradient washes or emoji.
-- **Type:** Inter for the UI; IBM Plex Mono only for model and tool names (`sonnet`, `web_search`).
+- **Type:** Inter for the UI; IBM Plex Mono only for tool names (`web_search`). The UI never names the model an agent uses (D-032).
 - **One tokens file:** every colour (and other theme value: fonts, radii) is defined once in a shared frontend file (e.g. `src/theme.ts`) under the token names below, and components only reference those names, never a raw hex. Changing the theme means editing that one file.
 - **Owner's palette:** `#BAD6B5`, `#88B586`, `#6C9F6D`, `#4B8352`. The three lighter greens fail contrast as text, so they are used only for lines, rings and tints. `#4B8352` is just under 4.5:1 on white, so text and buttons use it deepened to `#3E7045`.
 
 | Token | Value | Use |
 |---|---|---|
 | bg | `#F7FAF6` | Page |
-| panel | `#F1F6EF` | Side panels, drawer |
+| panel | `#F1F6EF` | Side panels, chats sidebar |
 | floor / grid | `#E8F0E6` / `#DCE8D9` | Graph background and its 32 px grid |
 | card / cardBorder / line | `#FFFFFF` / `#C9DCC5` / `#DDE8DA` | Cards and dividers |
 | ink / body / muted | `#18221A` / `#34413A` / `#56635A` | Text |

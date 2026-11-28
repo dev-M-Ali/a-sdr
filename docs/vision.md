@@ -4,7 +4,7 @@
 
 ## One line
 
-**A-SDR (Artificial Sales Development Representative)** is an AI agent that helps with all the sales and marketing work, backed by a team of specialist subagents: finding leads, sending personalized cold emails, creating social posts, analysing competitors and planning campaigns. One person directs it from one web app.
+**A-SDR (Artificial Sales Development Representative)** is an AI agent that helps with all the sales and marketing work, backed by a team of specialist subagents: finding leads, writing personalized cold emails, creating social posts, analysing competitors and planning campaigns. One person directs it from one web app.
 
 ## The problem
 
@@ -27,7 +27,7 @@ Prospecting, researching leads, writing personalized emails, keeping social chan
 | # | Capability | Type | What it does |
 |---|---|---|---|
 | 1 | **Email Scraper** (lead finder) | Subagent | Finds leads for cold emailing, using Outscraper or similar with access to a set of its verified scrapers. |
-| 2 | **Emailer** | Subagent | Writes each personalized email in full, every field included (recipient, subject, body, …), and sends it through a real email-sending tool. The tool is our code: in the demo it redirects every email to one fixed judges' address (D-008). |
+| 2 | **Emailer** | Subagent | Writes each personalized email in full, every field included (recipient, subject, body, …), and "sends" it into the app's outbox: a database table shown in a simple in-app email client, with a notice that nothing is really sent (D-034). An email critic checks each one first. |
 | 3 | **Social Media Creator** | Subagent | Creates social posts: text plus image(s). No video. Whether it also publishes is open. **(proposed)** It produces ready-to-post drafts, and timers remind the user to post. |
 | 4 | **Competitor Analyst** | Subagent | Competitor analysis. |
 | 5 | **Campaign Strategist** | Expert subagent | Uses all relevant information to build an effective campaign plan: what to advertise or campaign about, which platforms, suggested ads and budget. **The user sets these up manually.** |

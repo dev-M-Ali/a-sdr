@@ -6,9 +6,10 @@ Each agent has a contract doc here, created from [_template.md](_template.md) wh
 
 | Agent | Role (one line) | Status | Doc |
 |---|---|---|---|
-| Main agent (A-SDR) | Talks to the user, plans, delegates to subagents, combines results | planned | TBD |
+| Main agent (A-SDR) | Talks to the user, plans, delegates to subagents, combines results; uses the shared web search tool | planned | TBD |
+| Emailer | Writes personalized emails (all fields); finished emails are stored in the in-app outbox, and no email leaves the app (D-034) | planned | TBD |
+| Email critic | Checks each email against its sources and a checklist in a fresh context; can send it back for revision | planned | TBD |
 | Email Scraper | Finds leads for cold emailing via Outscraper or similar verified scrapers | planned | TBD |
-| Emailer | Writes personalized emails (all fields) and sends them via a real email tool; in the demo the tool's code redirects every email to the judges' address (D-008) | planned | TBD |
 | Social Media Creator | Creates posts: text plus image(s), no video | planned | TBD |
 | Competitor Analyst | Competitor analysis | planned | TBD |
 | Campaign Strategist | Plans campaigns: what to promote, platforms, suggested ads, budget | planned | TBD |

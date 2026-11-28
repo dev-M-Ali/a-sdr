@@ -1,6 +1,6 @@
 # A-SDR agent reference design (proposed)
 
-> **Background research; a proposed input to the M1 plan (owner queue O-10). Not binding:** [decisions.md](../decisions.md) and [engineering.md](../engineering.md) override it. Some statements predate later decisions (e.g. D-009 shared memory, two models, the $25 budget).
+> **Background research; a proposed input to the M1 plan (owner queue O-10). Not binding:** [decisions.md](../decisions.md) and [engineering.md](../engineering.md) override it. Some statements predate later decisions (e.g. D-009 shared memory, two models, the $25 budget). Its flow order predates D-033, which puts the main agent and web search first, then the Emailer with an in-app outbox (D-034), then the Lead Finder.
 
 
 **Status:** proposed, not approved (OQ-12). **Date:** 2026-11-27.

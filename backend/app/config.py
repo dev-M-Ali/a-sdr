@@ -1,0 +1,83 @@
+"""Settings, read from env vars and, locally, the repo-root `.env.local`.
+
+Secret values are `SecretStr`, so they never show up in reprs, logs or error messages.
+"""
+
+import re
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+_MIN_SECRET_LENGTH = 6
+
+# Key-shaped strings that must never appear in the repo, its history or the frontend bundle.
+KEY_PATTERNS: dict[str, re.Pattern[str]] = {
+    "sk- key": re.compile(r"\bsk-[A-Za-z0-9_-]{20,}"),
+    "AWS access key id": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    "private key block": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+}
+
+
+# The gateway's model names (its /models list). Haiku 5.5 is `claude-haiku` on the gateway.
+ModelAlias = Literal["claude-sonnet-5-5", "claude-haiku"]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=REPO_ROOT / ".env.local",
+        env_file_encoding="utf-8",
+        env_ignore_empty=True,
+        extra="ignore",
+    )
+
+    app_env: Literal["development", "production"] = "development"
+    litellm_base_url: SecretStr | None = None
+    litellm_api_key: SecretStr | None = None
+    database_url: SecretStr | None = None
+    test_database_url: SecretStr | None = None
+    frontend_origins: str = "http://localhost:5173"
+    render_git_commit: str = "dev"
+    # Which model each agent uses (D-027, D-032). Each new subagent adds its own optional
+    # `model_<agent>` field, which falls back to `model_subagents` when unset.
+    model_main_agent: ModelAlias = "claude-sonnet-5-5"
+    model_subagents: ModelAlias = "claude-haiku"
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env == "production"
+
+    @property
+    def cors_origins(self) -> list[str]:
+        # A pasted trailing slash would never match the browser's Origin header.
+        return [o.strip().rstrip("/") for o in self.frontend_origins.split(",") if o.strip()]
+
+    def secret_values(self) -> list[str]:
+        """Every secret string that must never reach a log, the repo or the bundle: each
+        `SecretStr` setting's value plus the parts errors quote on their own (hosts,
+        passwords). New secret settings are covered automatically. The local test database
+        is left out: its password (often `postgres`) is no secret and would redact ordinary
+        words."""
+        values: set[str] = set()
+        for name in type(self).model_fields:
+            secret = getattr(self, name)
+            if name == "test_database_url" or not isinstance(secret, SecretStr):
+                continue
+            raw = secret.get_secret_value()
+            values.add(raw)
+            parts = urlsplit(raw)
+            if parts.password:
+                values.add(parts.password)
+            if parts.hostname and parts.hostname not in ("localhost", "127.0.0.1", "::1"):
+                values.add(parts.hostname)
+        # Shorter strings would match ordinary text.
+        return sorted(v for v in values if len(v) >= _MIN_SECRET_LENGTH)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

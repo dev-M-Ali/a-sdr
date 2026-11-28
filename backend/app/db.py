@@ -1,0 +1,180 @@
+"""Neon Postgres memory store (D-019, D-024).
+
+- Sync psycopg in worker threads (D-026): async psycopg can't run on Windows' default event loop.
+- One short-lived connection per operation, so no idle connection keeps Neon's compute awake
+  (100 compute-hours a month on the free plan).
+- Migrations run in the background at start-up, retrying, and again on first use if still pending,
+  so one Neon hiccup at boot never disables the database for the rest of judging.
+"""
+
+import asyncio
+import logging
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import Any, Final
+from uuid import UUID
+
+import psycopg
+from psycopg.rows import DictRow, dict_row
+from psycopg.types.json import Jsonb
+
+logger = logging.getLogger("app.db")
+
+MIGRATIONS_DIR: Final = Path(__file__).resolve().parents[1] / "migrations"
+CONNECT_TIMEOUT_S: Final = 10
+_MIGRATION_LOCK_KEY: Final = 7_202_611  # any constant; serialises migrations across processes
+
+
+class DatabaseUnavailableError(RuntimeError):
+    """The database isn't configured or can't be reached. Messages hold no connection details."""
+
+
+class MigrationError(RuntimeError):
+    """A migration file failed to apply. The message is the file name."""
+
+
+class Database:
+    def __init__(self, url: str | None) -> None:
+        self._url = url
+        self._ready = False
+        self._lock = asyncio.Lock()
+
+    @property
+    def configured(self) -> bool:
+        return self._url is not None
+
+    @property
+    def ready(self) -> bool:
+        return self._ready
+
+    def _connect(self) -> psycopg.Connection[DictRow]:
+        if self._url is None:
+            raise DatabaseUnavailableError("DATABASE_URL is not set.")
+        return psycopg.connect(
+            self._url,
+            connect_timeout=CONNECT_TIMEOUT_S,
+            prepare_threshold=None,  # Neon's pooled endpoint is PgBouncer
+            row_factory=dict_row,
+        )
+
+    def _migrate_sync(self) -> list[str]:
+        with self._connect() as conn, conn.transaction():
+            conn.execute("SELECT pg_advisory_xact_lock(%s)", (_MIGRATION_LOCK_KEY,))
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS schema_migrations ("
+                " version text PRIMARY KEY,"
+                " applied_at timestamptz NOT NULL DEFAULT now())"
+            )
+            done = {row["version"] for row in conn.execute("SELECT version FROM schema_migrations")}
+            applied = []
+            # All pending files run in this one transaction: all or nothing.
+            for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
+                if path.stem in done:
+                    continue
+                try:
+                    conn.execute(path.read_bytes())
+                except psycopg.OperationalError:
+                    raise
+                except psycopg.Error as exc:
+                    raise MigrationError(path.name) from exc
+                conn.execute("INSERT INTO schema_migrations (version) VALUES (%s)", (path.stem,))
+                applied.append(path.stem)
+        return applied
+
+    async def ensure_schema(self) -> None:
+        if self._ready:
+            return
+        async with self._lock:
+            if self._ready:
+                return
+            try:
+                applied = await asyncio.to_thread(self._migrate_sync)
+            except MigrationError as exc:
+                # A bug in a migration file, not an outage: say which file.
+                cause = type(exc.__cause__).__name__
+                logger.error("Database migration %s failed (%s)", exc, cause)
+                raise DatabaseUnavailableError(f"Database migration {exc} failed.") from exc
+            except psycopg.Error as exc:
+                raise DatabaseUnavailableError(
+                    f"Database unreachable ({type(exc).__name__})."
+                ) from exc
+            self._ready = True
+            logger.info("Database migrations applied: %s", ", ".join(applied) or "none pending")
+
+    async def migrate_in_background(
+        self,
+        *,
+        attempts: int = 6,
+        first_wait: float = 2.0,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
+        """Start-up task. Never raises: on failure, the next database call retries."""
+        wait = first_wait
+        for attempt in range(1, attempts + 1):
+            try:
+                await self.ensure_schema()
+                return
+            except DatabaseUnavailableError as exc:
+                logger.warning("Database not ready (attempt %s/%s): %s", attempt, attempts, exc)
+            if attempt < attempts:
+                await sleep(wait)
+                wait = min(wait * 2, 60.0)
+
+    async def _run[T](self, operation: Callable[[psycopg.Connection[DictRow]], T]) -> T:
+        await self.ensure_schema()
+
+        def work() -> T:
+            with self._connect() as conn:
+                return operation(conn)
+
+        try:
+            return await asyncio.to_thread(work)
+        except psycopg.OperationalError as exc:
+            raise DatabaseUnavailableError(f"Database unreachable ({type(exc).__name__}).") from exc
+
+    async def create_session(self, title: str) -> UUID:
+        def op(conn: psycopg.Connection[DictRow]) -> UUID:
+            row = conn.execute(
+                "INSERT INTO sessions (title) VALUES (%s) RETURNING id", (title,)
+            ).fetchone()
+            assert row is not None
+            session_id: UUID = row["id"]
+            return session_id
+
+        return await self._run(op)
+
+    async def list_sessions(self, limit: int = 50) -> list[dict[str, Any]]:
+        def op(conn: psycopg.Connection[DictRow]) -> list[dict[str, Any]]:
+            return conn.execute(
+                "SELECT id, title, created_at FROM sessions ORDER BY created_at DESC LIMIT %s",
+                (limit,),
+            ).fetchall()
+
+        return await self._run(op)
+
+    async def append_event(
+        self, session_id: UUID, *, agent: str, kind: str, data: dict[str, Any]
+    ) -> int:
+        """Appends one run-history row and returns its id (an artifact's reference)."""
+
+        def op(conn: psycopg.Connection[DictRow]) -> int:
+            row = conn.execute(
+                "INSERT INTO run_history (session_id, agent, kind, data)"
+                " VALUES (%s, %s, %s, %s) RETURNING id",
+                (session_id, agent, kind, Jsonb(data)),
+            ).fetchone()
+            assert row is not None
+            event_id: int = row["id"]
+            return event_id
+
+        return await self._run(op)
+
+    async def read_events(self, session_id: UUID, *, after_id: int = 0) -> list[dict[str, Any]]:
+        def op(conn: psycopg.Connection[DictRow]) -> list[dict[str, Any]]:
+            return conn.execute(
+                "SELECT id, agent, kind, data, created_at FROM run_history"
+                " WHERE session_id = %s AND id > %s ORDER BY id",
+                (session_id, after_id),
+            ).fetchall()
+
+        return await self._run(op)

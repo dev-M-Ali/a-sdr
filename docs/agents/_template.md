@@ -10,6 +10,9 @@ One or two sentences: what this agent does and why it exists.
 ## Rubric value
 Which criteria it serves (Completeness, Creativity, Technical, Presentation, Business value) and how judges will **see** it.
 
+## Model
+Default model and its env var (`MODEL_<AGENT>`, falling back to `MODEL_SUBAGENTS`; D-032), effort and `max_tokens`. Log each model change here, with the eval evidence behind it (D-027).
+
 ## Persona and system prompt
 Generated with `/anthropic-skills:prompt-engineer`. Summarize the personality here; link the prompt file in the code (path TBD).
 

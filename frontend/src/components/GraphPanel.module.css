@@ -1,0 +1,79 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 20px 24px;
+  background: var(--bg);
+}
+
+.heading {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.floor {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 320px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background-color: var(--floor);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: center;
+}
+
+.ring {
+  position: absolute;
+  width: 220px;
+  height: 220px;
+  border: 1.5px dashed var(--ring);
+  border-radius: 50%;
+}
+
+.hub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 14px 22px;
+  border-radius: var(--radius-card);
+  background: var(--hub);
+}
+
+.hubTitle {
+  color: var(--hub-text);
+  font-weight: 600;
+}
+
+.hubSub {
+  color: var(--hub-subtext);
+  font-size: 12.5px;
+}
+
+.plan {
+  padding: 14px 16px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.planHeading {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.planEmpty {
+  color: var(--muted);
+  font-size: 13.5px;
+}
