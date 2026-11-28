@@ -11,6 +11,14 @@ import { useBackendStatus } from './useBackendStatus'
 
 const SIDEBAR_ID = 'chat-sidebar'
 const WIDE = '(min-width: 900px)'
+// Real mid-size companies from three of SSI's industries, none listed as a client on SSI's
+// website (checked 2026-11-28, M1 plan). Each names what the company does, so a shared name
+// can't make the agent ask "which one?".
+const STARTERS = [
+  'Research Formlabs, the 3D printer maker',
+  'Research Gymshark, the fitness apparel brand',
+  'Research Zipline, the drone delivery company',
+]
 
 const isWide = () => (typeof window.matchMedia === 'function' ? window.matchMedia(WIDE).matches : true)
 
@@ -19,7 +27,7 @@ interface Props {
 }
 
 export default function App({ EventSourceImpl }: Props = {}) {
-  const { status, retry } = useBackendStatus()
+  const { status, search, retry } = useBackendStatus()
   const ready = status === 'ready'
   const [chatId, openChat] = useChatRoute()
   const chat = useChatStream(chatId, { EventSourceImpl, enabled: ready })
@@ -131,7 +139,7 @@ export default function App({ EventSourceImpl }: Props = {}) {
             busy={chat.running || awaitingRun}
             error={error}
             onSend={onSend}
-            starters={[]}
+            starters={search ? STARTERS : []}
             loading={chatId !== null && chat.lastId === 0}
             pendingText={awaitingRun && pendingRun ? pendingRun.text : null}
           />

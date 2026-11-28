@@ -19,6 +19,19 @@ describe('useBackendStatus', () => {
     expect(fetchImpl).toHaveBeenCalledWith(expect.stringMatching(/\/health$/), expect.anything())
   })
 
+  it('reports whether web search is configured on the backend', async () => {
+    const { result } = renderHook(() => useBackendStatus({ fetchImpl: healthy }))
+    expect(result.current.search).toBe(false)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(result.current.search).toBe(false) // /health didn't say "configured"
+
+    const withSearch: typeof fetch = () =>
+      Promise.resolve(new Response(JSON.stringify({ status: 'ok', search: 'configured' })))
+    const configured = renderHook(() => useBackendStatus({ fetchImpl: withSearch }))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(configured.result.current.search).toBe(true)
+  })
+
   it('keeps waking through failures, then wakes when the backend answers', async () => {
     const fetchImpl = vi.fn(asleep)
     const { result } = renderHook(() => useBackendStatus({ fetchImpl }))

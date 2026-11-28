@@ -2,9 +2,9 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M1 ([plan](plans/2026-11-28-m1-main-agent.md), approved 2026-11-28) on branch `M1-main-agent`: T1–T8 done (slice 1a live at https://a-sdr.vercel.app; `web_search` built); M1-T9 (brief, starter cards, tool nodes) in progress. Handoff: [implementation notes](plans/2026-11-28-m1-main-agent.md#implementation-notes-handoff-2026-11-28).
-**NEXT:** the rest of slice 1b (M1-T10, T11).
-**WAITING ON OWNER:** O-16 (organizer questions).
+**NOW:** M1 ([plan](plans/2026-11-28-m1-main-agent.md), approved 2026-11-28) on branch `M1-main-agent`: T1–T9 done (slice 1a live at https://a-sdr.vercel.app; `web_search` and the starter cards built, waiting on O-28); M1-T10 (evals and cost) in progress. Handoff: [implementation notes](plans/2026-11-28-m1-main-agent.md#implementation-notes-handoff-2026-11-28).
+**NEXT:** ship slice 1b (M1-T11).
+**WAITING ON OWNER:** O-28 (approve the starter cards), O-16 (organizer questions).
 
 Update these three lines whenever a task starts or finishes.
 
@@ -27,7 +27,8 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-10 | Research proposals not yet adopted: starter cards auto-run, recorded-run fallback, build tiers, reference design as the M1 input, per-IP limiter | decision | M1 plan | done | D-040 |
 | O-11 | Product principles 4, 6, 7 and the proposed non-goals in vision.md | decision | M1 plan | done | D-039; principle 4's "send" now means storing in the outbox (D-034) |
 | O-26 | SSI's public website address (plus any other public pages worth using), for the SSI profile the main agent uses to judge fit. Public pages only (D-038) | action | M1 slice 1a (SSI profile) | done | ssidecisions.com's home page, kept very brief (owner, 2026-11-28); the owner sees the profile in M1-T3 |
-| O-27 | Pull requests: `gh` isn't installed here, so **the owner opens each slice PR on GitHub** when Claude asks (owner's choice, 2026-11-28). After the review, Claude merges it by pushing `main` (the approved plan), which marks the PR merged | action | each slice's merge | todo | Next: slice 1a, `M1-main-agent` → `main` |
+| O-27 | Pull requests: `gh` isn't installed here, so **the owner opens each slice PR on GitHub** when Claude asks (owner's choice, 2026-11-28). After the review, Claude merges it by pushing `main` (the approved plan), which marks the PR merged | action | each slice's merge | todo | Next: slice 1b, `M1-main-agent` → `main` (M1-T11) |
+| O-28 | Approve the three starter cards, or name others: **Formlabs** (3D printers, manufacturing), **Gymshark** (fitness apparel, e-commerce), **Zipline** (drone delivery). Real mid-size companies, none listed as clients on SSI's website | decision | M1-T11 (ship 1b) | todo | Checked against ssidecisions.com 2026-11-28 (named clients, the logo strip and page 1 of the case studies). A local Haiku run on Formlabs gave a brief with 5 of 5 facts verified |
 | O-14 | Web-search provider: **Tavily** (D-043). Create the account, put `TAVILY_API_KEY` in `.env.local`, and in Render **when slice 1b ships** | action | M1 slice 1b | done | Done 2026-11-28: the key is in `.env.local` and Render (`/health` reports `search: configured`). Comparison: [M1 plan](plans/2026-11-28-m1-main-agent.md) |
 | O-12 | Lead data source (the owner wants one business-email scraper); create the account and put its key in `.env.local` and Render | decision + action | M3 | todo | [OQ-3](decisions.md#open-questions) |
 | O-25 | Who M2's emails go to, and the outbox's personal-data notice | decision | M2 plan | todo | [OQ-14](decisions.md#open-questions) |
@@ -77,8 +78,8 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M1-T6 | UI for 1a | [UI](plans/2026-11-28-m1-main-agent.md#ui-uimd) | T5 | frontend/ | M1 | done |
 | M1-T7 | Ship 1a | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T6 | any | M1 | done |
 | M1-T8 | `web_search` | [web_search](plans/2026-11-28-m1-main-agent.md#web_search-shared-tool-1b) | T7 | backend/app/tools/ | M1 | done |
-| M1-T9 | Brief + source check + starter cards | [Source check](plans/2026-11-28-m1-main-agent.md#source-check-m1s-check-step-code-only) | T8 | backend/app/checks/, backend/app/runs.py, frontend/ | M1 | doing |
-| M1-T10 | Evals + cost | [Testing and evals](plans/2026-11-28-m1-main-agent.md#testing-and-evals) | T9, O-14 | backend/evals/, backend/scripts/, docs/agents/ | M1 | todo |
+| M1-T9 | Brief + source check + starter cards | [Source check](plans/2026-11-28-m1-main-agent.md#source-check-m1s-check-step-code-only) | T8 | backend/app/checks/, backend/app/runs.py, frontend/ | M1 | done |
+| M1-T10 | Evals + cost | [Testing and evals](plans/2026-11-28-m1-main-agent.md#testing-and-evals) | T9, O-14 | backend/evals/, backend/scripts/, docs/agents/ | M1 | doing |
 | M1-T11 | Ship 1b | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T10 | any | M1 | todo |
 | M1-T12 | Reliability checks | [Verification](plans/2026-11-28-m1-main-agent.md#verification-end-to-end-on-the-live-url) | T11 | any | M1 | todo |
 | M1-T13 | Polish | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T12 | frontend/, docs/, README.md | M1 | todo |

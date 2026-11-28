@@ -373,7 +373,12 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 ## Implementation notes (handoff, 2026-11-28)
 
 **Where it stands:**
-- **Resume here: M1-T9 (brief, starter cards, tool nodes).** Its spec: the T9 row in Tasks, "UI" in Design, and "Next (T9–T10)" below. Slice 1b keeps using the branch `M1-main-agent` (not yet on `main`: the T7 handoff notes and T8).
+- **Resume here: M1-T10 (evals and cost).** Its spec: the T10 row in Tasks, "Testing and evals" in Design, and "Next (T10)" below. Slice 1b keeps using the branch `M1-main-agent` (not yet on `main`: the T7 handoff notes, T8 and T9).
+- **M1-T9 is done**, except the owner's OK on the starter companies (O-28):
+  - most of it shipped in 1a (source check, saved brief, `writing` event, BriefCard, tool nodes on the graph). T9 added the starter cards, shown only when `/health` reports `search: configured` (`useBackendStatus` now returns `search`);
+  - starters: Formlabs, Gymshark and Zipline, each with a short description so a shared name can't trigger a "which one?" question. None appears on SSI's website as a client (named case studies: Benzinga, Thomson Reuters/LSEG, Flywheel Digital, SafeInHome; the logo strip also suggests Kraft, BASF, cryptofi, Locally and TheTie). Only page 1 of 12 of the case-study list was read; the rest are mostly unnamed;
+  - local Haiku check (2026-11-28): the Formlabs card gave 2 searches as tool nodes, the plan ticked off, "Writing the brief", then a brief with 5 of 5 facts verified, a dated launch signal and honest gaps. 2 requests, 12k input tokens (4k from cache), $0.0025, 2 Tavily credits;
+  - polish candidate: Tavily can return crawler-loop URLs (one was `formlabs.com/company--q:utm_content…` repeated). The link text shows only the domain, but the target may not open. Check during M1-T12/T13.
 - **M1-T8 is done** (`app/tools/web_search.py`; its request, caps and errors are recorded in the [agent doc](../agents/main-agent.md#tools-and-apis)):
   - `Source`, `SearchUnavailableError` and `domain_of` moved into the tool module, since the tool is shared and the main agent and the source check import from it. The tool takes a small `SearchDeps` protocol, so later agents can use it with their own deps;
   - `RunEngine(search=WebSearch | None)` replaces the `search_available` flag; `main.py` builds it only when `TAVILY_API_KEY` is set;
@@ -391,7 +396,7 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 - Not checked: whether the Blueprint sync applied `--timeout-graceful-shutdown 10` (the owner can see it in the service's Start Command).
 - **M1-T7 is done.**
 
-**Spend:** $0.068 so far in total (budget left $24.932; M1's target is ≤ $1.50). Live runs: Haiku plumbing checks locally, then four short Sonnet runs in the T7 live checks. Tavily: 2 credits (the T8 live check).
+**Spend:** $0.099 so far in total (budget left $24.901 on 2026-11-28; M1's target is ≤ $1.50). Live runs: Haiku plumbing checks locally, four short Sonnet runs in the T7 live checks, and one Haiku deep-dive in T9 ($0.0025). The budget read before T9's run was already $0.029 below the T7 figure, with no local LLM calls in between: probably runs on the live app. Tavily: 4 credits (T8's and T9's checks).
 
 **Local development (this machine):**
 - Another session's servers hold ports 5173 (Vite) and 8000 (uvicorn): leave them alone.
@@ -412,8 +417,7 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 - `TAVILY_API_KEY` is in `.env.local` and in Render (O-14 done), so live search checks can run locally once T8 is built (each search costs a Tavily credit; 1,000 a month free).
 - Pydantic AI 2.77 runs a response's tool calls in parallel; event saves are serialised in `RunEngine.save` so ids stay in order.
 
-**Next (T9–T10):**
-- **Starter cards:** `App.tsx` passes `starters={[]}`. Show them only when `/health` reports `search: configured`, by extending `useBackendStatus`. Pick three real mid-size companies, never one listed as a client on SSI's website (check the site first), and show them to the owner.
+**Next (T10):**
 - **T10:**
   - 5 eval cases under `backend/evals/`, with results gitignored;
   - measure cost and searches per Sonnet deep-dive;
