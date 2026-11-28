@@ -16,6 +16,8 @@ interface Props {
   onSend: (text: string) => Promise<boolean>
   /** One-click example requests, shown on the empty state (from slice 1b on). */
   starters: string[]
+  /** An existing chat whose saved events haven't arrived yet. */
+  loading: boolean
   /** A sent message whose run hasn't reported back yet, echoed at once so the screen moves. */
   pendingText: string | null
 }
@@ -27,10 +29,20 @@ function workingLine(state: ChatState): string {
 }
 
 /** The conversation: messages, briefs, live progress and the composer (ui.md). */
-export function ChatPanel({ state, ready, busy, error, onSend, starters, pendingText }: Props) {
+export function ChatPanel({
+  state,
+  ready,
+  busy,
+  error,
+  onSend,
+  starters,
+  loading,
+  pendingText,
+}: Props) {
   const [text, setText] = useState('')
   const logRef = useRef<HTMLDivElement>(null)
-  const empty = state.items.length === 0 && !state.running && pendingText === null
+  const replaying = loading && pendingText === null
+  const empty = !replaying && state.items.length === 0 && !state.running && pendingText === null
 
   useEffect(() => {
     const log = logRef.current
@@ -62,7 +74,12 @@ export function ChatPanel({ state, ready, busy, error, onSend, starters, pending
       </h2>
 
       <div ref={logRef} className={styles.log} role="log" aria-live="polite">
-        {empty ? (
+        {replaying ? (
+          <p className={styles.working} role="status">
+            <span className={styles.dot} aria-hidden="true" />
+            Loading this chat…
+          </p>
+        ) : empty ? (
           <div className={styles.empty}>
             <p className={styles.emptyTitle}>Research a prospect for SSI</p>
             <p className={styles.emptyText}>

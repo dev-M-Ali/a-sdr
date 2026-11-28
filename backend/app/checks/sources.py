@@ -15,6 +15,13 @@ from app.agents.main_agent import Source
 # Curly quotes and dashes, as straight ones.
 _QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-"})  # noqa: RUF001
 _SPACE = re.compile(r"\s+")
+# A quote of a word or two ("the", "software") would match almost any page.
+MIN_QUOTE_WORDS = 3
+# Shown when none of the facts behind the fit survived: the model's own words can't stand.
+UNSUPPORTED_FIT = (
+    "The facts behind this assessment couldn't be checked against the search results, "
+    "so A-SDR makes no fit call."
+)
 
 
 def _normalise(text: str) -> str:
@@ -50,7 +57,10 @@ def check_brief(
             removed.append({"id": item.id, "reason": "cites a source this run didn't find"})
             return None
         quote = _normalise(item.quote)
-        if not quote or quote not in _normalise(source.text):
+        if len(quote.split()) < MIN_QUOTE_WORDS:
+            removed.append({"id": item.id, "reason": "quote too short to check"})
+            return None
+        if quote not in _normalise(source.text):
             removed.append({"id": item.id, "reason": "quote not found in the source"})
             return None
         shown: dict[str, Any] = item.model_dump(exclude={"source_id"})
@@ -68,15 +78,17 @@ def check_brief(
     kept_ids = {item["id"] for item in about + signals}
     fit = brief.fit.model_dump()
     fit["based_on"] = [i for i in brief.fit.based_on if i in kept_ids]
+    angle = brief.angle
     if not fit["based_on"]:
-        fit["verdict"] = "insufficient_evidence"
-        fit["ssi_services"] = []
+        fit.update(explanation=UNSUPPORTED_FIT, verdict="insufficient_evidence", ssi_services=[])
+        angle = ""  # it rests on the same unchecked facts
 
     website = None
     if brief.website:
         wanted = domain_of(brief.website)
         seen = {source.domain for source in sources.values()}
-        if wanted and any(d == wanted or d.endswith(f".{wanted}") for d in seen):
+        # "." rules out a bare suffix such as "com", which every domain ends with.
+        if "." in wanted and any(d == wanted or d.endswith(f".{wanted}") for d in seen):
             website = wanted
 
     shown_brief = {
@@ -85,11 +97,11 @@ def check_brief(
         "about": about,
         "signals": signals,
         "fit": fit,
-        "angle": brief.angle,
+        "angle": angle,
         "gaps": brief.gaps,
     }
     check = {
-        "verified": len(kept_ids),
+        "verified": len(about) + len(signals),
         "total": len(brief.about) + len(brief.signals),
         "removed": removed,
     }

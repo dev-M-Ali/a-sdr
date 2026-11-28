@@ -17,7 +17,7 @@ from typing import Any, Final
 from uuid import UUID
 
 from pydantic_ai import Agent, RunContext
-from pydantic_ai.exceptions import ModelAPIError, UsageLimitExceeded
+from pydantic_ai.exceptions import ModelAPIError
 from pydantic_ai.messages import (
     AgentStreamEvent,
     ModelMessage,
@@ -69,13 +69,6 @@ PUBLIC_KINDS: Final = frozenset(
 
 MainAgent = Agent[MainDeps, ProspectBrief | str]
 
-_LLM_KINDS: Final[dict[str, ErrorKind]] = {
-    "budget": "budget",
-    "rate_limit": "rate_limit",
-    "unavailable": "unavailable",
-    "other": "other",
-}
-
 
 def error_kind(exc: BaseException) -> ErrorKind:
     """The visitor-facing kind of a failed run. `UsageLimitExceeded` and anything unknown map
@@ -87,11 +80,9 @@ def error_kind(exc: BaseException) -> ErrorKind:
     if isinstance(exc, SearchUnavailableError):
         return "search_unavailable"
     if isinstance(exc, ModelAPIError):
-        return _LLM_KINDS[classify_llm_error(exc)]
+        return classify_llm_error(exc)
     if isinstance(exc, DatabaseUnavailableError):
         return "unavailable"
-    if isinstance(exc, UsageLimitExceeded):
-        return "other"
     return "other"
 
 
@@ -176,6 +167,9 @@ class RunEngine:
         self._agent: MainAgent | None = None
         self._tasks: dict[UUID, tuple[UUID, asyncio.Task[None]]] = {}
         self._closing = False
+        # Parallel tool calls save events at once; one save at a time keeps the ids committed
+        # and published in order, which the streams' "after this id" logic relies on.
+        self._save_lock = asyncio.Lock()
 
     # --- state for the API and limits ---
 
@@ -197,11 +191,12 @@ class RunEngine:
     async def save(
         self, chat_id: UUID, run_id: UUID, kind: str, data: dict[str, Any]
     ) -> dict[str, Any]:
-        event_id = await self.db.append_event(
-            chat_id, run_id=run_id, agent=AGENT, kind=kind, data=data
-        )
-        event = {"id": event_id, "type": kind, "run_id": str(run_id), **data}
-        self.hub.publish(chat_id, event)
+        async with self._save_lock:
+            event_id = await self.db.append_event(
+                chat_id, run_id=run_id, agent=AGENT, kind=kind, data=data
+            )
+            event = {"id": event_id, "type": kind, "run_id": str(run_id), **data}
+            self.hub.publish(chat_id, event)
         return event
 
     def _publish_delta(self, chat_id: UUID, run_id: UUID, text: str, streamed: list[str]) -> None:
@@ -214,7 +209,13 @@ class RunEngine:
     async def start(self, chat_id: UUID, text: str) -> UUID:
         agent = self.agent()
         run_id = await self.db.create_run(chat_id, timeout_s=self.settings.run_timeout_s)
-        await self.save(chat_id, run_id, "user_message", {"text": text})
+        try:
+            await self.save(chat_id, run_id, "user_message", {"text": text})
+        except DatabaseUnavailableError:
+            # Otherwise the chat stays busy, with no task behind it, until the run expires.
+            with contextlib.suppress(DatabaseUnavailableError):
+                await self.db.finish_run(run_id, status="failed", usage={})
+            raise
         task = asyncio.create_task(self._execute(agent, chat_id, run_id, text))
         self._tasks[run_id] = (chat_id, task)
         task.add_done_callback(lambda _: self._tasks.pop(run_id, None))
@@ -252,6 +253,8 @@ class RunEngine:
                 if isinstance(event, PartStartEvent):
                     part = event.part
                     if isinstance(part, TextPart):
+                        if streamed:  # text from an earlier response: a paragraph break
+                            self._publish_delta(chat_id, run_id, "\n\n", streamed)
                         self._publish_delta(chat_id, run_id, part.content, streamed)
                     elif (
                         isinstance(part, ToolCallPart)

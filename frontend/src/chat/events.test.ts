@@ -58,6 +58,20 @@ describe('chatReducer', () => {
     expect(state.tools[0].status).toBe('failed')
   })
 
+  it('keeps its place when a run ends without an id (database down at the end)', () => {
+    const finished: PublicEvent = {
+      run_id: run,
+      type: 'run_finished',
+      status: 'failed',
+      message: 'Try again.',
+    }
+    const state = apply([...textRun, finished])
+    expect(state.lastId).toBe(4)
+    expect(state.running).toBe(false)
+    expect(state.items.at(-1)).toMatchObject({ kind: 'notice', text: 'Try again.' })
+    expect(apply(textRun, state).items).toHaveLength(2) // a later replay adds nothing
+  })
+
   it('ignores events it has already applied (replay after a reconnect)', () => {
     const once = apply(textRun)
     const twice = apply(textRun.filter((e) => e.type !== 'text_delta'), once)

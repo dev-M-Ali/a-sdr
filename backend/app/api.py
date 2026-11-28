@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.db import Database, DatabaseUnavailableError
-from app.limits import Limits, Refusal, client_ip
+from app.limits import Limits, client_ip
 from app.llm import LLMNotConfiguredError
 from app.run_errors import ErrorKind, friendly
 from app.runs import RunEngine
@@ -47,18 +47,25 @@ def _clean(text: str) -> str | JSONResponse:
     return cleaned
 
 
-async def _limit(request: Request, limits: Limits, visitor_id: str) -> tuple[Refusal | None, str]:
-    ip, source = client_ip(request)
-    limits.log_source(ip, source)
-    return await limits.check(visitor_id, ip), ip
-
-
-async def _start(
-    engine: RunEngine, limits: Limits, chat_id: UUID, text: str, visitor_id: str, ip: str
-) -> dict[str, str]:
-    run_id = await engine.start(chat_id, text)
-    limits.record(visitor_id, ip)
-    return {"chat_id": str(chat_id), "run_id": str(run_id)}
+async def _admit(request: Request, text: str, visitor_id: str, chat_id: UUID | None) -> Any:
+    """Checks the limits and starts the run under one lock, so parallel requests can't all pass
+    a limit before any of them is counted. Starts are rare, so serialising them is cheap."""
+    db, engine, limits = _parts(request)
+    async with limits.admission:
+        if chat_id is not None:
+            await db.expire_stale_runs(message=friendly("interrupted"), session_id=chat_id)
+            if engine.chat_running_here(chat_id) or await db.active_run(chat_id) is not None:
+                return refuse("chat_busy", 409)
+        ip, source = client_ip(request)
+        limits.log_source(ip, source)
+        refusal = await limits.check(visitor_id, ip)
+        if refusal is not None:
+            return refuse(refusal.kind, refusal.status, refusal.n)
+        if chat_id is None:
+            chat_id = await db.create_session(text[:TITLE_CHARS])
+        run_id = await engine.start(chat_id, text)
+        limits.record(visitor_id, ip)
+        return {"chat_id": str(chat_id), "run_id": str(run_id)}
 
 
 @router.get("/chats")
@@ -73,17 +80,13 @@ async def list_chats(request: Request) -> Any:
 
 @router.post("/chats", status_code=202)
 async def create_chat(body: MessageIn, request: Request) -> Any:
-    db, engine, limits = _parts(request)
+    _, engine, _ = _parts(request)
     text = _clean(body.text)
     if isinstance(text, JSONResponse):
         return text
     try:
         engine.agent()  # fails fast, before any write, when the gateway isn't configured
-        refusal, ip = await _limit(request, limits, body.visitor_id)
-        if refusal is not None:
-            return refuse(refusal.kind, refusal.status, refusal.n)
-        chat_id = await db.create_session(text[:TITLE_CHARS])
-        return await _start(engine, limits, chat_id, text, body.visitor_id, ip)
+        return await _admit(request, text, body.visitor_id, chat_id=None)
     except LLMNotConfiguredError:
         return refuse("not_configured", 503)
     except DatabaseUnavailableError:
@@ -92,21 +95,15 @@ async def create_chat(body: MessageIn, request: Request) -> Any:
 
 @router.post("/chats/{chat_id}/messages", status_code=202)
 async def post_message(chat_id: UUID, body: MessageIn, request: Request) -> Any:
-    db, engine, limits = _parts(request)
+    db, engine, _ = _parts(request)
     text = _clean(body.text)
     if isinstance(text, JSONResponse):
         return text
     try:
         engine.agent()
         if not await db.session_exists(chat_id):
-            return refuse("other", 404)
-        await db.expire_stale_runs(message=friendly("interrupted"), session_id=chat_id)
-        if engine.chat_running_here(chat_id) or await db.active_run(chat_id) is not None:
-            return refuse("chat_busy", 409)
-        refusal, ip = await _limit(request, limits, body.visitor_id)
-        if refusal is not None:
-            return refuse(refusal.kind, refusal.status, refusal.n)
-        return await _start(engine, limits, chat_id, text, body.visitor_id, ip)
+            return refuse("not_found", 404)
+        return await _admit(request, text, body.visitor_id, chat_id=chat_id)
     except LLMNotConfiguredError:
         return refuse("not_configured", 503)
     except DatabaseUnavailableError:
@@ -118,7 +115,7 @@ async def chat_events(chat_id: UUID, request: Request, after: int = 0) -> Respon
     db, engine, _ = _parts(request)
     try:
         if not await db.session_exists(chat_id):
-            return refuse("other", 404)
+            return refuse("not_found", 404)
     except DatabaseUnavailableError:
         return refuse("unavailable", 503)
     return StreamingResponse(

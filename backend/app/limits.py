@@ -5,6 +5,7 @@ budget floor. Each limit set to 0 is off. The browser and IP counts live in memo
 resets them, which is acceptable); IPs are hashed with a per-process salt and never stored.
 """
 
+import asyncio
 import hashlib
 import logging
 import secrets
@@ -26,8 +27,9 @@ DAY_S: Final = 24 * 3600.0
 BUDGET_CACHE_S: Final = 300.0
 PRUNE_EVERY_S: Final = 3600.0
 # Headers that may carry the visitor's address, most trusted first. Render sits behind
-# Cloudflare, which overwrites CF-Connecting-IP and True-Client-IP; a leftmost X-Forwarded-For
-# entry can be forged by the client, so it is only a fallback (D-045, checked live in M1-T7).
+# Cloudflare, which overwrites CF-Connecting-IP and True-Client-IP. The fallback is the rightmost
+# X-Forwarded-For entry, which the nearest proxy appends; the leftmost one is whatever the client
+# sent, so it is never used (D-045, checked live in M1-T7).
 _IP_HEADERS: Final = ("cf-connecting-ip", "true-client-ip")
 
 
@@ -37,10 +39,9 @@ def client_ip(request: Request) -> tuple[str, str]:
         value = request.headers.get(name, "").strip()
         if value:
             return value, name
-    forwarded = request.headers.get("x-forwarded-for", "")
-    first = forwarded.split(",")[0].strip()
-    if first:
-        return first, "x-forwarded-for"
+    last = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
+    if last:
+        return last, "x-forwarded-for (rightmost)"
     return (request.client.host if request.client else "unknown"), "peer"
 
 
@@ -69,6 +70,8 @@ class Limits:
         self._by_ip: dict[str, deque[float]] = {}
         self._budget: tuple[float, float | None] | None = None  # (fetched at, value)
         self._pruned_at = time.monotonic()
+        # Held from the limit check until the run is counted (api._admit).
+        self.admission = asyncio.Lock()
 
     def _ip_key(self, ip: str) -> str:
         return hashlib.sha256(self._salt + ip.encode()).hexdigest()[:32]

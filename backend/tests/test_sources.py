@@ -4,7 +4,7 @@ from typing import Any
 
 from app.agents.brief import ProspectBrief
 from app.agents.main_agent import Source
-from app.checks.sources import check_brief, domain_of
+from app.checks.sources import UNSUPPORTED_FIT, check_brief, domain_of
 
 SOURCES = {
     "S1": Source(
@@ -92,18 +92,33 @@ def test_verdict_downgraded_when_its_evidence_is_removed() -> None:
     shown, _ = check_brief(brief(fit=fit), SOURCES)
     assert shown["fit"]["verdict"] == "insufficient_evidence"
     assert shown["fit"]["ssi_services"] == []
+    # The model's explanation and angle rest on the removed facts, so they aren't shown.
+    assert shown["fit"]["explanation"] == UNSUPPORTED_FIT
+    assert shown["angle"] == ""
 
 
 def test_website_only_from_domains_seen_in_results() -> None:
     assert check_brief(brief(website="other.com"), SOURCES)[0]["website"] is None
     assert check_brief(brief(website="example.org"), SOURCES)[0]["website"] == "example.org"
+    assert check_brief(brief(website="com"), SOURCES)[0]["website"] is None  # a bare suffix
     assert check_brief(brief(website=None), SOURCES)[0]["website"] is None
 
 
-def test_empty_quote_is_removed() -> None:
-    about = [{"id": "F1", "text": "x", "quote": "  ", "source_id": "S1"}]
+def test_empty_or_short_quote_is_removed() -> None:
+    about = [
+        {"id": "F1", "text": "x", "quote": "  ", "source_id": "S1"},
+        {"id": "F2", "text": "x", "quote": "Example Co", "source_id": "S1"},  # in S1, too short
+    ]
     shown, check = check_brief(brief(about=about, signals=[]), SOURCES)
     assert shown["about"] == [] and check["verified"] == 0
+    assert {r["reason"] for r in check["removed"]} == {"quote too short to check"}
+
+
+def test_repeated_ids_are_each_counted() -> None:
+    fact = {"id": "F1", "text": "x", "quote": "helps 4,000 retailers", "source_id": "S1"}
+    shown, check = check_brief(brief(about=[fact, fact], signals=[]), SOURCES)
+    assert len(shown["about"]) == 2
+    assert check["verified"] == check["total"] == 2
 
 
 def test_domain_of() -> None:

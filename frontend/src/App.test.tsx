@@ -79,6 +79,34 @@ describe('App', () => {
     expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
+  it('opens a chat link once the backend is awake, loading until its events arrive', async () => {
+    vi.useFakeTimers()
+    window.location.hash = `#/chat/${CHAT}`
+    let awake = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        !awake
+          ? Promise.reject(new TypeError('Failed to fetch'))
+          : url.endsWith('/health')
+            ? json({ status: 'ok' })
+            : json([]),
+      ),
+    )
+    renderApp()
+    expect(FakeEventSource.instances).toHaveLength(0) // no stream into a sleeping backend
+    expect(screen.getByText('Loading this chat…')).toBeTruthy()
+    expect(screen.queryByText('Research a prospect for SSI')).toBeNull()
+
+    awake = true
+    await act(() => vi.advanceTimersByTimeAsync(3_000))
+    const stream = FakeEventSource.instances.at(-1)!
+    expect(stream.url).toContain(`/api/chats/${CHAT}/events`)
+    act(() => stream.emit({ id: 1, run_id: 'r1', type: 'user_message', text: 'Earlier question' }))
+    expect(screen.getByText('Earlier question')).toBeTruthy()
+    expect(screen.queryByText('Loading this chat…')).toBeNull()
+  })
+
   it('sends a message, opens the chat and follows its run live', async () => {
     const fetchMock = backend()
     vi.stubGlobal('fetch', fetchMock)

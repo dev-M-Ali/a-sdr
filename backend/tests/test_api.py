@@ -1,9 +1,11 @@
 """Chat API and visitor limits, with an in-memory database and no real runs."""
 
+import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 from uuid import UUID, uuid4
 
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from starlette.requests import Request
@@ -24,8 +26,10 @@ class FakeEngine(RunEngine):
     """Records starts instead of running the agent."""
 
     started: list[tuple[UUID, str]]
+    delay = 0.0  # seconds a start takes, as the real one awaits the database
 
     async def start(self, chat_id: UUID, text: str) -> UUID:
+        await asyncio.sleep(self.delay)
         self.started.append((chat_id, text))
         return uuid4()
 
@@ -66,9 +70,10 @@ class Setup:
             runs_here=lambda: self.engine.runs_here,
             budget_left=budget or no_budget_info,
         )
-        app = create_app(settings)
-        app.state.db, app.state.engine, app.state.limits = self.db, self.engine, self.limits
-        self.client = TestClient(app)
+        self.app = create_app(settings)
+        self.app.state.db, self.app.state.engine = self.db, self.engine
+        self.app.state.limits = self.limits
+        self.client = TestClient(self.app)
 
     def send(
         self, text: str = "Research Example Co", visitor: str = VISITOR, **headers: str
@@ -138,6 +143,18 @@ def test_limits_switched_off_with_zero() -> None:
 
 
 @pytest.mark.anyio
+async def test_parallel_requests_cannot_overrun_a_limit() -> None:
+    s = Setup(runs_per_visitor_per_day=2, runs_per_ip_per_day=0)
+    s.engine.delay = 0.05
+    body = {"text": "Research Example Co", "visitor_id": VISITOR}
+    transport = httpx2.ASGITransport(app=s.app)
+    async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
+        responses = await asyncio.gather(*(client.post("/api/chats", json=body) for _ in range(6)))
+    assert sorted(r.status_code for r in responses) == [202, 202, 429, 429, 429, 429]
+    assert len(s.engine.started) == 2 and len(s.db.sessions) == 2
+
+
+@pytest.mark.anyio
 async def test_daily_limit_and_busy() -> None:
     s = Setup(runs_per_day=1)
     chat = await s.db.create_session("old")
@@ -180,7 +197,7 @@ async def test_follow_up_message() -> None:
     assert busy.status_code == 409 and busy.json()["error_kind"] == "chat_busy"
 
     missing = s.client.post(f"/api/chats/{uuid4()}/messages", json=body)
-    assert missing.status_code == 404
+    assert missing.status_code == 404 and missing.json()["error_kind"] == "not_found"
 
 
 def test_events_route() -> None:
@@ -203,6 +220,7 @@ def test_client_ip_prefers_proxy_set_headers() -> None:
     both = {"CF-Connecting-IP": "1.1.1.1", "X-Forwarded-For": "6.6.6.6, 10.0.0.1"}
     assert client_ip(_request(both)) == ("1.1.1.1", "cf-connecting-ip")
     assert client_ip(_request({"True-Client-IP": "2.2.2.2"})) == ("2.2.2.2", "true-client-ip")
-    forwarded = {"X-Forwarded-For": "3.3.3.3, 10.0.0.1"}
-    assert client_ip(_request(forwarded)) == ("3.3.3.3", "x-forwarded-for")
+    # The leftmost entry is whatever the client sent; the proxy appends the rightmost one.
+    forwarded = {"X-Forwarded-For": "6.6.6.6, 3.3.3.3"}
+    assert client_ip(_request(forwarded)) == ("3.3.3.3", "x-forwarded-for (rightmost)")
     assert client_ip(_request({})) == ("10.0.0.9", "peer")

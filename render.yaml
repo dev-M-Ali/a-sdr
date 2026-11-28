@@ -11,7 +11,8 @@ services:
     branch: main
     autoDeployTrigger: commit
     buildCommand: uv sync --frozen --no-dev
-    # Graceful shutdown: running runs end as "interrupted" and event streams close (D-042).
+    # Graceful shutdown (D-042): uvicorn waits up to 10 s for open event streams, then closes
+    # them (it logs an error for each); the app then ends running runs as "interrupted".
     startCommand: uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT --timeout-graceful-shutdown 10
     healthCheckPath: /health
     envVars:

@@ -81,8 +81,9 @@ export function BriefCard({ brief, check }: { brief: Brief; check: SourceCheck }
         <section>
           <h4>What they do</h4>
           <ul className={styles.facts}>
-            {brief.about.map((fact) => (
-              <Fact key={fact.id} fact={fact} />
+            {/* Keys include the position: a model can repeat an id. */}
+            {brief.about.map((fact, i) => (
+              <Fact key={`${i}-${fact.id}`} fact={fact} />
             ))}
           </ul>
         </section>
@@ -92,9 +93,9 @@ export function BriefCard({ brief, check }: { brief: Brief; check: SourceCheck }
         <section>
           <h4>Recent signals</h4>
           <ul className={styles.facts}>
-            {brief.signals.map((signal) => (
+            {brief.signals.map((signal, i) => (
               <Fact
-                key={signal.id}
+                key={`${i}-${signal.id}`}
                 fact={signal}
                 label={[SIGNAL_KINDS[signal.kind] ?? 'Signal', signal.date].filter(Boolean).join(' · ')}
               />
@@ -126,8 +127,8 @@ export function BriefCard({ brief, check }: { brief: Brief; check: SourceCheck }
         <section>
           <h4>Not found</h4>
           <ul className={styles.gaps}>
-            {brief.gaps.map((gap) => (
-              <li key={gap}>{gap}</li>
+            {brief.gaps.map((gap, i) => (
+              <li key={`${i}-${gap}`}>{gap}</li>
             ))}
           </ul>
         </section>

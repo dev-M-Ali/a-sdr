@@ -14,6 +14,7 @@ from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 from app import runs
 from app.agents.main_agent import BRIEF_TOOL, build_main_agent
 from app.config import Settings
+from app.db import DatabaseUnavailableError
 from app.run_errors import friendly
 from app.runs import RunEngine
 from tests.fake_db import FakeDatabase
@@ -144,6 +145,7 @@ async def test_unsourced_brief_is_checked_and_downgraded() -> None:
     assert data["brief"]["about"] == []
     assert data["brief"]["website"] is None
     assert data["brief"]["fit"]["verdict"] == "insufficient_evidence"
+    assert data["brief"]["angle"] == ""  # it rested on the removed fact
 
 
 @pytest.mark.anyio
@@ -190,6 +192,55 @@ async def test_next_turn_gets_compact_history() -> None:
     assert isinstance(history[1], ModelResponse)
     assert isinstance(history[1].parts[0], TextPart)
     assert history[1].parts[0].content == "First answer."
+
+
+@pytest.mark.anyio
+async def test_text_from_two_responses_is_split_into_paragraphs() -> None:
+    plan = {"steps": [{"title": "Answer", "status": "doing"}]}
+    engine, db = make_engine(
+        streamed_model(["Let me check.", ("tool", "plan_update", plan)], ["Done."])
+    )
+    chat = await db.create_session("t")
+    sub = engine.hub.subscribe(chat)
+    await run_once(engine, chat, "hi")
+    deltas = [e["text"] for e in drain(sub.queue) if e is not None and e["type"] == "text_delta"]
+    assert "".join(deltas) == "Let me check.\n\nDone."
+
+
+@pytest.mark.anyio
+async def test_parallel_saves_are_published_in_id_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Parallel tool calls save at once; the first insert is the slower one here.
+    engine, db = make_engine(streamed_model())
+    chat = await db.create_session("t")
+    run_id = await db.create_run(chat, timeout_s=60)
+    insert, delays = db.append_event, [0.05, 0.0]
+
+    async def slow_first(*args: Any, **kwargs: Any) -> int:
+        event_id = await insert(*args, **kwargs)
+        await asyncio.sleep(delays.pop(0))
+        return event_id
+
+    monkeypatch.setattr(db, "append_event", slow_first)
+    sub = engine.hub.subscribe(chat)
+    await asyncio.gather(
+        engine.save(chat, run_id, "plan", {"steps": []}),
+        engine.save(chat, run_id, "tool_started", {}),
+    )
+    assert [e["id"] for e in drain(sub.queue) if e is not None] == [1, 2]
+
+
+@pytest.mark.anyio
+async def test_failed_start_does_not_leave_the_chat_busy(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine, db = make_engine(streamed_model())
+    chat = await db.create_session("t")
+
+    async def down(*args: Any, **kwargs: Any) -> int:
+        raise DatabaseUnavailableError("down")
+
+    monkeypatch.setattr(db, "append_event", down)
+    with pytest.raises(DatabaseUnavailableError):
+        await engine.start(chat, "hi")
+    assert await db.active_run(chat) is None and engine.runs_here == 0
 
 
 @pytest.mark.anyio

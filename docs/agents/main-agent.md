@@ -57,8 +57,8 @@ Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instr
 | `writing` | (the brief is being written) |
 | `text_delta` | `text` (not saved) |
 | `message` | `text`, `partial` |
-| `brief` | `brief`, `check: {verified, removed: [{id, reason}]}` |
-| `run_finished` | `status: done\|failed\|interrupted`, `error_kind`, `message` |
+| `brief` | `brief` as checked (each fact and signal has `source: {id, title, url, domain, published}` instead of `source_id`; signals add `date`), `check: {verified, total, removed: [{id, reason}]}` |
+| `run_finished` | `status: done\|failed\|interrupted`, `error_kind`, `message`; no `id` if the database was down as the run ended (published only) |
 
 - **Hands off to:** nobody in M1. From M2 it calls subagents as tools (D-018), and they read the brief by reference: its `run_history` row id.
 
@@ -74,9 +74,9 @@ M1 writes no shared knowledge. Each brief is a `run_history` artifact that later
 ## Quality check
 A **source check** in code (`app/checks/sources.py`) runs on every brief, with no LLM critic until M2 (D-033). It checks that:
 - each fact and signal cites a `source_id` from this run;
-- its quote appears in that result's text (normalised).
+- its quote has at least 3 words and appears in that result's text (normalised).
 
-Failing items are removed. The website must be a domain seen in the results. If none of the fit's `based_on` ids survive, the verdict becomes `insufficient_evidence`. The result is shown on every brief, even on a full pass.
+Failing items are removed. The website must be a domain seen in the results. If none of the fit's `based_on` ids survive, the verdict becomes `insufficient_evidence`, the explanation is replaced by a fixed line written by code, and the angle is dropped, since both rest on the removed facts. The result is shown on every brief, even on a full pass.
 
 ## Guardrails
 | Cap | Value | Env var |
@@ -117,7 +117,10 @@ The code assertions reuse the source check. Results and the measured cost per ru
 | Search quota or auth error | "Web search is unavailable right now…" | Run ends early, no empty brief |
 | `max_tokens`, refusal, timeout | A short "couldn't finish" line; partial text kept | Retry |
 | Server restart mid-run | "This run was interrupted…" (after its deadline) | Send again |
-| Visitor or daily limit | The limit message, with the configured number | Later |
+| Browser, network or daily limit | The limit message, with the configured number | Later |
+| Database or gateway down | "A-SDR's services didn't respond…" | Try again in a moment |
+
+Every refusal and failed run carries one `error_kind` from `app/run_errors.py`, with its friendly message. The API refuses with a status code: 413 `input_too_long`, 422 empty input (`other`), 404 `not_found`, 409 `chat_busy`, 429 `visitor_limit`, `ip_limit` or `daily_limit`, and 503 `busy`, `budget_floor`, `not_configured` or `unavailable`. The limit checks and the run's start hold one lock, so parallel requests can't all pass a limit before any is counted.
 
 ## End-to-end check
 On the live URL in a private window: click a starter card. The plan, the search nodes, "Writing the brief" and then a brief with a source-check badge must appear, and every source link must open the cited page. Then ask a follow-up question; it must use the brief.

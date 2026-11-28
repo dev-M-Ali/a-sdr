@@ -2,8 +2,8 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M1 ([plan](plans/2026-11-28-m1-main-agent.md), approved 2026-11-28) on branch `M1-main-agent`: T1–T6 done; M1-T7 (ship slice 1a) in progress. Handoff: [implementation notes](plans/2026-11-28-m1-main-agent.md#implementation-notes-handoff-2026-11-28).
-**NEXT:** finish M1-T7 (review, PR, deploy, live checks), then slice 1b (M1-T8…T11).
+**NOW:** M1 ([plan](plans/2026-11-28-m1-main-agent.md), approved 2026-11-28) on branch `M1-main-agent`: T1–T6 done; M1-T7 (ship slice 1a) in progress: code review done and fixed, waiting for the PR. Handoff: [implementation notes](plans/2026-11-28-m1-main-agent.md#implementation-notes-handoff-2026-11-28).
+**NEXT:** finish M1-T7 (PR, merge, deploy, live checks), then slice 1b (M1-T8…T11).
 **WAITING ON OWNER:** O-27 (open the slice 1a PR on GitHub), O-14 (Tavily key in Render at M1-T11), O-16 (organizer questions).
 
 Update these three lines whenever a task starts or finishes.

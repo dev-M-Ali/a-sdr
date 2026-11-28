@@ -5,6 +5,8 @@ import { chatReducer, initialChatState, type PublicEvent } from './events'
 interface Options {
   EventSourceImpl?: typeof EventSource
   retryMs?: number
+  /** False until the backend is awake, so a cold start doesn't push the retries out to 60 s. */
+  enabled?: boolean
 }
 
 /**
@@ -13,13 +15,13 @@ interface Options {
  */
 export function useChatStream(
   chatId: string | null,
-  { EventSourceImpl = globalThis.EventSource, retryMs = 2_000 }: Options = {},
+  { EventSourceImpl = globalThis.EventSource, retryMs = 2_000, enabled = true }: Options = {},
 ) {
   const [state, dispatch] = useReducer(chatReducer, initialChatState)
 
   useEffect(() => {
     dispatch({ type: 'reset' })
-    if (!chatId || !EventSourceImpl) return
+    if (!chatId || !enabled || !EventSourceImpl) return
     let source: EventSource | null = null
     let timer: ReturnType<typeof setTimeout> | undefined
     let closed = false
@@ -54,7 +56,7 @@ export function useChatStream(
       source?.close()
       clearTimeout(timer)
     }
-  }, [chatId, EventSourceImpl, retryMs])
+  }, [chatId, enabled, EventSourceImpl, retryMs])
 
   return state
 }

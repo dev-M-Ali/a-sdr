@@ -69,12 +69,15 @@ export type PublicEvent =
   | { type: 'text_delta'; run_id: string; text: string; id?: undefined }
   | (Saved & { type: 'message'; text: string; partial: boolean })
   | (Saved & { type: 'brief'; brief: Brief; check: SourceCheck })
-  | (Saved & {
+  | {
+      // No id when the database was down as the run finished: it was only published.
+      id?: number
+      run_id: string | null
       type: 'run_finished'
       status: 'done' | 'failed' | 'interrupted'
       error_kind?: string
       message?: string
-    })
+    }
 
 export type ChatItem =
   | { kind: 'user'; id: number; text: string }
@@ -120,8 +123,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     if (!state.running || event.run_id !== state.runId) return state
     return { ...state, streaming: state.streaming + event.text }
   }
-  if (event.id <= state.lastId) return state // already applied (replay after a reconnect)
-  const next = { ...state, lastId: event.id }
+  if (event.id !== undefined && event.id <= state.lastId) return state // already applied
+  const next = { ...state, lastId: event.id ?? state.lastId }
 
   switch (event.type) {
     case 'user_message':
@@ -185,7 +188,11 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         tools: state.tools.map((t) => (t.status === 'working' ? { ...t, status: 'failed' } : t)),
         items:
           failed && event.message
-            ? [...state.items, { kind: 'notice', id: event.id, text: event.message }]
+            ? [
+                ...state.items,
+                // An id-less notice gets a negative id, unique in the list (React key).
+                { kind: 'notice', id: event.id ?? -1 - state.items.length, text: event.message },
+              ]
             : state.items,
       }
     }

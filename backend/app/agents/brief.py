@@ -28,8 +28,7 @@ class Fact(BaseModel):
     id: str = Field(description="F1, F2, ... for facts; G1, G2, ... for signals.")
     text: str = Field(description="One sentence, in your own words.")
     quote: str = Field(
-        description="Copied character for character from the cited result's excerpt, "
-        "up to 25 words."
+        description="Copied character for character from the cited result's excerpt, 3 to 25 words."
     )
     source_id: str = Field(description="The result's number as given, e.g. S2.")
 

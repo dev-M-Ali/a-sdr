@@ -374,17 +374,14 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 
 **Where it stands:**
 - M1-T1…T6 are done and committed on `M1-main-agent`, which is pushed to `origin`.
-- M1-T7 is in progress:
-  - the PR is not opened yet (`gh` isn't installed here, O-27);
-  - the independent code review of the slice-1a diff (`git diff origin/main...M1-main-agent`) was cut off by a usage limit, so it must be re-run with a fresh reviewer (workflow §3).
-- Gates last green at `507e033`: backend 87 tests, frontend 21 tests, secret scan clean (7 values, the Tavily key included).
+- M1-T7 is in progress: the independent code review is done and its fixes are applied (below). The owner opens the PR on GitHub (O-27).
+- Gates green after the review fixes: backend 92 tests, frontend 23 tests, secret scan clean.
 
 **Left in T7, in order:**
-1. Review and fixes.
-2. PR merged.
-3. The owner applies the Render Blueprint sync (`TAVILY_API_KEY` `sync: false`, `--timeout-graceful-shutdown 10`).
-4. Smoke test.
-5. Live checks:
+1. PR opened by the owner, then merged by pushing `main`.
+2. The owner applies the Render Blueprint sync (`TAVILY_API_KEY` `sync: false`, `--timeout-graceful-shutdown 10`).
+3. Smoke test.
+4. Live checks:
    - a message shows the plan and a streamed answer;
    - a refresh mid-run resumes;
    - the forged-header check: send two run requests with different forged `X-Forwarded-For` / `CF-Connecting-IP` values. The owner reads the Render log lines `Run request: client key … via …`, and the key must not change.
@@ -411,15 +408,34 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
     - emits `tool_started` and `tool_finished` (with `sources`) through `ctx.deps.emit`;
     - numbers results `S1…` across the run and stores them in `deps.sources`;
     - counts `deps.searches` against `MAX_SEARCHES_PER_RUN`, and the daily total through `db.count_tool_calls_since("web_search", 24)`;
-    - keeps `deps.consecutive_tool_failures` up to date.
+    - keeps `deps.consecutive_tool_failures` up to date;
+    - reserves its search slot (`deps.searches += 1`) before any await: Pydantic AI runs a response's tool calls in parallel, so checking after an await lets parallel calls overshoot the cap.
   - A quota or auth error raises `SearchUnavailableError`, defined in `app/agents/main_agent.py`. Check that Pydantic AI lets a tool exception end the run.
   - Wrap results with `pydantic_ai.framing.wrap` and `register_tag` (untrusted data).
-- **Starter cards:** `App.tsx` passes `starters={[]}`. Show them only when `/health` reports `search: configured`, by extending `useBackendStatus`. Pick three real mid-size companies, never SSI clients (Thomson Reuters/LSEG and Benzinga are on its site), and show them to the owner.
+- **Starter cards:** `App.tsx` passes `starters={[]}`. Show them only when `/health` reports `search: configured`, by extending `useBackendStatus`. Pick three real mid-size companies, never one listed as a client on SSI's website (check the site first), and show them to the owner.
 - **T10:**
   - 5 eval cases under `backend/evals/`, with results gitignored;
   - measure cost and searches per Sonnet deep-dive;
   - set the `RUNS_PER_DAY` and `RUN_TIMEOUT_S` defaults;
-  - record the budget math in the agent doc.
+  - record the budget math in the agent doc;
+  - decide whether a run that fails on our side (rate limit, outage, restart) should give the visitor's run back (put it to the owner with the measured numbers);
+  - check whether a deep-dive comes near the 150,000-token cap, which only fails a run after the tokens are spent.
+- **T13:** prune this section's machine-specific notes (ports, launch config) before the repo goes public.
+
+## Code review of slice 1a (independent, 2026-11-28)
+
+**Applied:**
+- **Limit race:** parallel requests could all pass the browser, IP, concurrency and daily limits before any was counted. The checks and the run's start now hold one lock (`Limits.admission`).
+- **Event order:** parallel tool calls could publish ids out of order, and the streams skip anything below their last id. Saves now run one at a time.
+- **Grounding:** when every fact behind the fit is removed, code replaces the model's explanation and drops the angle. Quotes need at least 3 words; a bare suffix such as `com` no longer passes as the website; repeated ids are counted per item.
+- **Client IP (D-045):** the fallback is now the rightmost `X-Forwarded-For` entry, never the client-set leftmost one.
+- **Cold start:** a chat's stream opens only once the backend is awake, and an existing chat shows "Loading this chat…" until its events arrive.
+- **Smaller fixes:** an id-less `run_finished` no longer breaks the reducer's replay; a failed start marks its run failed instead of blocking the chat; `not_found` (404) and a neutral `unavailable` message; paragraph breaks between responses' streamed text; the graceful-shutdown comment in `render.yaml` corrected; the contract doc synced.
+
+**Rejected or deferred:**
+- Refund runs that fail on our side: deferred to T10, for the owner, with numbers.
+- Interim copy while search is off in 1a: slice 1b follows before judging, so no change.
+- `Database.run_status` used only by tests: kept, it is small and tested.
 
 ## Review changes (independent review, 2026-11-28)
 

@@ -22,6 +22,7 @@ ErrorKind = Literal[
     "chat_busy",
     "input_too_long",
     "not_configured",
+    "not_found",
     "other",
 ]
 
@@ -40,7 +41,8 @@ MESSAGES: Final[dict[ErrorKind, str]] = {
     ),
     "busy": _BUSY,
     "rate_limit": _BUSY,
-    "unavailable": "The AI service didn't respond. Please try again in a moment.",
+    # Both the gateway and the database: the visitor can only retry either way.
+    "unavailable": "A-SDR's services didn't respond. Please try again in a moment.",
     "interrupted": "This run was interrupted when the server restarted. Send it again.",
     "timeout": "This run took too long and was stopped. Try a narrower request.",
     "max_tokens": "The answer ran too long and was cut off. Try a narrower request.",
@@ -48,6 +50,7 @@ MESSAGES: Final[dict[ErrorKind, str]] = {
     "chat_busy": "This chat is still working on your last message.",
     "input_too_long": "Please keep your message under {n} characters.",
     "not_configured": "Live runs aren't available right now.",
+    "not_found": "This chat doesn't exist. Start a new chat instead.",
     "other": "Something went wrong during this run. Please try again.",
 }
 

@@ -22,7 +22,7 @@ export default function App({ EventSourceImpl }: Props = {}) {
   const { status, retry } = useBackendStatus()
   const ready = status === 'ready'
   const [chatId, openChat] = useChatRoute()
-  const chat = useChatStream(chatId, { EventSourceImpl })
+  const chat = useChatStream(chatId, { EventSourceImpl, enabled: ready })
   const [chats, setChats] = useState<ChatSummary[] | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(isWide)
   // A sent message, echoed until its run reports back; `runId` is null while the POST is out.
@@ -132,6 +132,7 @@ export default function App({ EventSourceImpl }: Props = {}) {
             error={error}
             onSend={onSend}
             starters={[]}
+            loading={chatId !== null && chat.lastId === 0}
             pendingText={awaitingRun && pendingRun ? pendingRun.text : null}
           />
           <GraphPanel
