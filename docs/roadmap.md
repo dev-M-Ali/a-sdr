@@ -2,8 +2,8 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M1 is done (owner signed off the live app 2026-11-29; plan: [2026-11-28-m1-main-agent](plans/2026-11-28-m1-main-agent.md)). Next is M2's plan.
-**NEXT:** M2 plan (brainstorm, independent review, owner approval). Carry-overs: delete test chats before submission (M9).
+**NOW:** M2 plan drafted ([2026-11-29-m2-emailer](plans/2026-11-29-m2-emailer.md)), in independent review. M1 is done (signed off 2026-11-29).
+**NEXT:** owner approves the M2 plan, then M2-T1. Carry-overs: delete test chats before submission (M9).
 **WAITING ON OWNER:** O-16 (organizer questions).
 
 Update these three lines whenever a task starts or finishes.
