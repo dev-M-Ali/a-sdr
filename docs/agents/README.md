@@ -7,8 +7,7 @@ Each agent has a contract doc here, created from [_template.md](_template.md) wh
 | Agent | Role (one line) | Status | Doc |
 |---|---|---|---|
 | Main agent (A-SDR) | Talks to the user, plans, delegates to subagents, combines results; uses the shared web search tool. In M1, alone: the prospect deep-dive (D-041) | building | [main-agent.md](main-agent.md) |
-| Emailer | Writes personalized emails (all fields); finished emails are stored in the in-app outbox, and no email leaves the app (D-034) | planned | TBD |
-| Email critic | Checks each email against its sources and a checklist in a fresh context; can send it back for revision | planned | TBD |
+| Emailer | Writes a personalized cold email (all fields) from the checked brief; code saves it to the in-app outbox, and no email leaves the app (D-034) | building | [emailer.md](emailer.md) |
 | Email Scraper | Finds leads for cold emailing via Outscraper or similar verified scrapers | planned | TBD |
 | Social Media Creator | Creates posts: text plus image(s), no video | planned | TBD |
 | Competitor Analyst | Competitor analysis | planned | TBD |
@@ -18,3 +17,17 @@ Each agent has a contract doc here, created from [_template.md](_template.md) wh
 Status values: `planned` · `building` · `done` (meets the [definition of done](../workflow.md#5-definition-of-done)).
 
 Scope of each capability: [vision.md](../vision.md#capabilities).
+
+## Handoff pattern
+
+How the main agent calls every subagent (D-018; code: `backend/app/agents/handoff.py`; first used by the [Emailer](emailer.md)). M3 onwards reuse it.
+
+- **One tool per subagent** on the main agent. Its parameters are the **typed job**: only what the model must choose (for the Emailer: the address, an optional name, the facts to lead with). Code loads everything else the subagent needs (for example the chat's latest checked brief), never the main agent's paraphrase, and never asks the model for what code already knows.
+- **Typed result** (`HandoffResult`): `status: done | needs_input | failed`, `summary` (≤ 200 characters), `ref` (the artifact's `run_history` row id) and `gaps` (what is missing and why, never which agent should supply it). The main agent sees it as short text; on `needs_input` it asks the user or fixes the gap and calls again.
+- **`hand_off(...)`** wraps each call:
+  - caps per run: `MAX_SUBAGENT_CALLS_PER_RUN` (6) and re-calls after a `needs_input` (`MAX_GAP_ROUNDS_PER_RUN`, 2); over a cap it returns `failed` and runs nothing;
+  - the subagent runs with **its own `UsageLimits`** on a fresh usage, so it never eats the main agent's request cap, and that usage is **added to the run's recorded totals**;
+  - errors: a budget error ends the run; anything else becomes a `failed` result the main agent reports;
+  - public events: `handoff_started {call_id, agent, summary}` and `handoff_finished {call_id, agent, status: ok | needs_input | failed, summary}`.
+- **No separate deadline guard:** the main agent's tools, subagent tools included, are withdrawn below 60 s left in the run.
+- **Every subagent:** its own `MODEL_<AGENT>` (D-032), `max_tokens` and effort; `StopGuard` turns a `max_tokens` or refusal stop into a failure; prompt from `/anthropic-skills:prompt-engineer` (D-004).

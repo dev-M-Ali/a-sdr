@@ -32,9 +32,10 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.usage import RunUsage
 
-from app.agents.brief import ProspectBrief, brief_as_text
+from app.agents.brief import brief_as_text
+from app.agents.emailer import Emailer
+from app.agents.handoff import Handoffs
 from app.agents.main_agent import BRIEF_TOOL, USAGE_LIMITS, MainDeps, ModelStoppedError
-from app.checks.sources import check_brief
 from app.config import Settings
 from app.db import Database, DatabaseUnavailableError
 from app.llm import classify_llm_error
@@ -58,11 +59,14 @@ PUBLIC_KINDS: Final = frozenset(
         "writing",
         "message",
         "brief",
+        "handoff_started",
+        "handoff_finished",
+        "email",
         "run_finished",
     }
 )
 
-MainAgent = Agent[MainDeps, ProspectBrief | str]
+MainAgent = Agent[MainDeps, str]
 
 
 def error_kind(exc: BaseException) -> ErrorKind:
@@ -153,6 +157,7 @@ class RunEngine:
         settings: Settings,
         agent_factory: Callable[[], MainAgent],
         search: WebSearch | None = None,
+        emailer_factory: Callable[[], Emailer] | None = None,
     ) -> None:
         self.db = db
         self.settings = settings
@@ -160,6 +165,8 @@ class RunEngine:
         self.hub = RunHub()
         self._agent_factory = agent_factory
         self._agent: MainAgent | None = None
+        self._emailer_factory = emailer_factory
+        self._emailer: Emailer | None = None
         self._tasks: dict[UUID, tuple[UUID, asyncio.Task[None]]] = {}
         self._closing = False
         # Parallel tool calls save events at once; one save at a time keeps the ids committed
@@ -179,6 +186,8 @@ class RunEngine:
         """Built on first use, so a missing gateway config fails the request, not start-up."""
         if self._agent is None:
             self._agent = self._agent_factory()
+        if self._emailer is None and self._emailer_factory is not None:
+            self._emailer = self._emailer_factory()
         return self._agent
 
     # --- events ---
@@ -223,19 +232,44 @@ class RunEngine:
             await asyncio.wait([entry[1]])
 
     async def _history(self, chat_id: UUID) -> list[ModelMessage]:
-        """The compact history: the last finished turns as user text and answer text."""
+        """The compact history: each of the last finished turns as the user's text, then one
+        answer text (its brief, email line and reply, in order)."""
         messages: list[ModelMessage] = []
+        answer: list[str] = []
+
+        def close_answer() -> None:
+            if answer:
+                messages.append(ModelResponse(parts=[TextPart(content="\n\n".join(answer))]))
+                answer.clear()
+
         for row in await self.db.recent_turns(chat_id, turns=HISTORY_TURNS):
-            data = row["data"]
-            if row["kind"] == "user_message":
+            data, kind = row["data"], row["kind"]
+            if kind == "user_message":
+                close_answer()
                 messages.append(ModelRequest(parts=[UserPromptPart(content=data["text"])]))
-            elif row["kind"] == "message":
-                messages.append(ModelResponse(parts=[TextPart(content=data["text"])]))
-            else:
-                messages.append(
-                    ModelResponse(parts=[TextPart(content=brief_as_text(data["brief"]))])
+            elif kind == "message":
+                answer.append(data["text"])
+            elif kind == "brief":
+                answer.append(brief_as_text(data["brief"]))
+            elif kind == "email":
+                email = data["email"]
+                answer.append(
+                    f"(The Emailer wrote an email to {email['to_email']}, saved in the outbox: "
+                    f'"{email["subject"]}")'
                 )
+        close_answer()
         return messages
+
+    async def _chat_context(self, chat_id: UUID) -> tuple[list[str], dict[str, Any] | None]:
+        """This chat's user messages (for the Emailer's address check) and its latest brief."""
+        texts: list[str] = []
+        brief: dict[str, Any] | None = None
+        for row in await self.db.read_events(chat_id):
+            if row["kind"] == "user_message":
+                texts.append(row["data"]["text"])
+            elif row["kind"] == "brief":
+                brief = row["data"]["brief"]
+        return texts, brief
 
     def _stream_handler(
         self, chat_id: UUID, run_id: UUID, streamed: list[str]
@@ -269,6 +303,11 @@ class RunEngine:
             emit=lambda kind, data: self.save(chat_id, run_id, kind, data),
             deadline=time.monotonic() + timeout,
             search=self.search,
+            emailer=self._emailer,
+            handoffs=Handoffs(
+                max_calls=self.settings.max_subagent_calls_per_run,
+                max_gap_rounds=self.settings.max_gap_rounds_per_run,
+            ),
         )
         streamed: list[str] = []
         usage: dict[str, int] = {}
@@ -277,6 +316,7 @@ class RunEngine:
         try:
             await self.save(chat_id, run_id, "run_started", {})
             history = await self._history(chat_id)
+            deps.user_texts, deps.brief = await self._chat_context(chat_id)
             async with asyncio.timeout(timeout):
                 result = await agent.run(
                     text,
@@ -285,6 +325,7 @@ class RunEngine:
                     usage_limits=USAGE_LIMITS,
                     event_stream_handler=self._stream_handler(chat_id, run_id, streamed),
                 )
+            result.usage.incr(deps.handoffs.usage)  # the subagents' requests and tokens too
             usage = _usage_dict(result.usage)
             logger.info("Run %s answered by %s", run_id, result.response.model_name)
             if any(step["status"] != "done" for step in deps.plan):
@@ -292,11 +333,9 @@ class RunEngine:
                 # finished run never shows a half-done plan.
                 done = [{**step, "status": "done"} for step in deps.plan]
                 await self.save(chat_id, run_id, "plan", {"steps": done})
-            if isinstance(result.output, ProspectBrief):
-                brief, check = check_brief(result.output, deps.sources)
-                await self.save(chat_id, run_id, "brief", {"brief": brief, "check": check})
-            else:
-                answer = result.output.strip() or friendly("other")
+            answer = result.output.strip()
+            if answer or not deps.brief_saved:
+                answer = answer or friendly("other")
                 await self.save(chat_id, run_id, "message", {"text": answer, "partial": False})
             status = "done"
         except asyncio.CancelledError:

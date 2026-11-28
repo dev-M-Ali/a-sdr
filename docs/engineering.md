@@ -5,7 +5,7 @@ How A-SDR's agents are built. These rules are **decided** (D-014). Each section 
 ## Orchestration
 Evidence: [research §1–2](research/agent-design.md#1-architecture-workflows-first-agent-loops-where-needed)
 
-1. **Every flow shows real orchestration that judges can see** (from M2 on; M1 builds the main agent and its shared tools first, D-033): a main agent whose plan changes what runs, a specialist with at least one genuine model-chosen tool step, and a fresh-context check that can send work back.
+1. **Every flow shows real orchestration that judges can see** (from M2 on; M1 builds the main agent and its shared tools first, D-033): a main agent whose plan changes what runs and hands typed jobs to specialists (D-047, D-049).
 2. **Star topology: the orchestrator calls subagents as tools (D-018).** The main agent owns the chat, states its plan first (shown in the UI), then calls subagents as tools, one Pydantic AI agent each, revising as results come in. Subagents never call each other, never know about each other and never talk to the user. A subagent that lacks input returns it in a `gaps` field of its output (what it needs and why, never which agent should supply it); the orchestrator fills the gap or ignores it, then re-calls. The plan must make real choices (segments, which leads, which pages), or it is theater.
 3. **The LLM chooses; code limits.** Code: caps and budgets (see Caps), validation, parallelism, rule checks, tool execution, persistence, anything outward. LLM: intent → plan, which subagent to call next, synthesis, writing, judgment.
 4. **Split agents by context boundary (own tools, sources or a separate check context), not by job title.** Don't add agents to look orchestrated: judges read the repo.
@@ -88,7 +88,7 @@ Evidence: [research §10](research/agent-design.md#10-security-untrusted-content
 
 - **Web content is untrusted.** Page-reading calls have no tools and return schema-validated facts with quotes.
 - Links the model may choose come only from **code-built allow-lists** (same domain as the lead's website, GET only, 3–5 pages); never URLs found in page text. Fetch through an SSRF filter library, with a timeout and size cap.
-- **No email leaves the app** (D-034): "sending" means code stores the finished email in the outbox table, after the code gate and the critic pass (labelled if the revision cap is hit). No tool can send mail. Any future outward action needs a code-enforced allow-list, never a prompt rule.
+- **No email leaves the app** (D-034): "sending" means code saves the finished email as an `email` event (the outbox), after the code gate passes (D-049). No tool can send mail. Any future outward action needs a code-enforced allow-list, never a prompt rule.
 - **Public events are typed and redacted:** step, agent, status, summary, error class, friendly message. Raw provider errors, headers, the base URL and budget figures go to server logs only. **Never forward the gateway's own responses or stream events to the browser:** the streamed `model` field holds an internal AWS identifier (SSI internal data).
 - The main agent refuses out-of-scope requests. Input lengths are capped. Tool permissions are enforced in code, not prompts. Secrets never enter prompts.
 

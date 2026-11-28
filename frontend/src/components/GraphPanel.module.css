@@ -17,7 +17,8 @@
 }
 
 .floor {
-  flex: 1;
+  /* Grows with its nodes (subagents, searches); the panel scrolls rather than the nodes spilling. */
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -33,6 +34,136 @@
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: 32px 32px;
   background-position: center;
+}
+
+/* The orchestrator with its subagents beside it (the star of D-018). */
+.stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 4px;
+}
+
+.agents {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agentRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.arrows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 190px;
+}
+
+.arrowOut,
+.arrowBack {
+  position: relative;
+  display: -webkit-box;
+  overflow: hidden;
+  padding: 0 10px 4px;
+  border-bottom: 1.5px solid var(--edge);
+  color: var(--body);
+  font-size: 12px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* Arrowheads: job out points right (to the subagent), the result points left (back). */
+.arrowOut::after,
+.arrowBack::after {
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  border-top: 4.5px solid transparent;
+  border-bottom: 4.5px solid transparent;
+}
+
+.arrowOut::after {
+  right: 0;
+  border-left: 7px solid var(--edge);
+}
+
+.arrowBack::after {
+  left: 0;
+  border-right: 7px solid var(--edge);
+}
+
+.arrowBack.pending {
+  border-bottom-style: dashed;
+  border-bottom-color: var(--edge-faint);
+  color: var(--muted);
+}
+
+.arrowBack.pending::after {
+  border-right-color: var(--edge-faint);
+}
+
+.arrowBack.warnArrow {
+  border-bottom: 1.5px dashed var(--warn);
+  color: var(--warn-text);
+}
+
+.arrowBack.warnArrow::after {
+  border-right-color: var(--warn);
+}
+
+.arrowLabel {
+  color: var(--muted);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 10.5px;
+}
+
+.agent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 112px;
+  padding: 12px 16px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.agent.working {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 4px var(--accent-soft),
+    0 0 0 6px var(--accent);
+}
+
+.agent.needs_input,
+.agent.failed {
+  border: 1.5px dashed var(--warn);
+}
+
+.agentName {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.agentState {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.agent.needs_input .agentState,
+.agent.failed .agentState {
+  color: var(--warn-text);
 }
 
 .center {
@@ -237,5 +368,9 @@
   .center {
     width: 170px;
     height: 170px;
+  }
+
+  .arrows {
+    width: 140px;
   }
 }

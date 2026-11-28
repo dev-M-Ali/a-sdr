@@ -1,25 +1,40 @@
 import { useCallback, useEffect, useState } from 'react'
 
-const ROUTE = /^#\/chat\/([0-9a-f-]{36})$/i
+const CHAT = /^#\/chat\/([0-9a-f-]{36})$/i
+const OUTBOX = /^#\/outbox\/?$/i
 
-function readRoute(): string | null {
-  return ROUTE.exec(window.location.hash)?.[1] ?? null
+/** What the hash shows: a chat (`#/chat/<id>`), the outbox (`#/outbox`) or a new chat (`#/`). */
+export type Route = { page: 'chat'; chatId: string | null } | { page: 'outbox' }
+
+function readRoute(): Route {
+  const hash = window.location.hash
+  if (OUTBOX.test(hash)) return { page: 'outbox' }
+  return { page: 'chat', chatId: CHAT.exec(hash)?.[1] ?? null }
 }
 
-/** The open chat lives in the URL hash (`#/chat/<id>`), so a refresh reopens it. */
-export function useChatRoute(): [string | null, (chatId: string | null) => void] {
-  const [chatId, setChatId] = useState<string | null>(readRoute)
+/** The page lives in the URL hash, so a refresh reopens the same chat or the outbox. */
+export function useChatRoute(): {
+  route: Route
+  openChat: (chatId: string | null) => void
+  openOutbox: () => void
+} {
+  const [route, setRoute] = useState<Route>(readRoute)
 
   useEffect(() => {
-    const onChange = () => setChatId(readRoute())
+    const onChange = () => setRoute(readRoute())
     window.addEventListener('hashchange', onChange)
     return () => window.removeEventListener('hashchange', onChange)
   }, [])
 
-  const open = useCallback((next: string | null) => {
+  const openChat = useCallback((next: string | null) => {
     window.location.hash = next ? `#/chat/${next}` : '#/'
-    setChatId(next)
+    setRoute({ page: 'chat', chatId: next })
   }, [])
 
-  return [chatId, open]
+  const openOutbox = useCallback(() => {
+    window.location.hash = '#/outbox'
+    setRoute({ page: 'outbox' })
+  }, [])
+
+  return { route, openChat, openOutbox }
 }

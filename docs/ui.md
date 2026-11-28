@@ -7,7 +7,7 @@
 
 ## Principles
 
-1. **Show the agents at work.** A live view of which agent is working, what it's doing, tool/API calls, handoffs between agents, and critic verdicts or revisions. This is the signature visual of A-SDR, not a debug panel.
+1. **Show the agents at work.** A live view of which agent is working, what it's doing, tool/API calls, handoffs between agents, and check results. This is the signature visual of A-SDR, not a debug panel.
 2. **Self-demoing.** The first screen says in one sentence what A-SDR is, and the next click is obvious. Provide sample or seeded inputs (a demo company, a sample target market) so a judge can try a full flow without typing anything clever. Judges share one state (D-009), so the seeded demo data must stay presentable whatever earlier visitors did.
 3. **Never look frozen.** Agent calls take seconds each. Stream output, show per-agent status and progress, and keep the screen moving.
 4. **Outputs look like the real thing.** Emails render like emails, social posts like post previews (with the image), competitor analysis and campaign plans like a clean report.
@@ -39,7 +39,7 @@ The backend sleeps on Render's free tier when idle ([D-017](decisions.md#decisio
 **Chat beside an orchestration graph** (adopted, D-025; serves Presentation and Completeness). The owner shaped it on the design canvas.
 - **Toggleable left sidebar for chats** (D-031, replacing the earlier drawer): a "New chat" button and the list of past chats, newest first (every visitor's chats, D-020). A button at the top left opens and closes it; open by default on wide screens, closed on narrow ones. Built in M1 slice 1a, with the chat input; until then it stays hidden (principle 6).
 - To its right, chat and graph panel split 50/50; they stack on narrow screens.
-- **Outbox (M2, D-034):** a simple email client (a page or modal) listing every email the agents "sent", one per row, with a visible notice that emails stay in the app and are never sent. Its entry point and layout are set in the M2 plan.
+- **Outbox (M2, D-034):** a page (`#/outbox`) opened from an "Outbox" entry under "New chat", listing every visitor's emails (D-009), one row each that expands in place to the full email with an "Open the chat" link, under a visible notice that emails stay in the app and are never sent. No edit or delete (as D-020).
 - The graph draws the star of D-018: the orchestrator in the centre and each subagent around it, joined only to the orchestrator by a pair of arrows (job out, result back, each labelled). Specialists are never joined to each other; tool calls hang off the agent that made them.
 - Node states: done (plain card), working now (accent ring), waiting (dashed). A failed check is a dashed warn arrow back to the orchestrator.
 - Under the graph: the orchestrator's plan (steps ticked off) and its latest decision. Nodes are not clickable.

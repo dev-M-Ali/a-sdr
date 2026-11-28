@@ -8,7 +8,7 @@ import pytest
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from app.agents.brief import ProspectBrief, brief_as_text
+from app.agents.brief import brief_as_text
 from app.agents.main_agent import (
     BRIEF_TOOL,
     INSTRUCTIONS,
@@ -94,11 +94,35 @@ async def test_plan_becomes_an_event_then_text_answer() -> None:
 
 
 @pytest.mark.anyio
-async def test_research_returns_a_brief_through_the_output_tool() -> None:
-    model = scripted(ModelResponse(parts=[ToolCallPart(BRIEF_TOOL, BRIEF)]))
-    result = await build_main_agent(model).run("Research Example Co", deps=deps(Recorder()))
-    assert isinstance(result.output, ProspectBrief)
-    assert result.output.fit.verdict == "possible"
+async def test_save_brief_checks_and_saves_the_brief_then_the_run_continues() -> None:
+    recorder = Recorder()
+    run_deps = deps(recorder)
+    model = scripted(
+        ModelResponse(parts=[ToolCallPart(BRIEF_TOOL, {"brief": BRIEF})]),
+        ModelResponse(parts=[ToolCallPart(BRIEF_TOOL, {"brief": BRIEF})]),  # a second: refused
+        ModelResponse(parts=[TextPart("Saved the brief.")]),
+    )
+    result = await build_main_agent(model).run("Research Example Co", deps=run_deps)
+    assert result.output == "Saved the brief."
+    [(kind, data)] = recorder.events
+    assert kind == "brief"
+    assert data["check"]["total"] == 1  # checked: F1 cites a source this run didn't find
+    assert run_deps.brief_saved and run_deps.brief == data["brief"]
+
+
+@pytest.mark.anyio
+async def test_save_brief_is_refused_beside_a_search_in_the_same_response() -> None:
+    recorder = Recorder()
+    run_deps = deps(recorder)
+    run_deps.search = make_search()
+    search = ToolCallPart("web_search", {"query": "Example Co", "recent_only": False})
+    model = scripted(
+        ModelResponse(parts=[search, ToolCallPart(BRIEF_TOOL, {"brief": BRIEF})]),
+        ModelResponse(parts=[TextPart("ok")]),
+    )
+    await build_main_agent(model).run("Research Example Co", deps=run_deps)
+    assert "brief" not in [kind for kind, _ in recorder.events]
+    assert not run_deps.brief_saved
 
 
 @pytest.mark.anyio
@@ -126,7 +150,6 @@ async def test_tools_withdrawn_near_the_deadline_or_after_failures(
         "hi", deps=deps(Recorder(), seconds_left=seconds_left, failures=failures)
     )
     assert bool(seen[0].function_tools) is tools_offered
-    assert [t.name for t in seen[0].output_tools] == [BRIEF_TOOL]  # the brief stays available
 
 
 @pytest.mark.anyio
@@ -135,9 +158,9 @@ async def test_tools_withdrawn_on_the_last_allowed_request() -> None:
     plan = ModelResponse(
         parts=[ToolCallPart("plan_update", {"steps": [{"title": "x", "status": "doing"}]})]
     )
-    model = scripted(*([plan] * 7), ModelResponse(parts=[TextPart("done")]), seen=seen)
+    model = scripted(*([plan] * 9), ModelResponse(parts=[TextPart("done")]), seen=seen)
     await build_main_agent(model).run("hi", deps=deps(Recorder()), usage_limits=USAGE_LIMITS)
-    assert [bool(info.function_tools) for info in seen] == [True] * 7 + [False]
+    assert [bool(info.function_tools) for info in seen] == [True] * 9 + [False]
 
 
 @pytest.mark.anyio

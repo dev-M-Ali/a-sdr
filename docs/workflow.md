@@ -52,7 +52,7 @@ The same template reviews code: point `Review:` at the branch diff or the change
 1. It is part of a milestone plan (brainstorm → plan → independent review → owner approval).
 2. Run `/anthropic-skills:prompt-engineer` with the skeleton and constraints in [engineering.md](engineering.md#prompts).
 3. Create `docs/agents/<agent>.md` from the template and add it to the roster.
-4. Build it inside a working flow (main agent → subagent → check step; from M2 on, D-033), with its steps visible in the UI from the start, following [engineering.md](engineering.md).
+4. Build it inside a working flow (main agent → subagent; from M2 on, D-033), with its steps visible in the UI from the start, following [engineering.md](engineering.md).
 5. Pass the Definition of done (§5), then mark it done in the roadmap.
 
 **Only then start the next agent.**

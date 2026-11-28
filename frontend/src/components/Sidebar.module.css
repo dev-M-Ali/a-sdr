@@ -93,3 +93,29 @@
     border-bottom: 1px solid var(--line);
   }
 }
+
+.outbox {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-small);
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.outbox:hover,
+.outbox[aria-current='page'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.outboxHint {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}

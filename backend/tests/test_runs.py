@@ -13,6 +13,7 @@ from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, Text
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
 from app import runs
+from app.agents.emailer import Emailer
 from app.agents.main_agent import BRIEF_TOOL, build_main_agent
 from app.config import Settings
 from app.db import DatabaseUnavailableError
@@ -75,7 +76,11 @@ def streamed_model(
 
 
 def make_engine(
-    model: FunctionModel, *, timeout: float = 240.0, search: WebSearch | None = None
+    model: FunctionModel,
+    *,
+    timeout: float = 240.0,
+    search: WebSearch | None = None,
+    emailer: Emailer | None = None,
 ) -> tuple[RunEngine, FakeDatabase]:
     # Tools are withdrawn when under 60 s remain, so a short timeout means no tools.
     db = FakeDatabase()
@@ -85,6 +90,7 @@ def make_engine(
         settings=settings,
         agent_factory=lambda: build_main_agent(model),
         search=search,
+        emailer_factory=None if emailer is None else lambda: emailer,
     )
     return engine, db
 
@@ -141,11 +147,21 @@ async def test_text_run_saves_and_publishes_events_in_order() -> None:
 
 @pytest.mark.anyio
 async def test_unsourced_brief_is_checked_and_downgraded() -> None:
-    engine, db = make_engine(streamed_model([("tool", BRIEF_TOOL, BRIEF)]))
+    engine, db = make_engine(
+        streamed_model([("tool", BRIEF_TOOL, {"brief": BRIEF})], ["Saved the brief."])
+    )
     chat = await db.create_session("t")
     await run_once(engine, chat, "Research Example Co")
 
-    assert kinds(db) == ["user_message", "run_started", "writing", "brief", "run_finished"]
+    assert kinds(db) == [
+        "user_message",
+        "run_started",
+        "writing",
+        "brief",
+        "message",
+        "run_finished",
+    ]
+    assert saved(db, "run_finished")[0]["status"] == "done"
     [data] = saved(db, "brief")
     assert data["check"] == {
         "verified": 0,
@@ -165,7 +181,8 @@ async def test_research_run_checks_the_brief_against_the_search_results() -> Non
     )
     model = streamed_model(
         [("tool", "web_search", {"query": "Example Co", "recent_only": False})],
-        [("tool", BRIEF_TOOL, BRIEF)],
+        [("tool", BRIEF_TOOL, {"brief": BRIEF})],
+        ["Saved the brief."],
     )
     engine, db = make_engine(model, search=make_search(FakeTavily(found(page))))
     chat = await db.create_session("t")
@@ -178,8 +195,10 @@ async def test_research_run_checks_the_brief_against_the_search_results() -> Non
         "tool_finished",
         "writing",
         "brief",
+        "message",
         "run_finished",
     ]
+    assert saved(db, "run_finished")[0]["status"] == "done"
     [data] = saved(db, "brief")
     assert data["check"] == {"verified": 1, "total": 1, "removed": []}
     assert data["brief"]["website"] == "example.com"
@@ -408,7 +427,93 @@ async def test_stale_run_shows_as_interrupted_in_the_stream() -> None:
     assert event["type"] == "run_finished" and event["error_kind"] == "interrupted"
 
 
-def test_settings_defaults_from_the_t10_measurements() -> None:
+def test_settings_defaults_from_the_m2_t6_measurements() -> None:
     settings = Settings(_env_file=None)
-    assert (settings.run_timeout_s, settings.runs_per_day) == (120.0, 30)
+    assert (settings.run_timeout_s, settings.runs_per_day) == (180.0, 25)
     assert settings.searches_per_day == 120  # O-30
+
+
+EMAIL_BODY = (
+    "Hi Sam,\n\nCongratulations on the widget launch. Launches like that usually bring a wave of "
+    "software work, from the ordering tools to the data platforms behind them, and teams are "
+    "often stretched thin right after.\n\nSSI builds this kind of software, with dedicated teams "
+    "that can start quickly beside your own engineers.\n\nWould a 20-minute call next week be "
+    "useful to see whether we could help?"
+)
+
+
+def emailer_model() -> FunctionModel:
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        from pydantic_ai.messages import ToolCallPart
+
+        draft = {"subject": "Your widget launch", "body": EMAIL_BODY, "uses": ["F1"]}
+        return ModelResponse(parts=[ToolCallPart("return_email", draft)])
+
+    return FunctionModel(respond)
+
+
+@pytest.mark.anyio
+async def test_one_message_runs_research_brief_emailer_and_reply() -> None:
+    page = result(
+        1, url="https://www.example.com/", content="Example Co: We sell widgets to shops."
+    )
+    model = streamed_model(
+        [("tool", "web_search", {"query": "Example Co", "recent_only": False})],
+        [("tool", BRIEF_TOOL, {"brief": BRIEF})],
+        [("tool", "emailer", {"to_email": "sam@example.com", "to_name": "Sam"})],
+        ["Saved the brief and the email."],
+    )
+    engine, db = make_engine(
+        model, search=make_search(FakeTavily(found(page))), emailer=Emailer(emailer_model())
+    )
+    chat = await db.create_session("t")
+    run_id = await run_once(engine, chat, "Research Example Co and email Sam at sam@example.com")
+
+    assert kinds(db) == [
+        "user_message",
+        "run_started",
+        "tool_started",
+        "tool_finished",
+        "writing",
+        "brief",
+        "handoff_started",
+        "email",
+        "handoff_finished",
+        "message",
+        "run_finished",
+    ]
+    [email] = saved(db, "email")
+    assert email["email"]["to_email"] == "sam@example.com"
+    assert saved(db, "handoff_finished")[0]["status"] == "ok"
+    assert db.runs[run_id]["status"] == "done"
+    assert db.runs[run_id]["usage"]["requests"] == 5  # 4 main-agent requests + 1 Emailer
+
+    # The next turn's compact history: the user's text, then one answer with the email line.
+    history = await engine._history(chat)
+    assert len(history) == 2
+    answer = str(history[1].parts[0].content)  # type: ignore[union-attr]
+    assert "Prospect brief: Example Co" in answer
+    assert '"Your widget launch"' in answer and answer.endswith("Saved the brief and the email.")
+
+
+@pytest.mark.anyio
+async def test_a_follow_up_email_uses_the_chats_earlier_brief() -> None:
+    page = result(
+        1, url="https://www.example.com/", content="Example Co: We sell widgets to shops."
+    )
+    model = streamed_model(
+        [("tool", "web_search", {"query": "Example Co", "recent_only": False})],
+        [("tool", BRIEF_TOOL, {"brief": BRIEF})],
+        ["Saved the brief."],
+        [("tool", "emailer", {"to_email": "sam@example.com"})],
+        ["Done."],
+    )
+    engine, db = make_engine(
+        model, search=make_search(FakeTavily(found(page))), emailer=Emailer(emailer_model())
+    )
+    chat = await db.create_session("t")
+    await run_once(engine, chat, "Research Example Co")
+    await run_once(engine, chat, "Here's their rep: sam@example.com. Send them an email.")
+
+    assert len(saved(db, "email")) == 1
+    assert saved(db, "email")[0]["email"]["to_name"] is None  # no name was given
