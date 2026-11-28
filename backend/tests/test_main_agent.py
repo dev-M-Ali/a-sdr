@@ -1,0 +1,158 @@
+"""Main agent behaviour with a scripted model (FunctionModel): no network, no spend."""
+
+import time
+from typing import Any
+
+import pytest
+from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+from app.agents.brief import ProspectBrief, brief_as_text
+from app.agents.main_agent import (
+    BRIEF_TOOL,
+    INSTRUCTIONS,
+    USAGE_LIMITS,
+    MainDeps,
+    ModelStoppedError,
+    build_main_agent,
+)
+
+BRIEF: dict[str, Any] = {
+    "company": "Example Co",
+    "website": "example.com",
+    "about": [
+        {
+            "id": "F1",
+            "text": "Example Co sells widgets.",
+            "quote": "We sell widgets",
+            "source_id": "S1",
+        }
+    ],
+    "signals": [],
+    "fit": {
+        "explanation": "They build software in-house.",
+        "based_on": ["F1"],
+        "verdict": "possible",
+        "ssi_services": ["Software development"],
+    },
+    "angle": "Ask about their widget platform.",
+    "gaps": ["No recent news found."],
+}
+
+
+class Recorder:
+    def __init__(self) -> None:
+        self.events: list[tuple[str, dict[str, Any]]] = []
+
+    async def __call__(self, kind: str, data: dict[str, Any]) -> None:
+        self.events.append((kind, data))
+
+
+def deps(recorder: Recorder, *, seconds_left: float = 200.0, failures: int = 0) -> MainDeps:
+    return MainDeps(
+        emit=recorder,
+        deadline=time.monotonic() + seconds_left,
+        consecutive_tool_failures=failures,
+    )
+
+
+def scripted(*responses: ModelResponse, seen: list[AgentInfo] | None = None) -> FunctionModel:
+    queue = list(responses)
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        if seen is not None:
+            seen.append(info)
+        return queue.pop(0)
+
+    return FunctionModel(respond)
+
+
+@pytest.mark.anyio
+async def test_plan_becomes_an_event_then_text_answer() -> None:
+    recorder = Recorder()
+    model = scripted(
+        ModelResponse(
+            parts=[
+                ToolCallPart(
+                    "plan_update",
+                    {"steps": [{"title": " Find what Example Co does ", "status": "doing"}]},
+                )
+            ]
+        ),
+        ModelResponse(parts=[TextPart("SSI offers six services.")]),
+    )
+    result = await build_main_agent(model).run(
+        "What does SSI do?", deps=deps(recorder), usage_limits=USAGE_LIMITS
+    )
+    assert result.output == "SSI offers six services."
+    assert recorder.events == [
+        ("plan", {"steps": [{"title": "Find what Example Co does", "status": "doing"}]})
+    ]
+
+
+@pytest.mark.anyio
+async def test_research_returns_a_brief_through_the_output_tool() -> None:
+    model = scripted(ModelResponse(parts=[ToolCallPart(BRIEF_TOOL, BRIEF)]))
+    result = await build_main_agent(model).run("Research Example Co", deps=deps(Recorder()))
+    assert isinstance(result.output, ProspectBrief)
+    assert result.output.fit.verdict == "possible"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("finish", "kind"), [("length", "max_tokens"), ("content_filter", "refusal")]
+)
+async def test_bad_stops_fail_the_run(finish: Any, kind: str) -> None:
+    model = scripted(ModelResponse(parts=[TextPart("partial")], finish_reason=finish))
+    with pytest.raises(ModelStoppedError) as stopped:
+        await build_main_agent(model).run("Research Example Co", deps=deps(Recorder()))
+    assert stopped.value.kind == kind
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("seconds_left", "failures", "tools_offered"),
+    [(200.0, 0, True), (30.0, 0, False), (200.0, 3, False)],
+)
+async def test_tools_withdrawn_near_the_deadline_or_after_failures(
+    seconds_left: float, failures: int, tools_offered: bool
+) -> None:
+    seen: list[AgentInfo] = []
+    model = scripted(ModelResponse(parts=[TextPart("ok")]), seen=seen)
+    await build_main_agent(model).run(
+        "hi", deps=deps(Recorder(), seconds_left=seconds_left, failures=failures)
+    )
+    assert bool(seen[0].function_tools) is tools_offered
+    assert [t.name for t in seen[0].output_tools] == [BRIEF_TOOL]  # the brief stays available
+
+
+@pytest.mark.anyio
+async def test_tools_withdrawn_on_the_last_allowed_request() -> None:
+    seen: list[AgentInfo] = []
+    plan = ModelResponse(
+        parts=[ToolCallPart("plan_update", {"steps": [{"title": "x", "status": "doing"}]})]
+    )
+    model = scripted(*([plan] * 7), ModelResponse(parts=[TextPart("done")]), seen=seen)
+    await build_main_agent(model).run("hi", deps=deps(Recorder()), usage_limits=USAGE_LIMITS)
+    assert [bool(info.function_tools) for info in seen] == [True] * 7 + [False]
+
+
+@pytest.mark.anyio
+async def test_instructions_settings_and_request_deadline() -> None:
+    seen: list[AgentInfo] = []
+    model = scripted(ModelResponse(parts=[TextPart("ok")]), seen=seen)
+    await build_main_agent(model).run("hi", deps=deps(Recorder(), seconds_left=70.0))
+    info = seen[0]
+    assert info.instructions is not None and "<ssi_profile>" in info.instructions
+    assert info.instructions == INSTRUCTIONS
+    settings: Any = info.model_settings
+    assert settings["max_tokens"] == 12_000
+    assert settings["anthropic_effort"] == "medium"
+    assert 50 <= settings["request_timeout"] <= 55  # remaining 70 s minus 15 s
+
+
+def test_brief_as_text_is_compact() -> None:
+    text = brief_as_text(BRIEF)
+    assert text.splitlines()[0] == "Prospect brief: Example Co"
+    assert "Fit: possible." in text
+    assert "Not found: No recent news found." in text

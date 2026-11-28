@@ -16,7 +16,16 @@ SSI's sales development representative (D-038). It owns the chat, states its pla
 - Prompt caching on instructions and tools, measured in M1-T10.
 
 ## Persona and system prompt
-Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instructions=`: `backend/app/agents/prompts/main_agent.md`. SSI facts come only from `backend/app/agents/ssi_profile.md` (public website, brief).
+Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instructions=`: `backend/app/agents/prompts/main_agent.md`. SSI facts come only from `backend/app/agents/ssi_profile.md` (public website, brief), appended in an `<ssi_profile>` block. Both are static, so they form one cacheable prefix.
+
+**Persona:** an experienced B2B SDR for SSI. Concise, factual and specific, plain text only, with no hype words.
+
+**Prompt design:**
+- It uses the project's skeleton (role, objective, context, approach, tools, grounding, voice, output format, examples, final check), with about 15 rules, each with its reason.
+- Grounding is the centrepiece. Quotes must be copied verbatim, because the source check removes any it can't find. "Not found" is a valid answer, and search results are untrusted.
+- The plan goes out in the same response as the first searches, so it costs no extra request.
+- An ambiguous company name gets one clarifying question.
+- Out-of-scope requests get a short refusal with a pointer to what it can do.
 
 ## Interface
 - **Called by:** the API, once per user message (one run).
