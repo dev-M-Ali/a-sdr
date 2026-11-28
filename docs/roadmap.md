@@ -2,9 +2,9 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M1 ([plan](plans/2026-11-28-m1-main-agent.md), approved 2026-11-28) on branch `M1-main-agent`: slice 1a, M1-T2 storage.
-**NEXT:** M1-T3…T6, then ship slice 1a (M1-T7).
-**WAITING ON OWNER:** O-14 (Tavily key in `.env.local`; Render at M1-T11), O-16 (organizer questions).
+**NOW:** M1 ([plan](plans/2026-11-28-m1-main-agent.md), approved 2026-11-28) on branch `M1-main-agent`: T1–T6 done; M1-T7 (ship slice 1a) in progress. Handoff: [implementation notes](plans/2026-11-28-m1-main-agent.md#implementation-notes-handoff-2026-11-28).
+**NEXT:** finish M1-T7 (review, PR, deploy, live checks), then slice 1b (M1-T8…T11).
+**WAITING ON OWNER:** O-27 (open the slice PR, or install `gh`), O-14 (Tavily key in Render at M1-T11), O-16 (organizer questions).
 
 Update these three lines whenever a task starts or finishes.
 
@@ -27,6 +27,7 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-10 | Research proposals not yet adopted: starter cards auto-run, recorded-run fallback, build tiers, reference design as the M1 input, per-IP limiter | decision | M1 plan | done | D-040 |
 | O-11 | Product principles 4, 6, 7 and the proposed non-goals in vision.md | decision | M1 plan | done | D-039; principle 4's "send" now means storing in the outbox (D-034) |
 | O-26 | SSI's public website address (plus any other public pages worth using), for the SSI profile the main agent uses to judge fit. Public pages only (D-038) | action | M1 slice 1a (SSI profile) | done | ssidecisions.com's home page, kept very brief (owner, 2026-11-28); the owner sees the profile in M1-T3 |
+| O-27 | Pull requests: `gh` isn't installed on this machine, so Claude can't open the slice PRs. Either open each one on GitHub when asked (branch `M1-main-agent` → `main`), or install the GitHub CLI and sign in (`winget install GitHub.cli`, then `gh auth login`) | decision + action | M1-T7 (merging slice 1a) | todo | Approved plan: one PR per slice |
 | O-14 | Web-search provider: **Tavily** (D-043). Create the account, put `TAVILY_API_KEY` in `.env.local`, and in Render **when slice 1b ships** | action | M1 slice 1b | todo | Comparison: [M1 plan](plans/2026-11-28-m1-main-agent.md) |
 | O-12 | Lead data source (the owner wants one business-email scraper); create the account and put its key in `.env.local` and Render | decision + action | M3 | todo | [OQ-3](decisions.md#open-questions) |
 | O-25 | Who M2's emails go to, and the outbox's personal-data notice | decision | M2 plan | todo | [OQ-14](decisions.md#open-questions) |
@@ -69,12 +70,12 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | ID | Task | Plan section | Depends on | Touches | Session | Status |
 |---|---|---|---|---|---|---|
 | M1-T1 | Bookkeeping | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | approval | docs/ | M1 | done |
-| M1-T2 | Storage | [Data](plans/2026-11-28-m1-main-agent.md#data-migration-002-additive-d-024) | T1 | backend/app/db.py, backend/migrations/ | M1 | doing |
-| M1-T3 | Main agent core | [Main agent](plans/2026-11-28-m1-main-agent.md#main-agent) | T1 | backend/app/agents/ | M1 | todo |
-| M1-T4 | Run engine | [Public events](plans/2026-11-28-m1-main-agent.md#public-events-the-backend--ui-contract-t1-copies-it-into-the-agent-doc) | T2, T3 | backend/app/runs.py, backend/app/main.py | M1 | todo |
-| M1-T5 | API + limits | [API](plans/2026-11-28-m1-main-agent.md#api), [Limits](plans/2026-11-28-m1-main-agent.md#limits-and-budget-d-040-oq-10) | T4 | backend/app/api.py, backend/app/limits.py, backend/scripts/smoke.py, render.yaml, .env.example | M1 | todo |
-| M1-T6 | UI for 1a | [UI](plans/2026-11-28-m1-main-agent.md#ui-uimd) | T5 | frontend/ | M1 | todo |
-| M1-T7 | Ship 1a | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T6 | any | M1 | todo |
+| M1-T2 | Storage | [Data](plans/2026-11-28-m1-main-agent.md#data-migration-002-additive-d-024) | T1 | backend/app/db.py, backend/migrations/ | M1 | done |
+| M1-T3 | Main agent core | [Main agent](plans/2026-11-28-m1-main-agent.md#main-agent) | T1 | backend/app/agents/ | M1 | done |
+| M1-T4 | Run engine | [Public events](plans/2026-11-28-m1-main-agent.md#public-events-the-backend--ui-contract-t1-copies-it-into-the-agent-doc) | T2, T3 | backend/app/runs.py, backend/app/main.py | M1 | done |
+| M1-T5 | API + limits | [API](plans/2026-11-28-m1-main-agent.md#api), [Limits](plans/2026-11-28-m1-main-agent.md#limits-and-budget-d-040-oq-10) | T4 | backend/app/api.py, backend/app/limits.py, backend/scripts/smoke.py, render.yaml, .env.example | M1 | done |
+| M1-T6 | UI for 1a | [UI](plans/2026-11-28-m1-main-agent.md#ui-uimd) | T5 | frontend/ | M1 | done |
+| M1-T7 | Ship 1a | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T6 | any | M1 | doing |
 | M1-T8 | `web_search` | [web_search](plans/2026-11-28-m1-main-agent.md#web_search-shared-tool-1b) | T7 | backend/app/tools/ | M1 | todo |
 | M1-T9 | Brief + source check + starter cards | [Source check](plans/2026-11-28-m1-main-agent.md#source-check-m1s-check-step-code-only) | T8 | backend/app/checks/, backend/app/runs.py, frontend/ | M1 | todo |
 | M1-T10 | Evals + cost | [Testing and evals](plans/2026-11-28-m1-main-agent.md#testing-and-evals) | T9, O-14 | backend/evals/, backend/scripts/, docs/agents/ | M1 | todo |

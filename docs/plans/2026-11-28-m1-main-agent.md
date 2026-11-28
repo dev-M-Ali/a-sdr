@@ -370,6 +370,57 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 - README Features (D-035);
 - `.env.example`.
 
+## Implementation notes (handoff, 2026-11-28)
+
+**Where it stands:**
+- M1-T1…T6 are done and committed on `M1-main-agent`, which is pushed to `origin`.
+- M1-T7 is in progress:
+  - the PR is not opened yet (`gh` isn't installed here, O-27);
+  - the independent code review of the slice-1a diff (`git diff origin/main...M1-main-agent`) was cut off by a usage limit, so it must be re-run with a fresh reviewer (workflow §3).
+- Gates last green at `507e033`: backend 87 tests, frontend 21 tests, secret scan clean (7 values, the Tavily key included).
+
+**Left in T7, in order:**
+1. Review and fixes.
+2. PR merged.
+3. The owner applies the Render Blueprint sync (`TAVILY_API_KEY` `sync: false`, `--timeout-graceful-shutdown 10`).
+4. Smoke test.
+5. Live checks:
+   - a message shows the plan and a streamed answer;
+   - a refresh mid-run resumes;
+   - the forged-header check: send two run requests with different forged `X-Forwarded-For` / `CF-Connecting-IP` values. The owner reads the Render log lines `Run request: client key … via …`, and the key must not change.
+
+**Spend:** $0.045 so far in total (budget left $24.955; M1's target is ≤ $1.50). Live runs were Haiku plumbing checks only.
+
+**Local development (this machine):**
+- Another session's servers hold ports 5173 (Vite) and 8000 (uvicorn): leave them alone.
+- Backend for checks, from `backend/`: `$env:MODEL_MAIN_AGENT='claude-haiku'; $env:FRONTEND_ORIGINS='http://localhost:5180,http://localhost:5181'; uv run uvicorn app.main:app --port 8010` (run in the background).
+- Frontend: `preview_start` with the `frontend-alt` config in `.claude/launch.json` (gitignored). It runs Vite on 5180 with `VITE_API_BASE_URL=http://localhost:8010` and `--bypass-lock`. The preview tool reports 5181, but Vite binds 5180, so browse to 5180.
+- Each database call opens a new connection from here to Neon in Singapore, about 1 s each, so locally events arrive seconds late. On Render, in Neon's region, they're fast.
+- The browser pane keeps console history across reloads, so check for errors in a fresh tab.
+
+**Gotchas learned:**
+- `RunGuard` withdraws the tools when under 60 s remain, so a test engine needs `run_timeout_s` ≥ 60 (the test default is 240).
+- `main_agent_model(settings)` uses the global shared client unless it's given `client=build_client(settings)`. `main.py` passes it, so an unconfigured gateway is refused before any write.
+- `ruff format` turns `\u` escapes back into literal characters, so curly quotes need `# noqa: RUF001`.
+- Prompt caching works through the gateway: the second Haiku run read 4,043 cached tokens.
+
+**Next (T8–T10):**
+- **`web_search` (`app/tools/web_search.py`):**
+  - Tavily over `httpx2`, registered only when `TAVILY_API_KEY` is set. `main.py` passes `search_available=lambda: settings.tavily_api_key is not None` to `RunEngine`.
+  - The tool:
+    - emits `tool_started` and `tool_finished` (with `sources`) through `ctx.deps.emit`;
+    - numbers results `S1…` across the run and stores them in `deps.sources`;
+    - counts `deps.searches` against `MAX_SEARCHES_PER_RUN`, and the daily total through `db.count_tool_calls_since("web_search", 24)`;
+    - keeps `deps.consecutive_tool_failures` up to date.
+  - A quota or auth error raises `SearchUnavailableError`, defined in `app/agents/main_agent.py`. Check that Pydantic AI lets a tool exception end the run.
+  - Wrap results with `pydantic_ai.framing.wrap` and `register_tag` (untrusted data).
+- **Starter cards:** `App.tsx` passes `starters={[]}`. Show them only when `/health` reports `search: configured`, by extending `useBackendStatus`. Pick three real mid-size companies, never SSI clients (Thomson Reuters/LSEG and Benzinga are on its site), and show them to the owner.
+- **T10:**
+  - 5 eval cases under `backend/evals/`, with results gitignored;
+  - measure cost and searches per Sonnet deep-dive;
+  - set the `RUNS_PER_DAY` and `RUN_TIMEOUT_S` defaults;
+  - record the budget math in the agent doc.
+
 ## Review changes (independent review, 2026-11-28)
 
 **Applied:**
