@@ -1,0 +1,300 @@
+"""Run engine (D-042) with a scripted, streamed model and an in-memory database."""
+
+import asyncio
+import json
+from collections.abc import AsyncIterator
+from typing import Any
+from uuid import UUID
+
+import pytest
+from pydantic_ai.exceptions import ModelHTTPError
+from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, TextPart, UserPromptPart
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
+
+from app import runs
+from app.agents.main_agent import BRIEF_TOOL, build_main_agent
+from app.config import Settings
+from app.run_errors import friendly
+from app.runs import RunEngine
+from tests.fake_db import FakeDatabase
+
+# A text chunk, ("tool", name, args), ("sleep", seconds) or ("raise", exception).
+Chunk = Any
+
+BRIEF: dict[str, Any] = {
+    "company": "Example Co",
+    "website": "example.com",
+    "about": [
+        {"id": "F1", "text": "Sells widgets.", "quote": "We sell widgets", "source_id": "S1"}
+    ],
+    "signals": [],
+    "fit": {
+        "explanation": "They build software.",
+        "based_on": ["F1"],
+        "verdict": "possible",
+        "ssi_services": ["Software development"],
+    },
+    "angle": "Ask about widgets.",
+    "gaps": [],
+}
+
+
+def streamed_model(
+    *turns: list[Chunk] | BaseException, seen: list[list[ModelMessage]] | None = None
+) -> FunctionModel:
+    """Each turn is one model response: text chunks, ("tool", name, args), ("sleep", s), or
+    ("raise", exc) part-way through; or an exception raised before anything streams."""
+    queue = list(turns)
+
+    async def stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[Any]:
+        if seen is not None:
+            seen.append(list(messages))
+        turn = queue.pop(0)
+        if isinstance(turn, BaseException):
+            raise turn
+        for index, chunk in enumerate(turn):
+            if isinstance(chunk, str):
+                yield chunk
+            elif chunk[0] == "tool":
+                name, args = chunk[1], chunk[2]
+                yield {
+                    index: DeltaToolCall(
+                        name=name, json_args=json.dumps(args), tool_call_id=f"c{index}"
+                    )
+                }
+            elif chunk[0] == "sleep":
+                await asyncio.sleep(chunk[1])
+            elif chunk[0] == "raise":
+                raise chunk[1]
+
+    return FunctionModel(stream_function=stream)
+
+
+def make_engine(model: FunctionModel, *, timeout: float = 240.0) -> tuple[RunEngine, FakeDatabase]:
+    # Tools are withdrawn when under 60 s remain, so a short timeout means no tools.
+    db = FakeDatabase()
+    settings = Settings(_env_file=None, run_timeout_s=timeout)
+    engine = RunEngine(
+        db=db.as_db(), settings=settings, agent_factory=lambda: build_main_agent(model)
+    )
+    return engine, db
+
+
+def kinds(db: FakeDatabase) -> list[str]:
+    return [e["kind"] for e in db.events]
+
+
+def saved(db: FakeDatabase, kind: str) -> list[dict[str, Any]]:
+    return [e["data"] for e in db.events if e["kind"] == kind]
+
+
+def drain(queue: asyncio.Queue[dict[str, Any] | None]) -> list[dict[str, Any] | None]:
+    items = []
+    while not queue.empty():
+        items.append(queue.get_nowait())
+    return items
+
+
+async def run_once(engine: RunEngine, chat: UUID, text: str) -> UUID:
+    run_id = await engine.start(chat, text)
+    await engine.wait(run_id)
+    return run_id
+
+
+@pytest.mark.anyio
+async def test_text_run_saves_and_publishes_events_in_order() -> None:
+    model = streamed_model(
+        [("tool", "plan_update", {"steps": [{"title": "Answer", "status": "doing"}]})],
+        ["SSI ", "builds software."],
+    )
+    engine, db = make_engine(model)
+    chat = await db.create_session("t")
+    sub = engine.hub.subscribe(chat)
+
+    run_id = await run_once(engine, chat, "What does SSI do?")
+
+    assert kinds(db) == ["user_message", "run_started", "plan", "message", "run_finished"]
+    assert saved(db, "message") == [{"text": "SSI builds software.", "partial": False}]
+    assert saved(db, "run_finished") == [{"status": "done"}]
+    assert db.runs[run_id]["status"] == "done"
+    assert db.runs[run_id]["usage"]["requests"] == 2
+
+    published = [e for e in drain(sub.queue) if e is not None]
+    deltas = "".join(e["text"] for e in published if e["type"] == "text_delta")
+    assert deltas == "SSI builds software."
+    assert [e["type"] for e in published if "id" in e] == kinds(db)
+    # Public events never carry a model name (the gateway's streamed one is internal AWS data).
+    dump = json.dumps(published + db.events, default=str)
+    assert '"model' not in dump and model.model_name not in dump
+
+
+@pytest.mark.anyio
+async def test_unsourced_brief_is_checked_and_downgraded() -> None:
+    engine, db = make_engine(streamed_model([("tool", BRIEF_TOOL, BRIEF)]))
+    chat = await db.create_session("t")
+    await run_once(engine, chat, "Research Example Co")
+
+    assert kinds(db) == ["user_message", "run_started", "writing", "brief", "run_finished"]
+    [data] = saved(db, "brief")
+    assert data["check"] == {
+        "verified": 0,
+        "total": 1,
+        "removed": [{"id": "F1", "reason": "cites a source this run didn't find"}],
+    }
+    assert data["brief"]["about"] == []
+    assert data["brief"]["website"] is None
+    assert data["brief"]["fit"]["verdict"] == "insufficient_evidence"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("error", "kind"),
+    [
+        (ModelHTTPError(429, "m"), "rate_limit"),
+        (ModelHTTPError(400, "m", body='{"error": "Budget has been exceeded"}'), "budget"),
+        (ModelHTTPError(503, "m"), "unavailable"),
+    ],
+)
+async def test_failed_run_keeps_partial_text_and_says_why(error: Exception, kind: str) -> None:
+    engine, db = make_engine(streamed_model(["Partial ", "answer", ("raise", error)]))
+    chat = await db.create_session("t")
+    run_id = await run_once(engine, chat, "hi")
+
+    assert saved(db, "message") == [{"text": "Partial answer", "partial": True}]
+    [finished] = saved(db, "run_finished")
+    assert finished["status"] == "failed" and finished["error_kind"] == kind
+    assert finished["message"] == friendly(kind)  # type: ignore[arg-type]
+    assert db.runs[run_id]["status"] == "failed"
+
+
+@pytest.mark.anyio
+async def test_run_timeout() -> None:
+    engine, db = make_engine(streamed_model([("sleep", 5)]), timeout=0.3)
+    chat = await db.create_session("t")
+    await run_once(engine, chat, "hi")
+    assert saved(db, "run_finished")[0]["error_kind"] == "timeout"
+
+
+@pytest.mark.anyio
+async def test_next_turn_gets_compact_history() -> None:
+    seen: list[list[ModelMessage]] = []
+    engine, db = make_engine(streamed_model(["First answer."], ["Second answer."], seen=seen))
+    chat = await db.create_session("t")
+    await run_once(engine, chat, "First question?")
+    await run_once(engine, chat, "Second question?")
+
+    history = seen[1]
+    assert isinstance(history[0], ModelRequest)
+    assert isinstance(history[0].parts[0], UserPromptPart)
+    assert history[0].parts[0].content == "First question?"
+    assert isinstance(history[1], ModelResponse)
+    assert isinstance(history[1].parts[0], TextPart)
+    assert history[1].parts[0].content == "First answer."
+
+
+@pytest.mark.anyio
+async def test_shutdown_interrupts_running_runs() -> None:
+    engine, db = make_engine(streamed_model([("sleep", 10)]))
+    chat = await db.create_session("t")
+    run_id = await engine.start(chat, "hi")
+    await asyncio.sleep(0.05)
+    await engine.shutdown()
+
+    assert db.runs[run_id]["status"] == "interrupted"
+    assert saved(db, "run_finished")[0]["error_kind"] == "interrupted"
+
+
+# --- the event stream ---
+
+
+async def next_item(stream: AsyncIterator[str]) -> str:
+    return await asyncio.wait_for(anext(stream), timeout=2)
+
+
+@pytest.mark.anyio
+async def test_stream_loses_nothing_published_during_the_replay() -> None:
+    engine, db = make_engine(streamed_model(["x"]))
+    chat = await db.create_session("t")
+    run_id = await db.create_run(chat, timeout_s=60)
+    await engine.save(chat, run_id, "user_message", {"text": "old"})  # id 1
+    db.read_gate = asyncio.Event()  # the replay read is slow...
+    stream = engine.stream(chat, after_id=0)
+    first = asyncio.create_task(next_item(stream))
+    await asyncio.sleep(0.05)
+    await engine.save(chat, run_id, "plan", {"steps": []})  # ...and id 2 lands meanwhile
+    db.read_gate.set()
+
+    assert (await first).startswith("id: 1\n")
+    assert (await next_item(stream)).startswith("id: 2\n")
+
+
+@pytest.mark.anyio
+async def test_stream_sends_an_event_once_when_it_is_both_saved_and_live() -> None:
+    engine, db = make_engine(streamed_model(["x"]))
+    chat = await db.create_session("t")
+    run_id = await db.create_run(chat, timeout_s=60)
+
+    async def save_during_read() -> None:
+        await engine.save(chat, run_id, "plan", {"steps": []})  # in the queue and the replay
+
+    db.before_read = save_during_read
+    stream = engine.stream(chat, after_id=0)
+    assert (await next_item(stream)).startswith("id: 1\n")
+    await engine.save(chat, run_id, "writing", {})
+    assert (await next_item(stream)).startswith("id: 2\n")  # not a second copy of id 1
+
+
+@pytest.mark.anyio
+async def test_stream_polls_for_a_run_on_another_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(runs, "REMOTE_POLL_S", 0.05)
+    engine, db = make_engine(streamed_model(["x"]))
+    chat = await db.create_session("t")
+    run_id = await db.create_run(chat, timeout_s=60)  # running, but not on this server
+    stream = engine.stream(chat, after_id=0)
+    pending = asyncio.create_task(next_item(stream))
+    await asyncio.sleep(0.1)
+    await db.append_event(chat, run_id=run_id, agent="main", kind="plan", data={"steps": []})
+    assert (await pending).startswith("id: 1\n")
+
+
+@pytest.mark.anyio
+async def test_stream_heartbeat_and_close(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(runs, "HEARTBEAT_S", 0.05)
+    engine, db = make_engine(streamed_model(["x"]))
+    chat = await db.create_session("t")
+    stream = engine.stream(chat, after_id=0)
+    assert await next_item(stream) == ": ping\n\n"
+    engine.hub.close_all()
+    with pytest.raises(StopAsyncIteration):
+        await next_item(stream)
+
+
+@pytest.mark.anyio
+async def test_stream_ends_when_a_slow_client_overflows(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(runs, "QUEUE_SIZE", 1)
+    monkeypatch.setattr(runs, "HEARTBEAT_S", 0.05)
+    engine, db = make_engine(streamed_model(["x"]))
+    chat = await db.create_session("t")
+    stream = engine.stream(chat, after_id=0)
+    pending = asyncio.create_task(next_item(stream))
+    await asyncio.sleep(0.01)
+    for _ in range(3):
+        engine.hub.publish(chat, {"type": "text_delta", "text": "a"})
+    assert (await pending).startswith("data: ")
+    with pytest.raises(StopAsyncIteration):
+        while True:
+            await next_item(stream)
+
+
+@pytest.mark.anyio
+async def test_stale_run_shows_as_interrupted_in_the_stream() -> None:
+    engine, db = make_engine(streamed_model(["x"]))
+    chat = await db.create_session("t")
+    await db.create_run(chat, timeout_s=-120)  # its server died long ago
+    stream = engine.stream(chat, after_id=0)
+    event = json.loads((await next_item(stream)).split("data: ", 1)[1])
+    assert event["type"] == "run_finished" and event["error_kind"] == "interrupted"
+
+
+def test_settings_default_timeout() -> None:
+    assert Settings(_env_file=None).run_timeout_s == 240.0

@@ -39,7 +39,11 @@ MAX_REQUEST_TIMEOUT_S: Final = 90.0
 MAX_PLAN_STEPS: Final = 6
 MAX_STEP_TITLE: Final = 80
 
-Emit = Callable[[str, dict[str, Any]], Awaitable[None]]
+Emit = Callable[[str, dict[str, Any]], Awaitable[object]]
+
+
+class SearchUnavailableError(RuntimeError):
+    """Web search can't be used (quota or auth error): the run ends early (M1 plan)."""
 
 
 @dataclass
@@ -60,6 +64,7 @@ class MainDeps:
 
     emit: Emit
     deadline: float  # time.monotonic() value at which the run times out
+    search_available: bool = False
     sources: dict[str, Source] = field(default_factory=dict)
     searches: int = 0
     consecutive_tool_failures: int = 0
@@ -163,4 +168,15 @@ def build_main_agent(model: Model) -> Agent[MainDeps, ProspectBrief | str]:
         capabilities=[RunGuard()],
     )
     agent.tool(plan_update)
+
+    @agent.instructions
+    def search_note(ctx: RunContext[MainDeps]) -> str:
+        if ctx.deps.search_available:
+            return ""
+        return (
+            "Web search is unavailable right now, so you can't research companies. If asked to "
+            "research one, say so in one sentence and offer to answer questions about SSI's "
+            "services instead. Don't write a brief from memory."
+        )
+
     return agent

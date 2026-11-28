@@ -143,12 +143,22 @@ async def test_instructions_settings_and_request_deadline() -> None:
     model = scripted(ModelResponse(parts=[TextPart("ok")]), seen=seen)
     await build_main_agent(model).run("hi", deps=deps(Recorder(), seconds_left=70.0))
     info = seen[0]
-    assert info.instructions is not None and "<ssi_profile>" in info.instructions
-    assert info.instructions == INSTRUCTIONS
+    assert info.instructions is not None and info.instructions.startswith(INSTRUCTIONS)
+    assert "Web search is unavailable right now" in info.instructions  # no search in deps
     settings: Any = info.model_settings
     assert settings["max_tokens"] == 12_000
     assert settings["anthropic_effort"] == "medium"
     assert 50 <= settings["request_timeout"] <= 55  # remaining 70 s minus 15 s
+
+
+@pytest.mark.anyio
+async def test_no_search_note_when_search_is_available() -> None:
+    seen: list[AgentInfo] = []
+    model = scripted(ModelResponse(parts=[TextPart("ok")]), seen=seen)
+    run_deps = deps(Recorder())
+    run_deps.search_available = True
+    await build_main_agent(model).run("hi", deps=run_deps)
+    assert seen[0].instructions == INSTRUCTIONS
 
 
 def test_brief_as_text_is_compact() -> None:

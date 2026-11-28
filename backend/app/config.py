@@ -48,6 +48,16 @@ class Settings(BaseSettings):
     # `model_<agent>` field, which falls back to `model_subagents` when unset.
     model_main_agent: ModelAlias = "claude-sonnet-5-5"
     model_subagents: ModelAlias = "claude-haiku"
+    # Run limits (M1 plan, D-040, D-045; docs/agents/main-agent.md). For the visitor, IP and
+    # daily limits and the budget floor, 0 turns the limit off.
+    run_timeout_s: float = 240.0
+    runs_per_visitor_per_day: int = 5
+    runs_per_ip_per_day: int = 15
+    runs_per_day: int = 30
+    max_concurrent_runs: int = 3
+    budget_floor_usd: float = 1.0
+    searches_per_day: int = 30
+    max_searches_per_run: int = 4
 
     @property
     def is_production(self) -> bool:
