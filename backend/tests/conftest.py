@@ -13,6 +13,11 @@ FAKE_DB_URL = "postgresql://asdr:fake-db-password-42@db.example.test/asdr"
 
 
 @pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.fixture
 def settings() -> Settings:
     return Settings(
         _env_file=None,

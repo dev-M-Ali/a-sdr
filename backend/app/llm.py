@@ -1,0 +1,206 @@
+"""Pydantic AI models that talk to the organizers' LiteLLM gateway in the Anthropic format.
+
+Rules this module enforces (docs/engineering.md, "Gateway and API rules"; D-015, D-026, D-027):
+- Anthropic-format endpoint only: the SDK appends `/v1/messages`, so the base URL loses its `/v1`.
+- No forced `tool_choice` on any model (Sonnet 5.5 rejects it with a 400).
+- Every call sets `max_tokens` and `effort`; no temperature, top_p or top_k.
+- One retry layer, here: the SDK's own retries are off.
+"""
+
+import asyncio
+import logging
+import os
+import random
+from collections.abc import Awaitable, Callable
+from functools import lru_cache
+from typing import Final, Literal
+
+import httpx2
+from anthropic import AsyncAnthropic
+from pydantic_ai import AgentRunResult
+from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError
+from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
+from pydantic_ai.profiles import ModelProfile, merge_profile
+from pydantic_ai.providers.anthropic import AnthropicProvider
+
+from app.config import Settings, get_settings
+
+logger = logging.getLogger("app.llm")
+
+# Pydantic AI prints an advert banner on first use unless observability is set up.
+os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
+
+ModelAlias = Literal["claude-sonnet-5-5", "claude-haiku"]
+SONNET: Final[ModelAlias] = "claude-sonnet-5-5"  # the main agent (D-027)
+HAIKU: Final[ModelAlias] = "claude-haiku"  # every subagent by default (D-027)
+
+# Gateway names -> the Anthropic model each one is, for Pydantic AI's per-model behaviour.
+# `claude-haiku` is a gateway alias Pydantic AI doesn't recognise; without this it would get
+# generic defaults (no adaptive thinking, no effort, forced tool choice allowed).
+_CANONICAL: Final[dict[ModelAlias, str]] = {
+    SONNET: "claude-sonnet-5-5",
+    HAIKU: "claude-haiku-5-5",
+}
+
+DEFAULT_SETTINGS: Final[dict[ModelAlias, AnthropicModelSettings]] = {
+    SONNET: AnthropicModelSettings(max_tokens=16_000, anthropic_effort="medium"),
+    HAIKU: AnthropicModelSettings(max_tokens=8_000, anthropic_effort="low"),
+}
+
+REQUEST_TIMEOUT_S: Final = 90.0
+RETRY_STATUSES: Final = frozenset({429, 500, 502, 503, 504, 529})
+MAX_ATTEMPTS: Final = 3
+MAX_RETRY_WAIT_S: Final = 20.0
+
+
+class LLMNotConfiguredError(RuntimeError):
+    """The gateway env vars are missing. The message names them, never their values."""
+
+
+def gateway_base_url(raw: str) -> str:
+    """`LITELLM_BASE_URL` ends in `/v1` (OpenAI style); the Anthropic SDK adds `/v1/messages`."""
+    url = raw.strip().rstrip("/")
+    return url.removesuffix("/v1")
+
+
+def _is_budget_error(body: bytes) -> bool:
+    return b"budget" in body.lower()
+
+
+def _retry_after_seconds(headers: httpx2.Headers) -> float | None:
+    for name, scale in (("retry-after-ms", 0.001), ("retry-after", 1.0)):
+        value = headers.get(name)
+        if value is None:
+            continue
+        try:
+            return max(0.0, float(value) * scale)
+        except ValueError:
+            continue
+    return None
+
+
+class RetryTransport(httpx2.AsyncBaseTransport):
+    """Retries rate limits and server errors with jittered backoff, honouring `retry-after`
+    (capped). Budget errors are never retried: they will not succeed until the budget changes."""
+
+    def __init__(
+        self,
+        wrapped: httpx2.AsyncBaseTransport,
+        *,
+        attempts: int = MAX_ATTEMPTS,
+        max_wait: float = MAX_RETRY_WAIT_S,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
+        self.wrapped = wrapped
+        self.attempts = attempts
+        self.max_wait = max_wait
+        self.sleep = sleep
+
+    def _wait(self, attempt: int, headers: httpx2.Headers) -> float:
+        hinted = _retry_after_seconds(headers)
+        backoff = min(2.0**attempt, self.max_wait)
+        wait = hinted if hinted is not None else backoff * (0.5 + random.random() / 2)  # noqa: S311
+        return min(wait, self.max_wait)
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        for attempt in range(1, self.attempts + 1):
+            try:
+                response = await self.wrapped.handle_async_request(request)
+            except httpx2.ConnectError:
+                # The request never reached the gateway, so a retry costs nothing.
+                if attempt == self.attempts:
+                    raise
+                await self.sleep(self._wait(attempt, httpx2.Headers()))
+                continue
+            if response.status_code not in RETRY_STATUSES or attempt == self.attempts:
+                return response
+            body = await response.aread()
+            if _is_budget_error(body):
+                return response
+            await response.aclose()
+            wait = self._wait(attempt, response.headers)
+            logger.warning(
+                "LLM gateway returned %s; retry %s/%s in %.1fs",
+                response.status_code,
+                attempt,
+                self.attempts - 1,
+                wait,
+            )
+            await self.sleep(wait)
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    async def aclose(self) -> None:
+        await self.wrapped.aclose()
+
+
+def build_client(
+    settings: Settings, *, transport: httpx2.AsyncBaseTransport | None = None
+) -> AsyncAnthropic:
+    if settings.litellm_base_url is None or settings.litellm_api_key is None:
+        raise LLMNotConfiguredError("Set LITELLM_BASE_URL and LITELLM_API_KEY to use the LLM.")
+    http_client = httpx2.AsyncClient(
+        transport=RetryTransport(transport or httpx2.AsyncHTTPTransport()),
+        timeout=REQUEST_TIMEOUT_S,
+    )
+    return AsyncAnthropic(
+        base_url=gateway_base_url(settings.litellm_base_url.get_secret_value()),
+        api_key=settings.litellm_api_key.get_secret_value(),
+        max_retries=0,
+        timeout=REQUEST_TIMEOUT_S,
+        http_client=http_client,
+    )
+
+
+@lru_cache
+def _shared_client() -> AsyncAnthropic:
+    return build_client(get_settings())
+
+
+def model_profile(alias: ModelAlias) -> ModelProfile:
+    profile = merge_profile(
+        AnthropicProvider.model_profile(_CANONICAL[alias]),
+        ModelProfile(supports_forced_tool_choice=False),
+    )
+    return profile
+
+
+def get_model(alias: ModelAlias, *, client: AsyncAnthropic | None = None) -> AnthropicModel:
+    """A Pydantic AI model for one gateway alias, with its profile and default settings."""
+    return AnthropicModel(
+        alias,
+        provider=AnthropicProvider(anthropic_client=client or _shared_client()),
+        profile=model_profile(alias),
+        settings=DEFAULT_SETTINGS[alias],
+    )
+
+
+LLMErrorKind = Literal["budget", "rate_limit", "unavailable", "other"]
+
+
+def classify_llm_error(exc: BaseException) -> LLMErrorKind:
+    """Maps a failed call to the friendly state the UI shows. Budget errors are fatal."""
+    if isinstance(exc, ModelHTTPError):
+        if exc.body and "budget" in str(exc.body).lower():
+            return "budget"
+        if exc.status_code == 429:
+            return "rate_limit"
+        if exc.status_code >= 500:
+            return "unavailable"
+        return "other"
+    if isinstance(exc, ModelAPIError):
+        return "unavailable"
+    return "other"
+
+
+def log_run(agent_name: str, result: AgentRunResult[object]) -> None:
+    """Server log of the model and usage for a finished, non-streamed run (engineering.md).
+    Streamed responses report an internal AWS model id: never pass those on."""
+    usage = result.usage()
+    logger.info(
+        "agent=%s model=%s requests=%s input_tokens=%s output_tokens=%s",
+        agent_name,
+        result.response.model_name,
+        usage.requests,
+        usage.input_tokens,
+        usage.output_tokens,
+    )

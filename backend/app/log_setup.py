@@ -13,7 +13,7 @@ REDACTED = "[redacted]"
 _MIN_SECRET_LENGTH = 6  # shorter values would redact ordinary words
 _UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 # httpx logs every request URL (including the gateway's base URL) at INFO.
-_QUIET_LOGGERS = ("httpx", "httpcore", "anthropic")
+_QUIET_LOGGERS = ("httpx", "httpx2", "httpcore", "anthropic")
 
 
 class RedactingFormatter(logging.Formatter):

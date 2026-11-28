@@ -1,0 +1,184 @@
+"""Offline tests: they capture the exact request the gateway would receive. No network, no spend."""
+
+import json
+from typing import Any
+
+import httpx2
+import pytest
+from pydantic import BaseModel
+from pydantic_ai import Agent, ToolOutput, models
+from pydantic_ai.exceptions import ModelHTTPError
+
+from app.config import Settings
+from app.llm import (
+    HAIKU,
+    SONNET,
+    LLMNotConfiguredError,
+    ModelAlias,
+    RetryTransport,
+    build_client,
+    classify_llm_error,
+    gateway_base_url,
+    get_model,
+)
+from tests.conftest import FAKE_KEY
+
+
+class City(BaseModel):
+    city: str
+
+
+def _message(content: list[dict[str, Any]], stop_reason: str) -> dict[str, Any]:
+    return {
+        "id": "msg_test",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-haiku",
+        "content": content,
+        "stop_reason": stop_reason,
+        "stop_sequence": None,
+        "usage": {"input_tokens": 10, "output_tokens": 5},
+    }
+
+
+class Capture:
+    """A fake gateway: records each request and answers with the queued responses."""
+
+    def __init__(self, *responses: httpx2.Response) -> None:
+        self.requests: list[httpx2.Request] = []
+        self.responses = list(responses)
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(request)
+        return self.responses.pop(0)
+
+    def body(self, index: int = 0) -> dict[str, Any]:
+        data: dict[str, Any] = json.loads(self.requests[index].content)
+        return data
+
+
+def test_gateway_base_url_strips_v1() -> None:
+    assert gateway_base_url("https://gw.example.test/v1") == "https://gw.example.test"
+    assert gateway_base_url("https://gw.example.test/v1/") == "https://gw.example.test"
+    assert gateway_base_url("https://gw.example.test") == "https://gw.example.test"
+
+
+def test_missing_config_names_vars_not_values() -> None:
+    with pytest.raises(LLMNotConfiguredError, match="LITELLM_BASE_URL"):
+        build_client(Settings(_env_file=None))
+
+
+FENCED_JSON = {"type": "text", "text": '```json\n{"city": "Lahore"}\n```'}
+OUTPUT_TOOL_CALL = {
+    "type": "tool_use",
+    "id": "toolu_1",
+    "name": "final_result",
+    "input": {"city": "Lahore"},
+}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("alias", [SONNET, HAIKU])
+@pytest.mark.parametrize("mode", ["native", "tool"])
+async def test_request_follows_gateway_rules(
+    alias: ModelAlias, mode: str, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The mock transport never leaves the process, so model requests are safe here.
+    monkeypatch.setattr(models, "ALLOW_MODEL_REQUESTS", True)
+    if mode == "native":
+        # The default: JSON in `output_config.format`. Sonnet 5.5 fences it through the
+        # gateway (hackathon.md), so the fake answers fenced; it must still parse in one request.
+        output_type: Any = City
+        reply = _message([FENCED_JSON], "end_turn")
+    else:
+        output_type = ToolOutput(City)
+        reply = _message([OUTPUT_TOOL_CALL], "tool_use")
+    fake = Capture(httpx2.Response(200, json=reply))
+    client = build_client(settings, transport=httpx2.MockTransport(fake))
+    agent = Agent(get_model(alias, client=client), output_type=output_type, name="test_agent")
+
+    @agent.tool_plain
+    def lookup(name: str) -> str:
+        """Look something up."""
+        return name
+
+    result = await agent.run("Where?")
+
+    assert result.output == City(city="Lahore")
+    assert len(fake.requests) == 1
+    request = fake.requests[0]
+    assert request.url.path == "/v1/messages"
+    assert request.url.host == "gateway.example.test"
+    sent_keys = {request.headers.get("x-api-key"), request.headers.get("authorization")}
+    assert sent_keys & {FAKE_KEY, f"Bearer {FAKE_KEY}"}
+    body = fake.body()
+    assert body["model"] == alias
+    assert body.get("tool_choice", {"type": "auto"})["type"] == "auto"
+    assert body["output_config"]["effort"] in {"low", "medium", "high"}
+    assert body["max_tokens"] > 0
+    for banned in ("temperature", "top_p", "top_k"):
+        assert banned not in body
+    assert "lookup" in {tool["name"] for tool in body["tools"]}
+
+
+def _transport(*responses: httpx2.Response) -> tuple[Capture, list[float], RetryTransport]:
+    fake = Capture(*responses)
+    sleeps: list[float] = []
+
+    async def record_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+
+    return fake, sleeps, RetryTransport(httpx2.MockTransport(fake), sleep=record_sleep)
+
+
+async def _send(transport: RetryTransport) -> httpx2.Response:
+    async with httpx2.AsyncClient(transport=transport) as client:
+        return await client.post("https://gateway.example.test/v1/messages", json={})
+
+
+@pytest.mark.anyio
+async def test_retry_honours_retry_after_capped() -> None:
+    fake, sleeps, transport = _transport(
+        httpx2.Response(429, headers={"retry-after": "100"}, json={"error": "slow down"}),
+        httpx2.Response(200, json={}),
+    )
+    response = await _send(transport)
+    assert response.status_code == 200
+    assert len(fake.requests) == 2
+    assert sleeps == [20.0]
+
+
+@pytest.mark.anyio
+async def test_retry_gives_up_after_three_attempts() -> None:
+    fake, sleeps, transport = _transport(*(httpx2.Response(503, json={}) for _ in range(3)))
+    response = await _send(transport)
+    assert response.status_code == 503
+    assert len(fake.requests) == 3
+    assert len(sleeps) == 2
+    assert all(0 < s <= 20 for s in sleeps)
+
+
+@pytest.mark.anyio
+async def test_budget_error_is_never_retried() -> None:
+    body = {"error": {"message": "Budget has been exceeded! Current cost: 25.01", "code": "429"}}
+    fake, sleeps, transport = _transport(httpx2.Response(429, json=body))
+    response = await _send(transport)
+    assert response.status_code == 429
+    assert len(fake.requests) == 1
+    assert sleeps == []
+
+
+@pytest.mark.anyio
+async def test_client_errors_are_not_retried() -> None:
+    fake, _, transport = _transport(httpx2.Response(400, json={"error": "bad request"}))
+    assert (await _send(transport)).status_code == 400
+    assert len(fake.requests) == 1
+
+
+def test_classify_llm_error() -> None:
+    budget = ModelHTTPError(400, "claude-haiku", body='{"error": "Budget has been exceeded"}')
+    assert classify_llm_error(budget) == "budget"
+    assert classify_llm_error(ModelHTTPError(429, "claude-haiku")) == "rate_limit"
+    assert classify_llm_error(ModelHTTPError(503, "claude-haiku")) == "unavailable"
+    assert classify_llm_error(ModelHTTPError(400, "claude-haiku")) == "other"
+    assert classify_llm_error(ValueError()) == "other"
