@@ -17,7 +17,7 @@ Technical and commercial stakeholders open the live URL **on their own** (no pre
 | Criterion | Judges ask | What it means for A-SDR |
 |---|---|---|
 | Completeness (incl. multi-agent orchestration) | Does it work end to end? | Agents plan, call real tools/APIs, hand work to each other and check each other's results. Nothing half-built on screen. |
-| Creativity & uniqueness | Is the idea fresh and specific? | A specific angle, not a generic "AI SDR" (open decision). |
+| Creativity & uniqueness | Is the idea fresh and specific? | A specific angle, not a generic "AI SDR": a visible sales team turning one brief into a full go-to-market, as SSI's own SDR (D-037, D-038). |
 | Technical execution | Clean build, sensible agents, API key out of the code? | Clean public repo, clear agent roles, zero secrets in git. |
 | Presentation & live product | Live, public and easy to demo? | Self-explanatory UI, agents' work visible, no login wall, live until mid-December. |
 | Business value | Would someone at SSI or a client actually use it? | Real SDR pain solved; output a salesperson would actually send. |

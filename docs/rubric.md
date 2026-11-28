@@ -29,7 +29,7 @@ Sources: the organizers' updated kickoff slides ([official/](official/), read 20
 |---|---|---|---|
 | 1 | Completeness (including multi-agent orchestration) | "Does it work end to end? Multi-agent orchestration counts here. Agent handoffs." | Every shipped flow works end to end on the live URL. Agents have distinct roles, hand work to each other, use real tools/APIs and check each other's results. **The orchestration is visible** in the UI and in an architecture diagram in the repo. |
 | 2 | Technical execution | "Clean build, sensible agents, API key kept out of the code." | Clean, readable public repo; sensible agent boundaries; no secrets in git history; graceful errors; capped loops; deliberate model choice (Sonnet vs. Haiku). |
-| 3 | Creativity & uniqueness | "Is the idea fresh and specific?" | A clear, specific angle beyond "AI SDR" (OQ-8). |
+| 3 | Creativity & uniqueness | "Is the idea fresh and specific?" | A clear, specific angle beyond "AI SDR" (D-037). |
 | 4 | Business value | "Would someone at SSI or a client actually use it?" | Solves a specific SDR/marketing pain; output is good enough to send or post; value stated in-app. Commercial evaluators judge this. |
 | 5 | Presentation & live product | "Live, public and easy to demo." | No login, self-explanatory first screen, fast path to a wow moment, polished UI. |
 

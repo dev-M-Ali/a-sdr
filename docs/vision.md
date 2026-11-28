@@ -6,6 +6,8 @@
 
 **A-SDR (Artificial Sales Development Representative)** is an AI agent that helps with all the sales and marketing work, backed by a team of specialist subagents: finding leads, writing personalized cold emails, creating social posts, analysing competitors and planning campaigns. One person directs it from one web app.
 
+**Angle (D-037):** a visible sales team that turns one brief into a full go-to-market. **Demo company (D-038):** A-SDR is SSI's own SDR, selling SSI's software development and outsourcing services (B2B), built only from public information.
+
 ## The problem
 
 Prospecting, researching leads, writing personalized emails, keeping social channels active, watching competitors and planning campaigns is repetitive and slow, and SDR time is expensive. Small teams can't staff all of it.
@@ -43,7 +45,7 @@ From the owner and the judges:
 2. **UI quality is a first-class feature** (see [ui.md](ui.md)).
 3. **Real agent work, visibly:** agents plan, call tools, hand off and check each other, and the UI shows it (event guidance; drives the Completeness score).
 
-**(proposed; owner queue O-11)** except 5, adopted by D-014
+Adopted by D-039 (5 by D-014). They are qualities of the core flows, never features of their own that delay them.
 4. **Drafts, not surprises:** outward actions (send, publish, schedule) need the user's approval.
 5. **Grounded** (adopted, D-014): personalization and analysis cite where facts came from; no invented claims about leads or competitors.
 6. **Outputs look ready to use:** emails a salesperson would send, posts a marketer would publish, a plan a manager would fund.
@@ -55,8 +57,8 @@ From the owner and the judges:
 - Video generation.
 - Setting up or running ads (the Campaign Strategist plans; the user sets them up manually).
 - Any client, customer or internal SSI data (event rule).
-- **(proposed)** Auto-publishing to social networks; CRM integrations.
+- Auto-publishing to social networks; CRM integrations (D-039).
 
 ## Open product questions
 
-Differentiating angle, demo company, lead data and personal data, image generation: see [decisions.md](decisions.md#open-questions).
+Lead data and personal data, image generation: see [decisions.md](decisions.md#open-questions).
