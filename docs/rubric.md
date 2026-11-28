@@ -27,7 +27,7 @@ Sources: the organizers' updated kickoff slides ([official/](official/), read 20
 
 | # | Criterion (official wording) | Official question | How A-SDR earns it |
 |---|---|---|---|
-| 1 | Completeness (including multi-agent orchestration) | "Does it work end to end? Multi-agent orchestration counts here. Agent handoffs." | Every shipped flow works end to end on the live URL. Agents have distinct roles, hand work to each other, use real tools/APIs and check each other's results. **The orchestration is visible** in the UI and in an architecture diagram in the repo. |
+| 1 | Completeness (including multi-agent orchestration) | "Does it work end to end? Multi-agent orchestration counts here. Agent handoffs." | Every shipped flow works end to end on the live URL. Agents have distinct roles, hand work to each other and use real tools/APIs. **The orchestration is visible** in the UI and in an architecture diagram in the repo. |
 | 2 | Technical execution | "Clean build, sensible agents, API key kept out of the code." | Clean, readable public repo; sensible agent boundaries; no secrets in git history; graceful errors; capped loops; deliberate model choice (Sonnet vs. Haiku). |
 | 3 | Creativity & uniqueness | "Is the idea fresh and specific?" | A clear, specific angle beyond "AI SDR" (D-037). |
 | 4 | Business value | "Would someone at SSI or a client actually use it?" | Solves a specific SDR/marketing pain; output is good enough to send or post; value stated in-app. Commercial evaluators judge this. |
@@ -61,11 +61,10 @@ Run this before the submission. Items marked **[F]** also apply to each finished
 - [ ] Sample or seeded inputs let a judge try it without preparing anything, with the seeded demo data intact (D-009).
 
 **Multi-agent and completeness**
-- [ ] **[F]** Each agent's steps, handoffs, tool calls and critic verdicts are visible in the UI.
+- [ ] **[F]** Each agent's steps, handoffs, tool calls and check results are visible in the UI.
 - [ ] Architecture diagram in the repo (README) shows the agents, handoffs and tools.
 - [ ] At least one flow shows ≥2 agents with distinct roles handing work to each other.
 - [ ] Agents call real tools/APIs and act on the results (not one big prompt).
-- [ ] At least one check step (critic/verifier) that can send work back.
 - [ ] **[F]** No half-built features visible: hide or remove anything that doesn't work.
 
 **Technical execution and safety**

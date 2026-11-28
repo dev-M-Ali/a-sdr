@@ -20,7 +20,7 @@ Prospecting, researching leads, writing personalized emails, keeping social chan
 ## How it works (concept; the binding rules are in [engineering.md](engineering.md))
 
 - A **main agent** (the A-SDR) is what the user talks to. It plans the work and delegates to **specialist subagents**.
-- Subagents have distinct roles, use real tools/APIs, and hand results to each other, with a check or critic step where quality matters.
+- Subagents have distinct roles, use real tools/APIs, and hand results to each other.
 - **Memory** (vector DBs or similar) holds the company profile, ideal customer, brand voice and past results, so later work builds on earlier work. Store: Neon Postgres, no vector DB in v0 (D-019).
 - The UI shows the agents at work (see [ui.md](ui.md)).
 
@@ -29,7 +29,7 @@ Prospecting, researching leads, writing personalized emails, keeping social chan
 | # | Capability | Type | What it does |
 |---|---|---|---|
 | 1 | **Email Scraper** (lead finder) | Subagent | Finds leads for cold emailing, using Outscraper or similar with access to a set of its verified scrapers. |
-| 2 | **Emailer** | Subagent | Writes each personalized email in full, every field included (recipient, subject, body, …), and "sends" it into the app's outbox: a database table shown in a simple in-app email client, with a notice that nothing is really sent (D-034). An email critic checks each one first. |
+| 2 | **Emailer** | Subagent | Writes each personalized email in full, every field included (recipient, subject, body, …), and "sends" it into the app's outbox: an in-app email client, with a notice that nothing is really sent (D-034). |
 | 3 | **Social Media Creator** | Subagent | Creates social posts: text plus image(s). No video. Whether it also publishes is open. **(proposed)** It produces ready-to-post drafts, and timers remind the user to post. |
 | 4 | **Competitor Analyst** | Subagent | Competitor analysis. |
 | 5 | **Campaign Strategist** | Expert subagent | Uses all relevant information to build an effective campaign plan: what to advertise or campaign about, which platforms, suggested ads and budget. **The user sets these up manually.** |
@@ -43,7 +43,7 @@ Build order: [roadmap.md](roadmap.md#milestones). Each agent gets a contract doc
 From the owner and the judges:
 1. **One agent working well end to end before the next. Polish matters.**
 2. **UI quality is a first-class feature** (see [ui.md](ui.md)).
-3. **Real agent work, visibly:** agents plan, call tools, hand off and check each other, and the UI shows it (event guidance; drives the Completeness score).
+3. **Real agent work, visibly:** agents plan, call tools, hand off, and the UI shows it (event guidance; drives the Completeness score).
 
 Adopted by D-039 (5 by D-014). They are qualities of the core flows, never features of their own that delay them.
 4. **Drafts, not surprises:** outward actions (send, publish, schedule) need the user's approval.

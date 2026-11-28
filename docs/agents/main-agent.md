@@ -78,7 +78,7 @@ Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instr
 M1 writes no shared knowledge. Each brief is a `run_history` artifact that later agents read by reference.
 
 ## Quality check
-A **source check** in code (`app/checks/sources.py`) runs on every brief, with no LLM critic until M2 (D-033). It checks that:
+A **source check** in code (`app/checks/sources.py`) runs on every brief. It checks that:
 - each fact and signal cites a `source_id` from this run;
 - its quote has at least 3 words and appears, word for word and in order, in that result's title or text. Punctuation, quote marks, emoji and markdown are ignored; source ids such as `[S2]` or `s2` are normalised.
 

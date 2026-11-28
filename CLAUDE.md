@@ -16,7 +16,7 @@ Technical and commercial stakeholders open the live URL **on their own** (no pre
 
 | Criterion | Judges ask | What it means for A-SDR |
 |---|---|---|
-| Completeness (incl. multi-agent orchestration) | Does it work end to end? | Agents plan, call real tools/APIs, hand work to each other and check each other's results. Nothing half-built on screen. |
+| Completeness (incl. multi-agent orchestration) | Does it work end to end? | Agents plan, call real tools/APIs, hand work to each other. Nothing half-built on screen. |
 | Creativity & uniqueness | Is the idea fresh and specific? | A specific angle, not a generic "AI SDR": a visible sales team turning one brief into a full go-to-market, as SSI's own SDR (D-037, D-038). |
 | Technical execution | Clean build, sensible agents, API key out of the code? | Clean public repo, clear agent roles, zero secrets in git. |
 | Presentation & live product | Live, public and easy to demo? | Self-explanatory UI, agents' work visible, no login wall, live until mid-December. |
@@ -54,7 +54,7 @@ Full mechanics: [docs/workflow.md](docs/workflow.md).
 - **Owner queue.** When work needs the owner (a decision, an account, a key), add it to the [owner queue](docs/roadmap.md#owner-queue) with what it blocks, ahead of need, and move on to unblocked work. Ask whenever the owner's input makes the product better.
 - **Code-quality gates replace human diff review:** build, typecheck, lint and tests before every push; a smoke test on the live URL after each slice; an independent code review before each slice merges; the owner signs off the live app at each milestone's end. Details: [Definition of done](docs/workflow.md#5-definition-of-done).
 - **New agent:** run **`/anthropic-skills:prompt-engineer`** to define its personality and system prompt ([engineering.md](docs/engineering.md#prompts)); record the result in its agent doc.
-- **One agent working end to end, deployed and polished, before starting the next** (judges' advice). Every flow shows orchestration: main agent → subagent → a check step. M1 builds the main agent and its shared tools as the base; the first complete flow ships in M2 (D-033). Polish counts as much as features.
+- **One agent working end to end, deployed and polished, before starting the next** (judges' advice). Every flow shows orchestration: main agent → subagent. M1 builds the main agent and its shared tools as the base; the first complete flow ships in M2 (D-033). Polish counts as much as features.
 - **The UI is a first-class feature.** Evaluators use the app alone, so the UI does the presenting. See [docs/ui.md](docs/ui.md).
 - **Agent work follows [docs/engineering.md](docs/engineering.md)** (binding). [docs/research/](docs/research/) is background only.
 - **Keep docs true:** update the [roadmap](docs/roadmap.md) when a task starts or finishes; update an agent's doc whenever its interface changes; log decisions in [docs/decisions.md](docs/decisions.md).

@@ -1,0 +1,69 @@
+# Emailer
+
+**Status:** building  ·  **Last updated:** 2026-11-29  ·  **Plan:** [2026-11-29-m2-emailer](../plans/2026-11-29-m2-emailer.md)
+
+## Purpose
+Writes one personalized B2B cold email for SSI from the chat's checked prospect brief. Code checks the draft and saves it to the in-app outbox; no email leaves the app (D-034).
+
+## Rubric value
+- **Completeness:** the first handoff from the main agent to a subagent, with a typed job and result, visible as a node in the graph with the code check's results.
+- **Business value:** a short, specific email a salesperson would send, built only on checked facts.
+- **Presentation:** an email card in the chat, and the Outbox page.
+
+## Model
+- `MODEL_EMAILER`, falling back to `MODEL_SUBAGENTS` (Haiku, D-027, D-032).
+- Effort `low`, `max_tokens` 4,000; its own `UsageLimits` (≤ 4 requests).
+
+## Persona and system prompt
+Generated with `/anthropic-skills:prompt-engineer` in M2-T3; path TBD (`backend/app/agents/prompts/emailer.md`). Persona: SSI's SDR writing a short, specific cold email in plain text, with one clear low-friction ask and no hype.
+
+## Interface
+- **Called by:** the main agent, through its `emailer(job)` tool, via the handoff helper ([README](README.md)).
+- **Input (job, from the main agent):** `to_email`; `to_name` (optional); `lead_with` (optional fact or signal ids to open with). For M2 the address comes from the user's message in the chat (M3's Lead Finder replaces this).
+- **Code checks before running** (a failure is `needs_input`): the address, and any name, appear in a user message of this chat (a name that doesn't is dropped); the chat has a brief.
+- **What the Emailer sees** (code-built): the recipient, `lead_with`, the latest brief's company, fit services and checked facts and signals (id, text, quote, source domain), the SSI profile and the user's latest message.
+- **Output:** `EmailDraft{subject, body, uses: [fact/signal ids]}` or `NeedsInput{gaps}`. Code appends the sign-off ("Best regards,\nThe SSI team"); the email shows "From: A-SDR for SSI".
+- **Result to the main agent:** `status: done | needs_input | failed`, `ref` (the `email` event's row id), `summary`, `gaps`.
+- **Hands off to:** nobody. The saved `email` event is the outbox entry.
+
+## Tools and APIs
+None (D-049).
+
+## Memory
+Reads the chat's latest brief from `run_history`; writes one `email` event. No shared knowledge.
+
+## Quality check
+The code gate (`app/checks/email_gate.py`) runs as the output validator: subject 3–90 characters; body 50–180 words; no URL or email address in the body; no placeholders; no banned hype phrase; every id in `uses` exists in the brief; every number in the body appears in a cited fact. A failing draft goes back with the issues (Pydantic AI's retry, at most 2); still failing, nothing is saved. The rules passed are shown in the handoff summary, even on a pass.
+
+## Guardrails
+| Cap | Value | Env var |
+|---|---|---|
+| Model requests per call | 4 | |
+| Gate retries | 2 | |
+| Subagent calls per run | 6 | `MAX_SUBAGENT_CALLS_PER_RUN` |
+| Gap re-calls per run | 2 | `MAX_GAP_ROUNDS_PER_RUN` |
+
+The main agent's tools, this one included, are withdrawn below 60 s left in the run.
+
+## Evals
+M2-T6, 4 cases (full flow, follow-up, no address, planted instruction). Results TBD.
+
+## UI
+- **Graph:** an Emailer node beside the orchestrator, joined by "job" and "result" arrows; the result label shows the check results.
+- **Chat:** an email card (From, To, Subject, body, "Saved in the outbox · never sent").
+- **Outbox page** (`#/outbox`): every visitor's emails, rows expanding in place, with the never-sent notice.
+
+## Failure modes and fallbacks
+| Failure | User sees | Fallback |
+|---|---|---|
+| No address in the chat | The main agent asks for it | Send it |
+| No brief in the chat | The main agent researches first | |
+| Draft still fails the gate | "Couldn't produce a clean draft" | Try again |
+| Rate limit or other failure | A `failed` handoff, a friendly reply | Try again |
+| Budget error | The run ends ("budget used up") | Recorded runs (M8) |
+
+## End-to-end check
+On the live URL in a private window: click a starter card. The brief appears, then the Emailer node works, then an email card; the email is listed on the Outbox page.
+
+## Changelog
+- 2026-11-29: created (M2-T1).
