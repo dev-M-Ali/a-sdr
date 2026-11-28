@@ -21,6 +21,32 @@
   min-width: 0;
 }
 
+.toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--card);
+  cursor: pointer;
+}
+
+.toggle:hover {
+  border-color: var(--card-border);
+  background: var(--panel);
+}
+
+/* Three bars, drawn with borders. */
+.toggle span {
+  width: 16px;
+  height: 12px;
+  border-top: 2px solid var(--body);
+  border-bottom: 2px solid var(--body);
+  background: linear-gradient(var(--body), var(--body)) center / 100% 2px no-repeat;
+}
+
 .mark {
   display: grid;
   place-items: center;
@@ -66,8 +92,15 @@
   background: var(--accent);
 }
 
+.body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
 .main {
   flex: 1;
+  min-width: 0;
   display: grid;
   /* minmax(0, …): long unbroken text can't widen a column past the 50/50 split. */
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -80,6 +113,11 @@
     padding: 12px 16px;
   }
 
+  .body {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
   .main {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto;
@@ -87,5 +125,16 @@
 
   .tagline {
     font-size: 12.5px;
+  }
+}
+
+/* On phones the chat's empty state explains A-SDR, so the header keeps to the name. */
+@media (max-width: 600px) {
+  .tagline {
+    display: none;
+  }
+
+  .header {
+    align-items: center;
   }
 }

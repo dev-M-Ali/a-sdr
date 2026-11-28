@@ -1,8 +1,9 @@
 .panel {
   display: flex;
   flex-direction: column;
+  gap: 12px;
   min-height: 0;
-  padding: 20px 24px;
+  padding: 20px 24px 16px;
   background: var(--panel);
   border-right: 1px solid var(--line);
 }
@@ -15,14 +16,23 @@
   text-transform: uppercase;
 }
 
+.log {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 160px;
+  overflow-y: auto;
+}
+
 .empty {
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 48px 16px;
+  gap: 8px;
+  padding: 32px 16px;
   text-align: center;
 }
 
@@ -33,18 +43,174 @@
 }
 
 .emptyText {
-  max-width: 340px;
+  max-width: 400px;
   color: var(--muted);
   font-size: 14px;
+}
+
+.starters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 400px;
+  margin-top: 8px;
+}
+
+.starter {
+  padding: 10px 14px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.starter:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.starter:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.user,
+.assistant,
+.notice,
+.working {
+  max-width: 88%;
+  padding: 10px 14px;
+  border-radius: var(--radius-card);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: var(--card);
+}
+
+.assistant {
+  align-self: flex-start;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--body);
+}
+
+.partial {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.notice {
+  align-self: flex-start;
+  border: 1px dashed var(--warn);
+  background: var(--card);
+  color: var(--warn-text);
+  font-size: 14px;
+}
+
+.working {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot {
+    animation: none;
+  }
+}
+
+.error {
+  padding: 8px 12px;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-small);
+  background: var(--card);
+  color: var(--warn-text);
+  font-size: 13.5px;
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.input {
+  width: 100%;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+
+.composerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.counter {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.send {
+  padding: 7px 18px;
+  border: none;
+  border-radius: var(--radius-small);
+  background: var(--accent);
+  color: var(--card);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.send:disabled {
+  background: var(--card-border);
+  color: var(--muted);
+  cursor: default;
+}
+
+.privacy {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 @media (max-width: 900px) {
   .panel {
     border-right: none;
     border-bottom: 1px solid var(--line);
+    padding: 16px;
   }
 
-  .empty {
-    padding: 24px 16px;
+  .log {
+    max-height: 60vh;
   }
 }

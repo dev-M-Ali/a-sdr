@@ -1,19 +1,166 @@
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import type { ChatState } from '../chat/events'
+import { BriefCard } from './BriefCard'
 import styles from './ChatPanel.module.css'
 
-/** The conversation side. The composer and chat list arrive with the main agent (M1). */
-export function ChatPanel() {
+export const MAX_INPUT_CHARS = 1000
+
+interface Props {
+  state: ChatState
+  /** The backend is awake, so a message can be sent. */
+  ready: boolean
+  /** A send is pending or this chat's run is still going. */
+  busy: boolean
+  error: string | null
+  /** Resolves true when the message was accepted. */
+  onSend: (text: string) => Promise<boolean>
+  /** One-click example requests, shown on the empty state (from slice 1b on). */
+  starters: string[]
+  /** A sent message whose run hasn't reported back yet, echoed at once so the screen moves. */
+  pendingText: string | null
+}
+
+function workingLine(state: ChatState): string {
+  if (state.writing) return 'Writing the brief…'
+  const doing = state.plan.find((step) => step.status === 'doing')
+  return doing ? `${doing.title}…` : 'Working…'
+}
+
+/** The conversation: messages, briefs, live progress and the composer (ui.md). */
+export function ChatPanel({ state, ready, busy, error, onSend, starters, pendingText }: Props) {
+  const [text, setText] = useState('')
+  const logRef = useRef<HTMLDivElement>(null)
+  const empty = state.items.length === 0 && !state.running && pendingText === null
+
+  useEffect(() => {
+    const log = logRef.current
+    if (log) log.scrollTop = log.scrollHeight
+  }, [state.items.length, state.streaming, state.running, pendingText])
+
+  const disabled = !ready || busy
+  const submit = async (value: string) => {
+    const trimmed = value.trim()
+    if (!trimmed || disabled) return
+    setText('') // the message is echoed in the log at once; restored if it's refused
+    if (!(await onSend(trimmed))) setText(value)
+  }
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    void submit(text)
+  }
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault()
+      void submit(text)
+    }
+  }
+
   return (
     <section className={styles.panel} aria-labelledby="chat-heading">
       <h2 id="chat-heading" className={styles.heading}>
         Conversation
       </h2>
-      <div className={styles.empty}>
-        <p className={styles.emptyTitle}>No conversation yet</p>
-        <p className={styles.emptyText}>
-          Your requests and the agents' replies will appear here, next to a live view of the
-          agents at work.
-        </p>
+
+      <div ref={logRef} className={styles.log} role="log" aria-live="polite">
+        {empty ? (
+          <div className={styles.empty}>
+            <p className={styles.emptyTitle}>Research a prospect for SSI</p>
+            <p className={styles.emptyText}>
+              Name a company. A-SDR plans the research, searches the web and writes a brief on
+              whether SSI's software services fit, with a source behind every fact.
+            </p>
+            {starters.length > 0 && (
+              <div className={styles.starters}>
+                {starters.map((starter) => (
+                  <button
+                    key={starter}
+                    type="button"
+                    className={styles.starter}
+                    disabled={disabled}
+                    onClick={() => void submit(starter)}
+                  >
+                    {starter}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            {state.items.map((item) => {
+              switch (item.kind) {
+                case 'user':
+                  return (
+                    <p key={item.id} className={styles.user}>
+                      {item.text}
+                    </p>
+                  )
+                case 'assistant':
+                  return (
+                    <p key={item.id} className={styles.assistant}>
+                      {item.text}
+                      {item.partial && <span className={styles.partial}> (incomplete)</span>}
+                    </p>
+                  )
+                case 'brief':
+                  return <BriefCard key={item.id} brief={item.brief} check={item.check} />
+                case 'notice':
+                  return (
+                    <p key={item.id} className={styles.notice}>
+                      {item.text}
+                    </p>
+                  )
+              }
+            })}
+            {pendingText !== null && (
+              <>
+                <p className={styles.user}>{pendingText}</p>
+                <p className={styles.working} role="status">
+                  <span className={styles.dot} aria-hidden="true" />
+                  Starting…
+                </p>
+              </>
+            )}
+            {state.running &&
+              (state.streaming ? (
+                <p className={styles.assistant}>{state.streaming}</p>
+              ) : (
+                <p className={styles.working} role="status">
+                  <span className={styles.dot} aria-hidden="true" />
+                  {workingLine(state)}
+                </p>
+              ))}
+          </>
+        )}
       </div>
+
+      {error && (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      )}
+
+      <form className={styles.composer} onSubmit={onSubmit}>
+        <textarea
+          className={styles.input}
+          aria-label="Message A-SDR"
+          placeholder={ready ? 'Name a company to research, e.g. "Research Acme Corp"' : 'Waiting for the agents to wake up…'}
+          value={text}
+          maxLength={MAX_INPUT_CHARS}
+          rows={2}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={onKeyDown}
+        />
+        <div className={styles.composerRow}>
+          <span className={styles.counter}>
+            {text.length}/{MAX_INPUT_CHARS}
+          </span>
+          <button type="submit" className={styles.send} disabled={disabled || !text.trim()}>
+            Send
+          </button>
+        </div>
+      </form>
+      <p className={styles.privacy}>Chats are visible to every visitor: don't enter personal data.</p>
     </section>
   )
 }

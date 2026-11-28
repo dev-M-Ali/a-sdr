@@ -5,6 +5,7 @@
   min-height: 0;
   padding: 20px 24px;
   background: var(--bg);
+  overflow-y: auto;
 }
 
 .heading {
@@ -16,11 +17,14 @@
 }
 
 .floor {
-  position: relative;
   flex: 1;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
   min-height: 320px;
+  padding: 24px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background-color: var(--floor);
@@ -31,10 +35,17 @@
   background-position: center;
 }
 
-.ring {
-  position: absolute;
+.center {
+  position: relative;
+  display: grid;
+  place-items: center;
   width: 220px;
   height: 220px;
+}
+
+.ring {
+  position: absolute;
+  inset: 0;
   border: 1.5px dashed var(--ring);
   border-radius: 50%;
 }
@@ -50,6 +61,12 @@
   background: var(--hub);
 }
 
+.hub.working {
+  box-shadow:
+    0 0 0 4px var(--accent-soft),
+    0 0 0 6px var(--accent);
+}
+
 .hubTitle {
   color: var(--hub-text);
   font-weight: 600;
@@ -60,7 +77,72 @@
   font-size: 12.5px;
 }
 
+/* Tool calls hang off the orchestrator: a stem down from the hub's ring, then the nodes. */
+.tools {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tools::before {
+  content: '';
+  position: absolute;
+  top: -28px;
+  left: 50%;
+  height: 28px;
+  border-left: 1.5px solid var(--edge);
+}
+
+.tool {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 190px;
+  padding: 8px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-small);
+  background: var(--card);
+}
+
+.tool.working {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.tool.failed {
+  border: 1.5px dashed var(--warn);
+}
+
+.toolName {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.toolSummary {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--body);
+  font-size: 12.5px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.more {
+  align-self: center;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
 .plan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 14px 16px;
   border: 1px solid var(--card-border);
   border-radius: var(--radius-card);
@@ -76,4 +158,75 @@
 .planEmpty {
   color: var(--muted);
   font-size: 13.5px;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--body);
+}
+
+.marker {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--edge-faint);
+  border-radius: 50%;
+}
+
+.done .marker {
+  border-color: var(--edge);
+  background: var(--edge);
+}
+
+.doing {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.doing .marker {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.pending {
+  color: var(--muted);
+}
+
+.latest {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .floor {
+    min-height: 260px;
+  }
+
+  .center {
+    width: 170px;
+    height: 170px;
+  }
 }

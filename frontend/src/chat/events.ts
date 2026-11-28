@@ -1,0 +1,193 @@
+/**
+ * Public run events and the chat state built from them (contract: docs/agents/main-agent.md,
+ * "Public events"). The reducer is pure and idempotent: replaying saved events after a refresh
+ * or a reconnect gives the same screen.
+ */
+
+export type StepStatus = 'pending' | 'doing' | 'done'
+export interface PlanStep {
+  title: string
+  status: StepStatus
+}
+
+export interface SourceRef {
+  id: string
+  title: string
+  url: string
+  domain: string
+  published: string | null
+}
+
+export interface CheckedFact {
+  id: string
+  text: string
+  quote: string
+  source: SourceRef
+}
+
+export interface CheckedSignal extends CheckedFact {
+  kind: string
+  date: string | null
+}
+
+export type Verdict = 'strong' | 'possible' | 'weak' | 'insufficient_evidence'
+
+export interface Brief {
+  company: string
+  website: string | null
+  about: CheckedFact[]
+  signals: CheckedSignal[]
+  fit: { explanation: string; based_on: string[]; verdict: Verdict; ssi_services: string[] }
+  angle: string
+  gaps: string[]
+}
+
+export interface SourceCheck {
+  verified: number
+  total: number
+  removed: { id: string; reason: string }[]
+}
+
+interface Saved {
+  id: number
+  run_id: string | null
+}
+
+export type PublicEvent =
+  | (Saved & { type: 'user_message'; text: string })
+  | (Saved & { type: 'run_started' })
+  | (Saved & { type: 'plan'; steps: PlanStep[] })
+  | (Saved & { type: 'tool_started'; call_id: string; tool: string; summary: string })
+  | (Saved & {
+      type: 'tool_finished'
+      call_id: string
+      status: 'ok' | 'failed'
+      summary: string
+      sources?: { id: string; title: string; url: string }[]
+    })
+  | (Saved & { type: 'writing' })
+  | { type: 'text_delta'; run_id: string; text: string; id?: undefined }
+  | (Saved & { type: 'message'; text: string; partial: boolean })
+  | (Saved & { type: 'brief'; brief: Brief; check: SourceCheck })
+  | (Saved & {
+      type: 'run_finished'
+      status: 'done' | 'failed' | 'interrupted'
+      error_kind?: string
+      message?: string
+    })
+
+export type ChatItem =
+  | { kind: 'user'; id: number; text: string }
+  | { kind: 'assistant'; id: number; text: string; partial: boolean }
+  | { kind: 'brief'; id: number; brief: Brief; check: SourceCheck }
+  | { kind: 'notice'; id: number; text: string }
+
+export interface ToolCall {
+  callId: string
+  tool: string
+  summary: string
+  status: 'working' | 'ok' | 'failed'
+}
+
+export interface ChatState {
+  lastId: number
+  items: ChatItem[]
+  runId: string | null
+  running: boolean
+  streaming: string
+  writing: boolean
+  plan: PlanStep[]
+  tools: ToolCall[]
+}
+
+export const initialChatState: ChatState = {
+  lastId: 0,
+  items: [],
+  runId: null,
+  running: false,
+  streaming: '',
+  writing: false,
+  plan: [],
+  tools: [],
+}
+
+export type ChatAction = { type: 'reset' } | { type: 'event'; event: PublicEvent }
+
+export function chatReducer(state: ChatState, action: ChatAction): ChatState {
+  if (action.type === 'reset') return initialChatState
+  const event = action.event
+  if (event.type === 'text_delta') {
+    if (!state.running || event.run_id !== state.runId) return state
+    return { ...state, streaming: state.streaming + event.text }
+  }
+  if (event.id <= state.lastId) return state // already applied (replay after a reconnect)
+  const next = { ...state, lastId: event.id }
+
+  switch (event.type) {
+    case 'user_message':
+      return {
+        ...next,
+        items: [...state.items, { kind: 'user', id: event.id, text: event.text }],
+        runId: event.run_id,
+        running: true,
+        streaming: '',
+        writing: false,
+        plan: [],
+        tools: [],
+      }
+    case 'run_started':
+      return { ...next, running: true }
+    case 'plan':
+      return { ...next, plan: event.steps }
+    case 'tool_started':
+      return {
+        ...next,
+        tools: [
+          ...state.tools,
+          { callId: event.call_id, tool: event.tool, summary: event.summary, status: 'working' },
+        ],
+      }
+    case 'tool_finished':
+      return {
+        ...next,
+        tools: state.tools.map((t) =>
+          t.callId === event.call_id ? { ...t, status: event.status } : t,
+        ),
+      }
+    case 'writing':
+      return { ...next, writing: true }
+    case 'message':
+      return {
+        ...next,
+        items: [
+          ...state.items,
+          { kind: 'assistant', id: event.id, text: event.text, partial: event.partial },
+        ],
+        streaming: '',
+      }
+    case 'brief':
+      return {
+        ...next,
+        items: [
+          ...state.items,
+          { kind: 'brief', id: event.id, brief: event.brief, check: event.check },
+        ],
+        streaming: '',
+        writing: false,
+      }
+    case 'run_finished': {
+      const failed = event.status !== 'done'
+      return {
+        ...next,
+        running: false,
+        writing: false,
+        streaming: '',
+        tools: state.tools.map((t) => (t.status === 'working' ? { ...t, status: 'failed' } : t)),
+        items:
+          failed && event.message
+            ? [...state.items, { kind: 'notice', id: event.id, text: event.message }]
+            : state.items,
+      }
+    }
+  }
+}

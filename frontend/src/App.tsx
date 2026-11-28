@@ -1,36 +1,147 @@
+import { useEffect, useReducer, useState } from 'react'
 import styles from './App.module.css'
+import { createChat, listChats, sendMessage, visitorId, type ChatSummary } from './chat/client'
+import { useChatRoute } from './chat/useChatRoute'
+import { useChatStream } from './chat/useChatStream'
 import { ChatPanel } from './components/ChatPanel'
 import { GraphPanel } from './components/GraphPanel'
+import { Sidebar } from './components/Sidebar'
 import { WakeBanner } from './components/WakeBanner'
 import { useBackendStatus } from './useBackendStatus'
 
-export default function App() {
+const SIDEBAR_ID = 'chat-sidebar'
+const WIDE = '(min-width: 900px)'
+
+const isWide = () => (typeof window.matchMedia === 'function' ? window.matchMedia(WIDE).matches : true)
+
+interface Props {
+  EventSourceImpl?: typeof EventSource
+}
+
+export default function App({ EventSourceImpl }: Props = {}) {
   const { status, retry } = useBackendStatus()
+  const ready = status === 'ready'
+  const [chatId, openChat] = useChatRoute()
+  const chat = useChatStream(chatId, { EventSourceImpl })
+  const [chats, setChats] = useState<ChatSummary[] | null>(null)
+  const [sidebarOpen, setSidebarOpen] = useState(isWide)
+  // A sent message, echoed until its run reports back; `runId` is null while the POST is out.
+  const [pendingRun, setPendingRun] = useState<{ runId: string | null; text: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  // The chat list never polls (an open tab must not keep the database awake, D-019): it
+  // refreshes when the backend is ready, when the tab regains focus, and after sending.
+  const [chatsVersion, refreshChats] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => {
+    if (!ready) return
+    let cancelled = false
+    const load = () => {
+      void listChats().then((result) => {
+        if (!cancelled && result.ok) setChats(result.data)
+      })
+    }
+    load()
+    window.addEventListener('focus', load)
+    return () => {
+      cancelled = true
+      window.removeEventListener('focus', load)
+    }
+  }, [ready, chatsVersion])
+
+  // Between a send and its run's first event, the composer stays disabled (10 s at most).
+  const awaitingRun =
+    pendingRun !== null && (pendingRun.runId === null || pendingRun.runId !== chat.runId)
+  useEffect(() => {
+    if (!awaitingRun) return
+    const timer = setTimeout(() => setPendingRun(null), 10_000)
+    return () => clearTimeout(timer)
+  }, [awaitingRun])
+
+  const closeOnNarrow = () => {
+    if (!isWide()) setSidebarOpen(false)
+  }
+
+  const select = (next: string | null) => {
+    openChat(next)
+    setError(null)
+    setPendingRun(null)
+    closeOnNarrow()
+  }
+
+  const onSend = async (text: string): Promise<boolean> => {
+    setError(null)
+    setPendingRun({ runId: null, text })
+    const visitor = visitorId()
+    const result = chatId ? await sendMessage(chatId, text, visitor) : await createChat(text, visitor)
+    if (!result.ok) {
+      setPendingRun(null)
+      setError(result.message)
+      return false
+    }
+    setPendingRun({ runId: result.data.run_id, text })
+    if (!chatId) openChat(result.data.chat_id)
+    refreshChats()
+    return true
+  }
 
   return (
     <div className={styles.app}>
       <header className={styles.header}>
         <div className={styles.brand}>
+          <button
+            type="button"
+            className={styles.toggle}
+            aria-label={sidebarOpen ? 'Hide chats' : 'Show chats'}
+            aria-expanded={sidebarOpen}
+            aria-controls={SIDEBAR_ID}
+            onClick={() => setSidebarOpen((open) => !open)}
+          >
+            <span aria-hidden="true" />
+          </button>
           <span className={styles.mark} aria-hidden="true">
             A
           </span>
           <div>
             <h1 className={styles.name}>A-SDR</h1>
             <p className={styles.tagline}>
-              An AI sales team that finds leads, writes the outreach and shows every step of its
+              SSI's AI sales development rep: it researches prospects and shows every step of its
               work.
             </p>
           </div>
         </div>
-        {status === 'ready' && <span className={styles.live}>Connected</span>}
+        {ready && <span className={styles.live}>Connected</span>}
       </header>
 
       <WakeBanner status={status} onRetry={retry} />
 
-      <main className={styles.main}>
-        <ChatPanel />
-        <GraphPanel />
-      </main>
+      <div className={styles.body}>
+        {sidebarOpen && (
+          <Sidebar
+            id={SIDEBAR_ID}
+            chats={chats}
+            selected={chatId}
+            onSelect={select}
+            onNew={() => select(null)}
+          />
+        )}
+        <main className={styles.main}>
+          <ChatPanel
+            state={chat}
+            ready={ready}
+            busy={chat.running || awaitingRun}
+            error={error}
+            onSend={onSend}
+            starters={[]}
+            pendingText={awaitingRun && pendingRun ? pendingRun.text : null}
+          />
+          <GraphPanel
+            running={chat.running || awaitingRun}
+            writing={chat.writing}
+            plan={chat.plan}
+            tools={chat.tools}
+          />
+        </main>
+      </div>
     </div>
   )
 }
