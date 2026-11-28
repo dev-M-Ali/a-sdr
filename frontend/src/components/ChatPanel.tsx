@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { ChatState } from '../chat/events'
 import { BriefCard } from './BriefCard'
+import { EmailCard } from './EmailCard'
 import styles from './ChatPanel.module.css'
 
 export const MAX_INPUT_CHARS = 1000
@@ -23,6 +24,7 @@ interface Props {
 }
 
 function workingLine(state: ChatState): string {
+  if (state.handoffs.some((h) => h.status === 'working')) return 'The Emailer is writing the email…'
   if (state.writing) return 'Writing the brief…'
   const doing = state.plan.find((step) => step.status === 'doing')
   return doing ? `${doing.title}…` : 'Working…'
@@ -81,10 +83,12 @@ export function ChatPanel({
           </p>
         ) : empty ? (
           <div className={styles.empty}>
-            <p className={styles.emptyTitle}>Research a prospect for SSI</p>
+            <p className={styles.emptyTitle}>Research a prospect and write the first email</p>
             <p className={styles.emptyText}>
-              Name a company. A-SDR plans the research, searches the web and writes a brief on
-              whether SSI's software services fit, with a source behind every fact.
+              Name a company, and add their rep's email address if you want an email too. A-SDR
+              plans the research, searches the web and writes a brief on whether SSI's software
+              services fit, with a source behind every fact. Its Emailer then writes the cold
+              email, which is saved in the outbox and never sent.
             </p>
             {starters.length > 0 && (
               <div className={styles.starters}>
@@ -121,6 +125,8 @@ export function ChatPanel({
                   )
                 case 'brief':
                   return <BriefCard key={item.id} brief={item.brief} check={item.check} />
+                case 'email':
+                  return <EmailCard key={item.id} email={item.email} outboxHref="#/outbox" />
                 case 'notice':
                   return (
                     <p key={item.id} className={styles.notice}>
@@ -161,7 +167,11 @@ export function ChatPanel({
         <textarea
           className={styles.input}
           aria-label="Message A-SDR"
-          placeholder={ready ? 'Name a company to research, e.g. "Research Acme Corp"' : 'Waiting for the agents to wake up…'}
+          placeholder={
+            ready
+              ? 'e.g. "Research Acme Corp and email their rep, jo@example.com"'
+              : 'Waiting for the agents to wake up…'
+          }
           value={text}
           maxLength={MAX_INPUT_CHARS}
           rows={2}
@@ -177,7 +187,10 @@ export function ChatPanel({
           </button>
         </div>
       </form>
-      <p className={styles.privacy}>Chats are visible to every visitor: don't enter personal data.</p>
+      <p className={styles.privacy}>
+        Chats and the outbox are visible to every visitor: don't enter personal data; use made-up
+        addresses.
+      </p>
     </section>
   )
 }

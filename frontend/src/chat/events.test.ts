@@ -105,4 +105,47 @@ describe('chatReducer', () => {
     expect(state.plan).toEqual([])
     expect(state.tools).toEqual([])
   })
+
+  it('follows a handoff to the Emailer and adds its email to the chat', () => {
+    const email = {
+      to_email: 'sam@example.com',
+      to_name: 'Sam',
+      company: 'Acme',
+      subject: 'Your launch',
+      body: 'Hi Sam,',
+      from: 'A-SDR for SSI',
+    }
+    const started = apply([
+      ...textRun,
+      { id: 5, run_id: run, type: 'handoff_started', call_id: 'h1', agent: 'emailer', summary: 'Write to Sam at Acme' },
+    ])
+    expect(started.handoffs).toEqual([
+      { callId: 'h1', agent: 'emailer', job: 'Write to Sam at Acme', status: 'working' },
+    ])
+    const done = apply(
+      [
+        { id: 6, run_id: run, type: 'email', email },
+        { id: 7, run_id: run, type: 'handoff_finished', call_id: 'h1', agent: 'emailer', status: 'ok', summary: 'Checks passed' },
+      ],
+      started,
+    )
+    expect(done.handoffs[0]).toMatchObject({ status: 'ok', result: 'Checks passed' })
+    expect(done.items.at(-1)).toEqual({ kind: 'email', id: 6, email })
+  })
+
+  it('marks a handoff still working when the run ends as failed', () => {
+    const state = apply([
+      ...textRun,
+      { id: 5, run_id: run, type: 'handoff_started', call_id: 'h1', agent: 'emailer', summary: 'x' },
+      { id: 6, run_id: run, type: 'run_finished', status: 'failed', message: 'Try again.' },
+    ])
+    expect(state.handoffs[0].status).toBe('failed')
+  })
+
+  it('skips an event type it does not know', () => {
+    const unknown = { id: 5, run_id: run, type: 'from_the_future' } as unknown as PublicEvent
+    const state = apply([...textRun, unknown])
+    expect(state.lastId).toBe(5)
+    expect(state.items).toHaveLength(1)
+  })
 })

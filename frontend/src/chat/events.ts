@@ -48,6 +48,18 @@ export interface SourceCheck {
   removed: { id: string; reason: string }[]
 }
 
+/** An email the Emailer wrote, saved in the app's outbox; nothing is ever sent (D-034). */
+export interface Email {
+  to_email: string
+  to_name: string | null
+  company: string
+  subject: string
+  body: string
+  from: string
+}
+
+export type HandoffStatus = 'working' | 'ok' | 'needs_input' | 'failed'
+
 interface Saved {
   id: number
   run_id: string | null
@@ -69,6 +81,15 @@ export type PublicEvent =
   | { type: 'text_delta'; run_id: string; text: string; id?: undefined }
   | (Saved & { type: 'message'; text: string; partial: boolean })
   | (Saved & { type: 'brief'; brief: Brief; check: SourceCheck })
+  | (Saved & { type: 'handoff_started'; call_id: string; agent: string; summary: string })
+  | (Saved & {
+      type: 'handoff_finished'
+      call_id: string
+      agent: string
+      status: Exclude<HandoffStatus, 'working'>
+      summary: string
+    })
+  | (Saved & { type: 'email'; email: Email })
   | {
       // No id when the database was down as the run finished: it was only published.
       id?: number
@@ -83,6 +104,7 @@ export type ChatItem =
   | { kind: 'user'; id: number; text: string }
   | { kind: 'assistant'; id: number; text: string; partial: boolean }
   | { kind: 'brief'; id: number; brief: Brief; check: SourceCheck }
+  | { kind: 'email'; id: number; email: Email }
   | { kind: 'notice'; id: number; text: string }
 
 export interface ToolCall {
@@ -91,6 +113,17 @@ export interface ToolCall {
   summary: string
   status: 'working' | 'ok' | 'failed'
   /** What the call found ("5 results from 4 sites", "Search failed"), once it finishes. */
+  result?: string
+}
+
+/** One handoff from the orchestrator to a subagent (docs/agents/README.md, "Handoff pattern"). */
+export interface Handoff {
+  callId: string
+  agent: string
+  /** The job, as the orchestrator described it ("Write to Sam Taylor at Acme"). */
+  job: string
+  status: HandoffStatus
+  /** What came back ("Checks passed: …"), once it finishes. */
   result?: string
 }
 
@@ -103,6 +136,7 @@ export interface ChatState {
   writing: boolean
   plan: PlanStep[]
   tools: ToolCall[]
+  handoffs: Handoff[]
 }
 
 export const initialChatState: ChatState = {
@@ -114,6 +148,7 @@ export const initialChatState: ChatState = {
   writing: false,
   plan: [],
   tools: [],
+  handoffs: [],
 }
 
 export type ChatAction = { type: 'reset' } | { type: 'event'; event: PublicEvent }
@@ -139,6 +174,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         writing: false,
         plan: [],
         tools: [],
+        handoffs: [],
       }
     case 'run_started':
       return { ...next, running: true }
@@ -180,6 +216,27 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         streaming: '',
         writing: false,
       }
+    case 'handoff_started':
+      return {
+        ...next,
+        handoffs: [
+          ...state.handoffs,
+          { callId: event.call_id, agent: event.agent, job: event.summary, status: 'working' },
+        ],
+      }
+    case 'handoff_finished':
+      return {
+        ...next,
+        handoffs: state.handoffs.map((h) =>
+          h.callId === event.call_id ? { ...h, status: event.status, result: event.summary } : h,
+        ),
+      }
+    case 'email':
+      return {
+        ...next,
+        items: [...state.items, { kind: 'email', id: event.id, email: event.email }],
+        streaming: '',
+      }
     case 'run_finished': {
       const failed = event.status !== 'done'
       return {
@@ -188,6 +245,9 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         writing: false,
         streaming: '',
         tools: state.tools.map((t) => (t.status === 'working' ? { ...t, status: 'failed' } : t)),
+        handoffs: state.handoffs.map((h) =>
+          h.status === 'working' ? { ...h, status: 'failed' } : h,
+        ),
         items:
           failed && event.message
             ? [
@@ -198,5 +258,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
             : state.items,
       }
     }
+    default:
+      // An event type this page doesn't know yet (a newer backend): keep going.
+      return next
   }
 }

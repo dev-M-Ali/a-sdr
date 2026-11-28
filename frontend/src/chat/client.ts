@@ -1,4 +1,5 @@
 import { API_BASE_URL } from '../api'
+import type { Email } from './events'
 
 export interface ChatSummary {
   id: string
@@ -46,6 +47,15 @@ export interface Started {
 }
 
 export const listChats = () => request<ChatSummary[]>('/api/chats', { cache: 'no-store' })
+
+/** One saved email on the Outbox page. */
+export interface OutboxEmail extends Email {
+  id: number
+  chat_id: string
+  created_at: string | null
+}
+
+export const listOutbox = () => request<OutboxEmail[]>('/api/outbox', { cache: 'no-store' })
 
 export const createChat = (text: string, visitorId: string) =>
   postJson<Started>('/api/chats', { text, visitor_id: visitorId })

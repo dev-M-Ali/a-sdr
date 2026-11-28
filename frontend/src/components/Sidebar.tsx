@@ -5,8 +5,10 @@ interface Props {
   id: string
   chats: ChatSummary[] | null
   selected: string | null
+  outboxOpen: boolean
   onSelect: (chatId: string) => void
   onNew: () => void
+  onOutbox: () => void
 }
 
 function when(createdAt: string | null): string {
@@ -17,11 +19,20 @@ function when(createdAt: string | null): string {
 }
 
 /** Every visitor's chats, newest first (D-020, D-031). No delete or rename: anyone could wipe the demo. */
-export function Sidebar({ id, chats, selected, onSelect, onNew }: Props) {
+export function Sidebar({ id, chats, selected, outboxOpen, onSelect, onNew, onOutbox }: Props) {
   return (
     <aside id={id} className={styles.sidebar} aria-label="Chats">
       <button type="button" className={styles.newChat} onClick={onNew}>
         New chat
+      </button>
+      <button
+        type="button"
+        className={styles.outbox}
+        aria-current={outboxOpen ? 'page' : undefined}
+        onClick={onOutbox}
+      >
+        Outbox
+        <span className={styles.outboxHint}>emails the agents wrote</span>
       </button>
       <h2 className={styles.heading}>Chats from all visitors</h2>
       {chats === null ? (
@@ -35,7 +46,7 @@ export function Sidebar({ id, chats, selected, onSelect, onNew }: Props) {
               <button
                 type="button"
                 className={styles.chat}
-                aria-current={chat.id === selected ? 'true' : undefined}
+                aria-current={chat.id === selected && !outboxOpen ? 'true' : undefined}
                 onClick={() => onSelect(chat.id)}
               >
                 <span className={styles.title}>{chat.title}</span>
