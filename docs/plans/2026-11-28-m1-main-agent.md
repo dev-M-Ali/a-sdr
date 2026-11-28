@@ -374,19 +374,18 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 
 **Where it stands:**
 - M1-T1…T6 are done and committed on `M1-main-agent`, which is pushed to `origin`.
-- M1-T7 is in progress: the independent code review is done and its fixes are applied (below). The owner opens the PR on GitHub (O-27).
-- Gates green after the review fixes: backend 92 tests, frontend 23 tests, secret scan clean.
+- M1-T7: slice 1a is merged (`main` at `54775dd`) and live at https://a-sdr.vercel.app (backend https://asdr-backend-k7m2.onrender.com). The independent review's fixes are applied (below).
+- Smoke test: all 16 checks pass on the live URLs.
+- Live checks (2026-11-28):
+  - a streamed answer, then a follow-up that used it (compact history); a refresh mid-answer showed the complete answer with nothing lost or doubled (the run ended during the ~3 s reload, so live resumption itself is covered by the tests); no console errors;
+  - a layout bug found and fixed: under 900 px on a short window the graph panel covered the Send button (`54775dd`);
+  - the plan panel can't be checked in 1a: the model plans research requests, and search is off until 1b. Check it in M1-T11;
+  - forged headers: a client-sent `CF-Connecting-IP` is refused by Cloudflare in front of Render (403, error 1000), so it can't be forged. Two runs with different forged `X-Forwarded-For` and `True-Client-IP` were sent at 17:32:10 and 17:32:18 UTC. **Left: the owner reads their Render log lines** (`Run request: client key … via …`); both must show the same key, via `cf-connecting-ip`.
+- Not checked: whether the Blueprint sync applied `--timeout-graceful-shutdown 10` (the owner can see it in the service's Start Command).
 
-**Left in T7, in order:**
-1. PR opened by the owner, then merged by pushing `main`.
-2. The owner applies the Render Blueprint sync (`TAVILY_API_KEY` `sync: false`, `--timeout-graceful-shutdown 10`).
-3. Smoke test.
-4. Live checks:
-   - a message shows the plan and a streamed answer;
-   - a refresh mid-run resumes;
-   - the forged-header check: send two run requests with different forged `X-Forwarded-For` / `CF-Connecting-IP` values. The owner reads the Render log lines `Run request: client key … via …`, and the key must not change.
+**Left in T7:** the owner's log check above.
 
-**Spend:** $0.045 so far in total (budget left $24.955; M1's target is ≤ $1.50). Live runs were Haiku plumbing checks only.
+**Spend:** $0.068 so far in total (budget left $24.932; M1's target is ≤ $1.50). Live runs: Haiku plumbing checks locally, then four short Sonnet runs in the T7 live checks.
 
 **Local development (this machine):**
 - Another session's servers hold ports 5173 (Vite) and 8000 (uvicorn): leave them alone.
@@ -421,6 +420,7 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
   - decide whether a run that fails on our side (rate limit, outage, restart) should give the visitor's run back (put it to the owner with the measured numbers);
   - check whether a deep-dive comes near the 150,000-token cap, which only fails a run after the tokens are spent.
 - **T13:** prune this section's machine-specific notes (ports, launch config) before the repo goes public.
+- **Before judging (M9):** the chat list is public and the database is shared with development (D-024), so delete the test chats (local plumbing checks, the T7 "Forged-header check" chats) before submission.
 
 ## Code review of slice 1a (independent, 2026-11-28)
 
