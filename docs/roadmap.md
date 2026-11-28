@@ -82,8 +82,8 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M1-T8 | `web_search` | [web_search](plans/2026-11-28-m1-main-agent.md#web_search-shared-tool-1b) | T7 | backend/app/tools/ | M1 | done |
 | M1-T9 | Brief + source check + starter cards | [Source check](plans/2026-11-28-m1-main-agent.md#source-check-m1s-check-step-code-only) | T8 | backend/app/checks/, backend/app/runs.py, frontend/ | M1 | done |
 | M1-T10 | Evals + cost | [Testing and evals](plans/2026-11-28-m1-main-agent.md#testing-and-evals) | T9, O-14 | backend/evals/, backend/scripts/, docs/agents/ | M1 | done |
-| M1-T11 | Ship 1b | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T10 | any | M1 | done |
-| M1-T12 | Reliability checks | [Verification](plans/2026-11-28-m1-main-agent.md#verification-end-to-end-on-the-live-url) | T11 | any | M1 | done |
+| M1-T11 | Ship 1b | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T10 | any | M1 | done (live check in T14) |
+| M1-T12 | Reliability checks | [Verification](plans/2026-11-28-m1-main-agent.md#verification-end-to-end-on-the-live-url) | T11 | any | M1 | done (live checks in T14) |
 | M1-T13 | Polish | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T12 | frontend/, docs/, README.md | M1 | done |
 | M1-T14 | Close M1 | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T13 | any | M1 | todo |
 

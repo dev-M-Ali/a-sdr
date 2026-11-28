@@ -125,7 +125,7 @@ export function BriefCard({ brief, check }: { brief: Brief; check: SourceCheck }
 
       {brief.gaps.length > 0 && (
         <section>
-          <h4>Not found</h4>
+          <h4>Gaps and notes</h4>
           <ul className={styles.gaps}>
             {brief.gaps.map((gap, i) => (
               <li key={`${i}-${gap}`}>{gap}</li>

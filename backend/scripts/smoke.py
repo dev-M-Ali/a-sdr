@@ -142,9 +142,10 @@ def main() -> int:
     )
     report.check("backend database is ready", health.get("db") == "ready", health.get("db", "?"))
     report.check("backend LLM is configured", health.get("llm") == "configured")
+    # Live, research (the starter cards) needs search; a local server may run without it.
     report.check(
-        "backend reports web search",
-        health.get("search") in ("configured", "missing"),
+        "backend web search is configured",
+        health.get("search") == "configured" or (args.local and health.get("search") == "missing"),
         health.get("search", "?"),
     )
 

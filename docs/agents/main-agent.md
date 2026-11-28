@@ -176,5 +176,5 @@ On the live URL in a private window: click a starter card. The plan, the search 
 - 2026-11-28: created (M1-T1).
 - 2026-11-28: `web_search` built (M1-T8); its request, caps and errors recorded above.
 - 2026-11-28: slice 1b review fixes: the source check matches words (titles included), notes and drops the angle on partial removals, says "not enough public information" when nothing was found, and strips ids from the prose; a finished run ticks off its plan; the history marks a brief as researched and checked; the prompt treats a page with planted instructions as unreliable.
-- 2026-11-28: slice 1c: gaps are up to 4 salesperson-facing items (no search narration, field names or ids; the ignored-result note only when it happened); source ids are stripped from gaps too. Reliability checks mapped to their tests.
+- 2026-11-28: slice 1c: gaps are up to 4 salesperson-facing items (no search narration, field names or ids; the ignored-result note only when it happened); ids are stripped from gaps and fact text too, gaps capped at 6 in code, and the card heading is "Gaps and notes"; the evals check gaps. Reliability checks mapped to their tests.
 - 2026-11-28: evals built and passed on Sonnet (M1-T10); `RUN_TIMEOUT_S` 240 → 120 s from the measurements; `SEARCHES_PER_DAY` 30 → 120 (O-30), so `RUNS_PER_DAY` stays 30 (the LLM figure).
