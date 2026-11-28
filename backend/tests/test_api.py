@@ -1,0 +1,208 @@
+"""Chat API and visitor limits, with an in-memory database and no real runs."""
+
+from collections.abc import AsyncIterator, Awaitable, Callable
+from typing import Any
+from uuid import UUID, uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from starlette.requests import Request
+
+from app.agents.main_agent import build_main_agent
+from app.config import Settings
+from app.limits import Limits, client_ip
+from app.llm import build_client, main_agent_model
+from app.main import create_app
+from app.runs import RunEngine
+from tests.fake_db import FakeDatabase
+from tests.fakes import FAKE_BASE_URL, FAKE_KEY
+
+VISITOR = "visitor-0001"
+
+
+class FakeEngine(RunEngine):
+    """Records starts instead of running the agent."""
+
+    started: list[tuple[UUID, str]]
+
+    async def start(self, chat_id: UUID, text: str) -> UUID:
+        self.started.append((chat_id, text))
+        return uuid4()
+
+    async def stream(self, chat_id: UUID, after_id: int) -> AsyncIterator[str]:
+        yield f"data: after {after_id}\n\n"
+
+
+class Setup:
+    def __init__(
+        self,
+        budget: Callable[[], Awaitable[float | None]] | None = None,
+        **overrides: Any,
+    ) -> None:
+        values: dict[str, Any] = {
+            "litellm_api_key": FAKE_KEY,
+            "litellm_base_url": FAKE_BASE_URL,
+            "budget_floor_usd": 0,
+            **overrides,
+        }
+        settings = Settings(_env_file=None, **values)
+        self.db = FakeDatabase()
+        self.engine = FakeEngine(
+            db=self.db.as_db(),
+            settings=settings,
+            # As in the app: building the model fails when the gateway isn't configured.
+            agent_factory=lambda: build_main_agent(
+                main_agent_model(settings, client=build_client(settings))
+            ),
+        )
+        self.engine.started = []
+
+        async def no_budget_info() -> float | None:
+            return None
+
+        self.limits = Limits(
+            settings,
+            self.db.as_db(),
+            runs_here=lambda: self.engine.runs_here,
+            budget_left=budget or no_budget_info,
+        )
+        app = create_app(settings)
+        app.state.db, app.state.engine, app.state.limits = self.db, self.engine, self.limits
+        self.client = TestClient(app)
+
+    def send(
+        self, text: str = "Research Example Co", visitor: str = VISITOR, **headers: str
+    ) -> Any:
+        return self.client.post(
+            "/api/chats", json={"text": text, "visitor_id": visitor}, headers=headers
+        )
+
+
+def test_new_chat_starts_a_run() -> None:
+    s = Setup()
+    text = "Research Example Co, a company with a very long name for the title"
+    response = s.send(f"  {text}  ")
+    assert response.status_code == 202
+    chat_id = UUID(response.json()["chat_id"])
+    assert s.db.sessions[chat_id] == text[:60]  # the title
+    assert s.engine.started == [(chat_id, text)]
+    listed = s.client.get("/api/chats").json()
+    assert [c["id"] for c in listed] == [str(chat_id)]
+
+
+@pytest.mark.parametrize(
+    ("text", "status", "kind"), [("x" * 1001, 413, "input_too_long"), ("   ", 422, "other")]
+)
+def test_bad_input_is_refused_before_any_write(text: str, status: int, kind: str) -> None:
+    s = Setup()
+    response = s.send(text)
+    assert response.status_code == status
+    assert response.json()["error_kind"] == kind
+    assert s.db.sessions == {} and s.engine.started == []
+
+
+def test_visitor_id_is_required() -> None:
+    s = Setup()
+    assert s.send(visitor="bad id!").status_code == 422
+
+
+def test_not_configured_gateway_is_refused_without_writes() -> None:
+    s = Setup(litellm_api_key=None, litellm_base_url=None)
+    response = s.send()
+    assert response.status_code == 503 and response.json()["error_kind"] == "not_configured"
+    assert s.db.sessions == {}
+
+
+def test_visitor_limit_counts_per_browser() -> None:
+    s = Setup(runs_per_visitor_per_day=1, runs_per_ip_per_day=0)
+    assert s.send().status_code == 202
+    refused = s.send()
+    assert refused.status_code == 429
+    assert refused.json() == {
+        "error_kind": "visitor_limit",
+        "message": "You've used your 1 live runs for today. Please try again tomorrow.",
+    }
+    assert s.send(visitor="visitor-0002").status_code == 202  # another browser
+    assert len(s.db.sessions) == 2  # the refused request wrote nothing
+
+
+def test_ip_ceiling_counts_across_browsers() -> None:
+    s = Setup(runs_per_visitor_per_day=0, runs_per_ip_per_day=1)
+    assert s.send(visitor="visitor-0001").status_code == 202
+    assert s.send(visitor="visitor-0002").json()["error_kind"] == "ip_limit"
+
+
+def test_limits_switched_off_with_zero() -> None:
+    s = Setup(runs_per_visitor_per_day=0, runs_per_ip_per_day=0, runs_per_day=0)
+    assert all(s.send().status_code == 202 for _ in range(4))
+
+
+@pytest.mark.anyio
+async def test_daily_limit_and_busy() -> None:
+    s = Setup(runs_per_day=1)
+    chat = await s.db.create_session("old")
+    await s.db.create_run(chat, timeout_s=60)
+    assert s.send().json()["error_kind"] == "daily_limit"
+
+    busy = Setup(max_concurrent_runs=0)
+    response = busy.send()
+    assert response.status_code == 503 and response.json()["error_kind"] == "busy"
+
+
+def test_budget_floor_is_cached_and_fails_open() -> None:
+    calls: list[int] = []
+
+    async def low() -> float | None:
+        calls.append(1)
+        return 0.5
+
+    s = Setup(budget=low, budget_floor_usd=1.0)
+    assert s.send().json()["error_kind"] == "budget_floor"
+    assert s.send().json()["error_kind"] == "budget_floor"
+    assert len(calls) == 1  # cached for 5 minutes
+
+    async def unknown() -> float | None:
+        return None
+
+    assert Setup(budget=unknown, budget_floor_usd=1.0).send().status_code == 202
+
+
+@pytest.mark.anyio
+async def test_follow_up_message() -> None:
+    s = Setup()
+    chat = UUID(s.send().json()["chat_id"])
+    url = f"/api/chats/{chat}/messages"
+    body = {"text": "And their hiring?", "visitor_id": VISITOR}
+    assert s.client.post(url, json=body).status_code == 202
+
+    await s.db.create_run(chat, timeout_s=60)  # a run in progress (another server)
+    busy = s.client.post(url, json=body)
+    assert busy.status_code == 409 and busy.json()["error_kind"] == "chat_busy"
+
+    missing = s.client.post(f"/api/chats/{uuid4()}/messages", json=body)
+    assert missing.status_code == 404
+
+
+def test_events_route() -> None:
+    s = Setup()
+    chat = UUID(s.send().json()["chat_id"])
+    response = s.client.get(f"/api/chats/{chat}/events?after=7")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert response.headers["cache-control"] == "no-cache"
+    assert response.text == "data: after 7\n\n"
+    assert s.client.get(f"/api/chats/{uuid4()}/events").status_code == 404
+
+
+def _request(headers: dict[str, str]) -> Request:
+    raw = [(k.lower().encode(), v.encode()) for k, v in headers.items()]
+    return Request({"type": "http", "headers": raw, "client": ("10.0.0.9", 1234)})
+
+
+def test_client_ip_prefers_proxy_set_headers() -> None:
+    both = {"CF-Connecting-IP": "1.1.1.1", "X-Forwarded-For": "6.6.6.6, 10.0.0.1"}
+    assert client_ip(_request(both)) == ("1.1.1.1", "cf-connecting-ip")
+    assert client_ip(_request({"True-Client-IP": "2.2.2.2"})) == ("2.2.2.2", "true-client-ip")
+    forwarded = {"X-Forwarded-For": "3.3.3.3, 10.0.0.1"}
+    assert client_ip(_request(forwarded)) == ("3.3.3.3", "x-forwarded-for")
+    assert client_ip(_request({})) == ("10.0.0.9", "peer")

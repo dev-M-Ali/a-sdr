@@ -10,9 +10,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.agents.main_agent import build_main_agent
+from app.api import router
 from app.config import Settings, get_settings
 from app.db import Database
+from app.limits import Limits
+from app.llm import budget_left, build_client, main_agent_model
 from app.log_setup import install_redaction
+from app.runs import RunEngine
 
 logger = logging.getLogger("app")
 
@@ -55,13 +60,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     install_redaction(settings.secret_values())
     db = Database(settings.database_url.get_secret_value() if settings.database_url else None)
+    engine = RunEngine(
+        db=db,
+        settings=settings,
+        agent_factory=lambda: build_main_agent(
+            main_agent_model(settings, client=build_client(settings))
+        ),
+    )
+    limits = Limits(
+        settings,
+        db,
+        runs_here=lambda: engine.runs_here,
+        budget_left=lambda: budget_left(settings),
+    )
+
+    async def start_up() -> None:
+        await db.migrate_in_background()
+        await engine.sweep_stale()
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         # Migrations run in the background: the port opens at once, and a slow or
         # unreachable database never blocks start-up or /health.
-        task = asyncio.create_task(db.migrate_in_background()) if db.configured else None
+        task = asyncio.create_task(start_up()) if db.configured else None
         yield
+        await engine.shutdown()  # running runs end as `interrupted`; event streams close
         if task is not None:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -82,6 +105,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["Content-Type"],
     )
     app.state.db = db
+    app.state.engine = engine
+    app.state.limits = limits
+    app.include_router(router)
 
     llm_configured = settings.litellm_base_url is not None and settings.litellm_api_key is not None
 
@@ -100,6 +126,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "commit": settings.render_git_commit,
             "db": db_state,
             "llm": "configured" if llm_configured else "missing",
+            "search": "configured" if settings.tavily_api_key is not None else "missing",
         }
 
     return app

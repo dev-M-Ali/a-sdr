@@ -21,6 +21,7 @@ def test_health_ok(settings: Settings) -> None:
         "commit": "dev",
         "db": "pending",
         "llm": "configured",
+        "search": "missing",
     }
 
 

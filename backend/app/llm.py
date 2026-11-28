@@ -220,6 +220,24 @@ def subagent_model(
     return get_model(override or (settings or get_settings()).model_subagents, client=client)
 
 
+async def budget_left(settings: Settings) -> float | None:
+    """The key's remaining budget in USD, from LiteLLM's `/key/info` (no LLM call, no spend).
+    None when it can't be read."""
+    if settings.litellm_base_url is None or settings.litellm_api_key is None:
+        return None
+    url = gateway_base_url(settings.litellm_base_url.get_secret_value()) + "/key/info"
+    headers = {"Authorization": f"Bearer {settings.litellm_api_key.get_secret_value()}"}
+    try:
+        async with httpx2.AsyncClient(timeout=10) as client:
+            response = await client.get(url, headers=headers)
+        if response.status_code != 200:
+            return None
+        info = response.json().get("info", {})
+        return float(info["max_budget"]) - float(info["spend"])
+    except httpx2.HTTPError, ValueError, KeyError, TypeError:
+        return None
+
+
 LLMErrorKind = Literal["budget", "rate_limit", "unavailable", "other"]
 
 

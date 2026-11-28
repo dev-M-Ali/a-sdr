@@ -44,6 +44,18 @@ def fetch(
         return exc.code, {k.lower(): v for k, v in exc.headers.items()}, ""
 
 
+def post_json(url: str, payload: dict[str, str], timeout: float = 15) -> tuple[int, str]:
+    data = json.dumps(payload).encode()
+    request = urllib.request.Request(  # noqa: S310
+        url, data=data, headers={"Content-Type": "application/json"}, method="POST"
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
+            return response.status, response.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as exc:
+        return exc.code, ""
+
+
 def _git(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(  # noqa: S603
         ["git", *args],  # noqa: S607
@@ -130,6 +142,25 @@ def main() -> int:
     )
     report.check("backend database is ready", health.get("db") == "ready", health.get("db", "?"))
     report.check("backend LLM is configured", health.get("llm") == "configured")
+    report.check(
+        "backend reports web search",
+        health.get("search") in ("configured", "missing"),
+        health.get("search", "?"),
+    )
+
+    # 1b. Chat API, without starting a run (no spend).
+    status, _, body = fetch(f"{backend}/api/chats")
+    chats = json.loads(body) if status == 200 else None
+    report.check("chat list answers 200 JSON", isinstance(chats, list), f"HTTP {status}")
+    status, _ = post_json(
+        f"{backend}/api/chats", {"text": "x" * 1001, "visitor_id": "smoke-test-visitor"}
+    )
+    _, _, after = fetch(f"{backend}/api/chats")
+    report.check(
+        "an oversized message is refused and writes nothing",
+        status == 413 and chats is not None and len(json.loads(after or "[]")) == len(chats),
+        f"HTTP {status}",
+    )
 
     # 2. Frontend page and bundle.
     status, _, html = fetch(frontend)
