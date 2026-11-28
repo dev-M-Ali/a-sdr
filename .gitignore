@@ -5,6 +5,15 @@ docs/official/
 .env*
 !.env.example
 
+# Build output, dependencies and tool caches
+.venv/
+node_modules/
+dist/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
 # Override the global gitignore for project files sessions must share
 !CLAUDE.md
 !.claude/settings.json
