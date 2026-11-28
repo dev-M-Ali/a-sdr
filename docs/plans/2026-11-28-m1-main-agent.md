@@ -373,6 +373,7 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 ## Implementation notes (handoff, 2026-11-28)
 
 **Where it stands:**
+- **Resume here: M1-T8 (`web_search`) has started; no code written yet.** Its spec: "`web_search` (shared tool, 1b)" in Design, the T8 row in Tasks, and "Next (T8–T10)" below. Slice 1b keeps using the branch `M1-main-agent` (it already holds `main`, plus a docs-only commit not yet on `main`).
 - M1-T1…T6 are done and committed on `M1-main-agent`, which is pushed to `origin`.
 - M1-T7: slice 1a is merged (`main` at `54775dd`) and live at https://a-sdr.vercel.app (backend https://asdr-backend-k7m2.onrender.com). The independent review's fixes are applied (below).
 - Smoke test: all 16 checks pass on the live URLs.
@@ -380,10 +381,9 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
   - a streamed answer, then a follow-up that used it (compact history); a refresh mid-answer showed the complete answer with nothing lost or doubled (the run ended during the ~3 s reload, so live resumption itself is covered by the tests); no console errors;
   - a layout bug found and fixed: under 900 px on a short window the graph panel covered the Send button (`54775dd`);
   - the plan panel can't be checked in 1a: the model plans research requests, and search is off until 1b. Check it in M1-T11;
-  - forged headers: a client-sent `CF-Connecting-IP` is refused by Cloudflare in front of Render (403, error 1000), so it can't be forged. Two runs with different forged `X-Forwarded-For` and `True-Client-IP` were sent at 17:32:10 and 17:32:18 UTC. **Left: the owner reads their Render log lines** (`Run request: client key … via …`); both must show the same key, via `cf-connecting-ip`.
+  - forged headers: a client-sent `CF-Connecting-IP` is refused by Cloudflare in front of Render (403, error 1000), so it can't be forged. Two runs with different forged `X-Forwarded-For` and `True-Client-IP` (17:32:10 and 17:32:18 UTC) logged the same client key, via `cf-connecting-ip` (read by the owner). The IP ceiling holds.
 - Not checked: whether the Blueprint sync applied `--timeout-graceful-shutdown 10` (the owner can see it in the service's Start Command).
-
-**Left in T7:** the owner's log check above.
+- **M1-T7 is done.**
 
 **Spend:** $0.068 so far in total (budget left $24.932; M1's target is ≤ $1.50). Live runs: Haiku plumbing checks locally, then four short Sonnet runs in the T7 live checks.
 
@@ -399,6 +399,12 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 - `main_agent_model(settings)` uses the global shared client unless it's given `client=build_client(settings)`. `main.py` passes it, so an unconfigured gateway is refused before any write.
 - `ruff format` turns `\u` escapes back into literal characters, so curly quotes need `# noqa: RUF001`.
 - Prompt caching works through the gateway: the second Haiku run read 4,043 cached tokens.
+- Commit messages in PowerShell 5.1: a here-string piped to `git commit -F -` fails, so write the message to a file in the scratchpad and use `git commit -F <file>`.
+- Merging a slice: the owner opens the PR; Claude fast-forwards with `git push origin M1-main-agent:main`, which marks the PR merged and deploys.
+- After a deploy, the smoke test passes while the backend reports an older commit when only `frontend/` changed: Render redeploys only on `backend/` changes (by design).
+- Reading the remaining budget without a model call: from `backend/`, `uv run python -c "import asyncio; from app.config import Settings; from app.llm import budget_left; print(asyncio.run(budget_left(Settings())))"`.
+- `TAVILY_API_KEY` is in `.env.local` and in Render (O-14 done), so live search checks can run locally once T8 is built (each search costs a Tavily credit; 1,000 a month free).
+- Pydantic AI 2.77 runs a response's tool calls in parallel; event saves are serialised in `RunEngine.save` so ids stay in order.
 
 **Next (T8–T10):**
 - **`web_search` (`app/tools/web_search.py`):**
