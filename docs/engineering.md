@@ -16,7 +16,7 @@ Evidence: [research §1–2](research/agent-design.md#1-architecture-workflows-f
 ## Models and context
 Evidence: [research §3–4](research/agent-design.md#3-context-engineering)
 
-- **Two models:** `claude-haiku` for extraction and simple steps; `claude-sonnet-5-5` for planning, writing and critics. Change a step's model only on eval evidence.
+- **Two models (D-027):** the main agent runs on `claude-sonnet-5-5`; every subagent, critics included, defaults to `claude-haiku` and moves to Sonnet only when traces or evals show Haiku is too weak. Record each move in the agent's doc.
 - Log the response's `model` on every call (server log).
 - **Context is a budget:** the smallest high-signal context per call; stable prefix first (tools → system prompt → variable data), no timestamps at the top, deterministic JSON.
 - Restart a subagent from a clean brief rather than a long, possibly wrong history.

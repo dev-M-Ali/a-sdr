@@ -62,7 +62,7 @@ The same template reviews code: point `Review:` at the branch diff or the change
 This is the only copy. A slice or feature is done when:
 
 **Quality gates**
-- Build, typecheck, lint and tests pass before every push (CI enforces it once M0 sets it up).
+- Build, typecheck, lint, tests and the secret scan pass locally before every push (no CI, D-029). Commands: [CLAUDE.md](../CLAUDE.md#stack-at-a-glance).
 - The smoke-test script passes against the **live** URL after the slice deploys.
 - An independent code review (a fresh subagent per §3, or `/code-review`) ran before the slice merged to `main`; valid findings fixed.
 - At a milestone's end: the owner signs off on the live app.
@@ -79,6 +79,8 @@ This is the only copy. A slice or feature is done when:
 
 ## 6. Parallel sessions
 
+**Currently one session at a time (D-023):** the roadmap is edited on the working branch, and the rules below apply only if parallel sessions return.
+
 - **Claims:** set the task to `doing` with your session name in [roadmap.md](roadmap.md#current-milestone-tasks) and commit it to the **local** `main` before branching; local worktrees share refs, so other sessions see it. Push claims together with real changes, so a claim never triggers a deploy by itself. Edit roadmap.md only on `main`, to avoid merge conflicts.
 - **One writer per area:** two `doing` tasks never share a **Touches** area. Each session works in its own git worktree/branch and merges often.
 - **Contracts first:** when two pieces meet (agent ↔ agent, agent ↔ UI), update the agent doc's interface **before** parallel implementation.
@@ -90,5 +92,5 @@ This is the only copy. A slice or feature is done when:
 
 - **Deploy only from the public repo** (filter: "public GitHub repo that matches the app"). Never deploy a local build that isn't pushed.
 - The URL is shared and submitted only at the end (D-010).
-- **Production freeze after the final submission** (D-006): no pushes to the deployed branch at all, not even critical fixes; the organizers allow none after the deadline. So the app must be stable when we submit. M0 decides the mechanism (a separate production branch or Vercel's Ignored Build Step).
+- **Production freeze after the final submission** (D-006): no pushes to the deployed branch at all, not even critical fixes; the organizers allow none after the deadline. So the app must be stable when we submit. No mechanism: the owner starts every session and starts none after submission (D-023).
 - Until winners are announced (mid-December): check the LiteLLM budget and third-party credits weekly.

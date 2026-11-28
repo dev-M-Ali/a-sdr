@@ -34,8 +34,10 @@ The backend sleeps on Render's free tier when idle ([D-017](decisions.md#decisio
 - **Budget trade-off:** lower effort means shorter summaries or none.
 - **Agent notes, not facts:** a summary can repeat text from a web page the agent read. Render it as plain text, labelled as the agent's reasoning.
 
-**Layout: chat beside an orchestration graph** (proposed 2026-11-28 from the design canvas; serves Presentation and Completeness). The owner shaped it on the canvas; adopt it formally in the M0 plan.
-- Chat and graph panel split 50/50. The [sessions list](decisions.md#decisions) (D-020) is a drawer over the chat, opened from a button at the top left.
+## Layout
+
+**Chat beside an orchestration graph** (adopted, D-025; serves Presentation and Completeness). The owner shaped it on the design canvas.
+- Chat and graph panel split 50/50; they stack on narrow screens. The [sessions list](decisions.md#decisions) (D-020) is a drawer over the chat, opened from a button at the top left.
 - The graph draws the star of D-018: the orchestrator in the centre and each subagent around it, joined only to the orchestrator by a pair of arrows (job out, result back, each labelled). Specialists are never joined to each other; tool calls hang off the agent that made them.
 - Node states: done (plain card), working now (accent ring), waiting (dashed). A failed check is a dashed warn arrow back to the orchestrator.
 - Under the graph: the orchestrator's plan (steps ticked off) and its latest decision. Nodes are not clickable.
