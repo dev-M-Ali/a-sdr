@@ -1,0 +1,117 @@
+# Main agent (A-SDR)
+
+**Status:** building  ·  **Last updated:** 2026-11-28  ·  **Plan:** [2026-11-28-m1-main-agent](../plans/2026-11-28-m1-main-agent.md)
+
+## Purpose
+SSI's sales development representative (D-038). It owns the chat, states its plan, does the work or (from M2) delegates it to subagents, and combines the results. In M1, alone, it runs the **prospect deep-dive** (D-041): the user names a company, and it returns a sourced brief on whether SSI's services might fit.
+
+## Rubric value
+- **Completeness:** a visible plan, real tool calls, and a code check on every cited fact.
+- **Business value:** a brief an SDR would use before outreach.
+- **Presentation:** the plan, the searches and the brief stream live into the chat and the graph.
+
+## Model
+- `MODEL_MAIN_AGENT`, default `claude-sonnet-5-5` (D-027, D-032).
+- Effort `medium`, `max_tokens` 12,000, always streamed.
+- Prompt caching on instructions and tools, measured in M1-T10.
+
+## Persona and system prompt
+Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instructions=`: `backend/app/agents/prompts/main_agent.md`. SSI facts come only from `backend/app/agents/ssi_profile.md` (public website, brief).
+
+## Interface
+- **Called by:** the API, once per user message (one run).
+- **Input:** the user's text (≤ 1,000 characters) plus a compact history: the chat's last 3 turns, each as the user's text and the final answer or brief rendered as text.
+- **Output:** one of these:
+  - a `ProspectBrief`, for a deep-dive;
+  - plain text, for anything else (clarifying questions, refusals, follow-up answers).
+
+**ProspectBrief.** The model never writes URLs, dates or titles: code fills them in from the search results, by id.
+- `company`;
+- `website`: a domain, kept only if it appears in this run's results;
+- `about: [Fact]`: what the company does;
+- `signals: [Signal]`: funding, hiring, a launch, expansion, leadership or a partnership. The date comes from the result's `published_date`;
+- `fit`: `explanation`, then `based_on: [fact/signal ids]`, then `verdict: strong | possible | weak | insufficient_evidence`, then `ssi_services` (from the profile's six services);
+- `angle`: one or two sentences on how SSI could open the conversation;
+- `gaps: [str]`: what wasn't found.
+
+`Fact` and `Signal` each carry `id`, `text`, `quote` (verbatim) and `source_id` (`S1`…`Sn`, numbered once per run).
+
+**Public events** (the contract with the UI). They are saved to `run_history` except `text_delta` and the heartbeat. Each has `type`, `run_id` and `id` (its row id). Every field is typed and allow-listed: no raw provider errors, headers, model names or budget figures.
+
+| type | Payload |
+|---|---|
+| `user_message` | `text` |
+| `run_started` | |
+| `plan` | `steps: [{title, status: pending\|doing\|done}]` |
+| `tool_started` | `call_id`, `tool`, `summary` (≤ 120 chars) |
+| `tool_finished` | `call_id`, `status: ok\|failed`, `summary`, `sources: [{id, title, url}]` |
+| `writing` | (the brief is being written) |
+| `text_delta` | `text` (not saved) |
+| `message` | `text`, `partial` |
+| `brief` | `brief`, `check: {verified, removed: [{id, reason}]}` |
+| `run_finished` | `status: done\|failed\|interrupted`, `error_kind`, `message` |
+
+- **Hands off to:** nobody in M1. From M2 it calls subagents as tools (D-018), and they read the brief by reference: its `run_history` row id.
+
+## Tools and APIs
+| Tool / API | Purpose | Env var(s) (names only) | Cost / limits |
+|---|---|---|---|
+| `plan_update(steps)` | States or revises the plan; a deep-dive calls it first, alongside the first searches | none | No extra request |
+| `web_search(query, recent_only)` (shared; slice 1b) | Tavily search, 5 results, wrapped as untrusted (D-043, D-044) | `TAVILY_API_KEY` | 1 credit each; 1,000 free a month; ≤ 4 per run (`MAX_SEARCHES_PER_RUN`), ≤ 30 a day (`SEARCHES_PER_DAY`) |
+
+## Memory
+M1 writes no shared knowledge. Each brief is a `run_history` artifact that later agents read by reference.
+
+## Quality check
+A **source check** in code (`app/checks/sources.py`) runs on every brief, with no LLM critic until M2 (D-033). It checks that:
+- each fact and signal cites a `source_id` from this run;
+- its quote appears in that result's text (normalised).
+
+Failing items are removed. The website must be a domain seen in the results. If none of the fit's `based_on` ids survive, the verdict becomes `insufficient_evidence`. The result is shown on every brief, even on a full pass.
+
+## Guardrails
+| Cap | Value | Env var |
+|---|---|---|
+| Model requests per run | 8 | |
+| Tokens per run | 150,000 | |
+| Searches | 4 per run, 30 per day | `MAX_SEARCHES_PER_RUN`, `SEARCHES_PER_DAY` |
+| Consecutive failed tool calls | 3, then the tools are withdrawn | |
+| Run timeout | 240 s (set from M1-T10's measurements) | `RUN_TIMEOUT_S` |
+| Deadline guard | Tools are withdrawn on the last allowed request or when < 60 s remain; each request's timeout is min(90 s, remaining − 15 s) | |
+| Input | ≤ 1,000 characters | |
+| Runs per browser / per IP / for everyone | 5 / 15 per 24 h (D-045) / set in M1-T10 | `RUNS_PER_VISITOR_PER_DAY`, `RUNS_PER_IP_PER_DAY`, `RUNS_PER_DAY` (0 = off) |
+| Runs at once | 3 | `MAX_CONCURRENT_RUNS` |
+| Budget floor | Refuse new runs below $1.00 left | `BUDGET_FLOOR_USD` |
+
+- **Scope:** in scope are prospect research for SSI, questions about SSI's services, and follow-ups. Anything else gets a short refusal.
+- **No outward action exists in M1.**
+
+## Evals
+Built in M1-T10: 5 cases under `backend/evals/`.
+1. A well-known company.
+2. An obscure company (must abstain).
+3. An injected instruction in a stubbed search result.
+4. An out-of-scope request.
+5. A follow-up turn.
+
+The code assertions reuse the source check. Results and the measured cost per run are recorded here.
+
+## UI
+- **Chat:** the user's and the agent's messages as plain text, streaming. The brief renders as a report card with a source chip on each fact and the source-check badge.
+- **Graph:** the orchestrator hub, plus a tool node per search. The plan with its ticks sits under the graph, with "Writing the brief" during `writing`.
+
+## Failure modes and fallbacks
+| Failure | User sees | Fallback |
+|---|---|---|
+| Gateway 429 after retries, or too many runs at once | "A-SDR is busy…" | Try again in a minute |
+| Budget error or budget floor | "The demo's AI budget is used up…" | Recorded runs (M8) |
+| Search quota or auth error | "Web search is unavailable right now…" | Run ends early, no empty brief |
+| `max_tokens`, refusal, timeout | A short "couldn't finish" line; partial text kept | Retry |
+| Server restart mid-run | "This run was interrupted…" (after its deadline) | Send again |
+| Visitor or daily limit | The limit message, with the configured number | Later |
+
+## End-to-end check
+On the live URL in a private window: click a starter card. The plan, the search nodes, "Writing the brief" and then a brief with a source-check badge must appear, and every source link must open the cited page. Then ask a follow-up question; it must use the brief.
+
+## Changelog
+- 2026-11-28: created (M1-T1).

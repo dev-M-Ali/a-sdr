@@ -6,7 +6,7 @@ Each agent has a contract doc here, created from [_template.md](_template.md) wh
 
 | Agent | Role (one line) | Status | Doc |
 |---|---|---|---|
-| Main agent (A-SDR) | Talks to the user, plans, delegates to subagents, combines results; uses the shared web search tool | planned | TBD |
+| Main agent (A-SDR) | Talks to the user, plans, delegates to subagents, combines results; uses the shared web search tool. In M1, alone: the prospect deep-dive (D-041) | building | [main-agent.md](main-agent.md) |
 | Emailer | Writes personalized emails (all fields); finished emails are stored in the in-app outbox, and no email leaves the app (D-034) | planned | TBD |
 | Email critic | Checks each email against its sources and a checklist in a fresh context; can send it back for revision | planned | TBD |
 | Email Scraper | Finds leads for cold emailing via Outscraper or similar verified scrapers | planned | TBD |

@@ -2,9 +2,9 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M0 is done ([plan](plans/2026-11-28-m0-foundation.md)): deployed from `main`, smoke-tested live, signed off 2026-11-28. The M1 plan ([draft](plans/2026-11-28-m1-main-agent.md)) is written and independently reviewed on branch `M1-main-agent`.
-**NEXT:** owner approves the M1 plan → slice 1a.
-**WAITING ON OWNER:** M1 plan approval, O-14 (Tavily key in `.env.local`; Render at slice 1b), O-16 (organizer questions).
+**NOW:** M1 ([plan](plans/2026-11-28-m1-main-agent.md), approved 2026-11-28) on branch `M1-main-agent`: slice 1a, M1-T2 storage.
+**NEXT:** M1-T3…T6, then ship slice 1a (M1-T7).
+**WAITING ON OWNER:** O-14 (Tavily key in `.env.local`; Render at M1-T11), O-16 (organizer questions).
 
 Update these three lines whenever a task starts or finishes.
 
@@ -27,7 +27,7 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-10 | Research proposals not yet adopted: starter cards auto-run, recorded-run fallback, build tiers, reference design as the M1 input, per-IP limiter | decision | M1 plan | done | D-040 |
 | O-11 | Product principles 4, 6, 7 and the proposed non-goals in vision.md | decision | M1 plan | done | D-039; principle 4's "send" now means storing in the outbox (D-034) |
 | O-26 | SSI's public website address (plus any other public pages worth using), for the SSI profile the main agent uses to judge fit. Public pages only (D-038) | action | M1 slice 1a (SSI profile) | done | ssidecisions.com's home page, kept very brief (owner, 2026-11-28); the owner sees the profile in M1-T3 |
-| O-14 | Web-search provider: **Tavily** (owner, 2026-11-28, D-043 in the M1 plan). Create the account, put `TAVILY_API_KEY` in `.env.local`, and in Render **when slice 1b ships** | action | M1 slice 1b | todo | Comparison: [M1 plan](plans/2026-11-28-m1-main-agent.md) |
+| O-14 | Web-search provider: **Tavily** (D-043). Create the account, put `TAVILY_API_KEY` in `.env.local`, and in Render **when slice 1b ships** | action | M1 slice 1b | todo | Comparison: [M1 plan](plans/2026-11-28-m1-main-agent.md) |
 | O-12 | Lead data source (the owner wants one business-email scraper); create the account and put its key in `.env.local` and Render | decision + action | M3 | todo | [OQ-3](decisions.md#open-questions) |
 | O-25 | Who M2's emails go to, and the outbox's personal-data notice | decision | M2 plan | todo | [OQ-14](decisions.md#open-questions) |
 | O-13 | Dummy sender email account and the judges' address | action | nothing | dropped | No email leaves the app (D-034) |
@@ -48,7 +48,7 @@ One milestone at a time for agent work (D-003); each has one plan, approved by t
 | M | Goal | Rubric | Needs | Status | Plan |
 |---|---|---|---|---|---|
 | M0 | **Foundation.** Stack sign-off (D-015, D-017, D-019); a $2 spend cap for M0 development calls (D-022); scaffold with build, typecheck, lint and tests, run locally (no CI, D-029); `.env.example`; LiteLLM client with Pydantic AI (D-015); the remaining gateway checks ([hackathon.md](hackathon.md#gateway-test-results)); Neon memory store (D-019); local secret scan; deploy from the repo (Vercel + Render, D-017); smoke-test script against the live URL; UI shell with the theme and the backend wake-up loader. No freeze mechanism (D-023) | Technical, Presentation | O-2…O-5, O-20 | done | [2026-11-28-m0-foundation](plans/2026-11-28-m0-foundation.md) |
-| M1 | **Main agent (prospect deep-dive, D-041) + web search tool**, in slices, each deployed and checked live: **1a** the main agent alone, hooked to the UI reliably (goal → visible plan → events streamed), with the chat input, the chats sidebar (D-031), starter cards and the per-visitor limits (D-040); **1b** a shared `web_search` tool, used by the main agent now and by subagents later, its calls visible in the UI; **1c** polish to the [Definition of done](workflow.md#5-definition-of-done). Carry-overs from the M0 code review: stream the main agent's calls (a 90 s timeout can't fit Sonnet's 16k `max_tokens` non-streamed); enforce `stop_reason` `max_tokens`/`refusal` as failures; a client-IP read that a forged header can't fool, for the per-IP limit (D-040). The M1 plan must also set: how `web_search` results are treated as untrusted content and cited (engineering.md Security, Grounding); a cap on search calls and on the provider's credits (OQ-10); and reliability acceptance checks (the backend waking mid-run, a 429 or budget error mid-run, a page refresh during a run, two visitors at once, `max_tokens` or refusal stops) | Completeness, Presentation, Technical | O-14 | planning | [2026-11-28-m1-main-agent](plans/2026-11-28-m1-main-agent.md) (draft) |
+| M1 | **Main agent (prospect deep-dive, D-041) + web search tool**, in slices, each deployed and checked live: **1a** the main agent alone, hooked to the UI reliably (goal → visible plan → events streamed), with the chat input, the chats sidebar (D-031), starter cards and the per-visitor limits (D-040); **1b** a shared `web_search` tool, used by the main agent now and by subagents later, its calls visible in the UI; **1c** polish to the [Definition of done](workflow.md#5-definition-of-done). Carry-overs from the M0 code review: stream the main agent's calls (a 90 s timeout can't fit Sonnet's 16k `max_tokens` non-streamed); enforce `stop_reason` `max_tokens`/`refusal` as failures; a client-IP read that a forged header can't fool, for the per-IP limit (D-040). The M1 plan must also set: how `web_search` results are treated as untrusted content and cited (engineering.md Security, Grounding); a cap on search calls and on the provider's credits (OQ-10); and reliability acceptance checks (the backend waking mid-run, a 429 or budget error mid-run, a page refresh during a run, two visitors at once, `max_tokens` or refusal stops) | Completeness, Presentation, Technical | O-14 | doing | [2026-11-28-m1-main-agent](plans/2026-11-28-m1-main-agent.md) |
 | M2 | **Emailer + outbox + email critic**: the first complete flow (main agent → Emailer → critic). **2a** the Emailer subagent; each email it sends is stored by code in an outbox table, shown in an in-app email client (a page or modal) with a notice that no email leaves the app (D-034). Refine the main ↔ Emailer handoff until it is reliable and free of quirks: it is the base for every later agent, so the M2 plan delivers it as a reusable, documented pattern (typed brief and result, caps, the public event schema) that M3 onwards reuse, with reliability checks like M1's plus a gap round. **2b** add the email critic (a check step that can send an email back, at most 2 revisions) and re-check the interactions. **2c** polish | Completeness, Business value | O-25 | todo | |
 | M3 | Lead Finder (Email Scraper) + qualification check | Completeness, Business value | O-12 | todo | |
 | M4 | Competitor Analyst (uses M1's web search) | Business value, Creativity | | todo | |
@@ -56,7 +56,7 @@ One milestone at a time for agent work (D-003); each has one plan, approved by t
 | M6 | Social Media Creator | Presentation, Business value | O-15 | todo | |
 | M7 | Timers (a function, not an agent; demonstrable within one visit, OQ-6) | Completeness | O-19 | todo | |
 | M8 | **Recorded demo runs** (D-040): real runs saved and replayed instantly, labelled as recorded, pinned at the top of the chat list (D-020); the first view and the fallback when the budget runs out or the gateway is busy | Presentation, Completeness | | todo | |
-| M9 | Submission readiness: README, architecture diagram, presentation doc or slides (D-011), keep-alive pinger live (D-017), clean development rows from the live database (D-024), repo public (D-028), the tagline and README claim only shipped features, [rubric checklist](rubric.md#pre-submit-compliance-checklist), submission | All | O-18, O-21, O-22 | todo | |
+| M9 | Submission readiness: README, architecture diagram, presentation doc or slides (D-011), keep-alive pinger live (D-017), clean development rows from the live database (D-024), re-derive the run, search and budget caps across all flows (M1 plan), repo public (D-028), the tagline and README claim only shipped features, [rubric checklist](rubric.md#pre-submit-compliance-checklist), submission | All | O-18, O-21, O-22 | todo | |
 
 **Why this order (D-033):** the main agent's link to the UI (M1) and its handoff to a subagent (M2) are the base every later agent builds on, so they are made reliable before more agents arrive. Every slice is a working, deployed app checked on the live URL: 1a proves streaming and deploy, 1b proves tool calling through the gateway, and M2 completes the first full flow with visible orchestration.
 
@@ -68,16 +68,19 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 
 | ID | Task | Plan section | Depends on | Touches | Session | Status |
 |---|---|---|---|---|---|---|
-| M0-T1 | Branch + plan + docs bookkeeping | [Tasks](plans/2026-11-28-m0-foundation.md#tasks) | | docs/ | M0 | done |
-| M0-T2 | Backend scaffold | [Backend](plans/2026-11-28-m0-foundation.md#backend-t2) | T1 | backend/ | M0 | done |
-| M0-T3 | LLM client | [LLM client](plans/2026-11-28-m0-foundation.md#llm-client-t3-following-engineeringmds-gateway-rules) | T2 | backend/app/llm.py | M0 | done |
-| M0-T4 | Live gateway checks + spend | [Gateway checks](plans/2026-11-28-m0-foundation.md#live-gateway-checks-t4-d-022) | T3 | backend/scripts/, docs/ | M0 | done |
-| M0-T5 | Neon memory store | [Neon](plans/2026-11-28-m0-foundation.md#neon-memory-store-t5-d-019-d-024) | T2, O-3 | backend/app/db.py, backend/migrations/ | M0 | done |
-| M0-T6 | React UI shell | [UI shell](plans/2026-11-28-m0-foundation.md#react-ui-shell-t6-uimd) | T1 | frontend/ | M0 | done |
-| M0-T7 | Local secret scan | [Secret scan](plans/2026-11-28-m0-foundation.md#local-secret-scan-t7-no-ci-in-m0-d-029) | T2 | backend/scripts/ | M0 | done |
-| M0-T8 | Smoke-test script | [Smoke test](plans/2026-11-28-m0-foundation.md#smoke-test-t8) | T2, T6 | backend/scripts/smoke.py | M0 | done |
-| M0-T9 | Docs to match reality | [Tasks](plans/2026-11-28-m0-foundation.md#tasks) | T2–T8 | CLAUDE.md, README.md, .env.example, docs/ | M0 | done |
-| M0-T10 | Independent code review | [Tasks](plans/2026-11-28-m0-foundation.md#tasks) | T1–T9 | any | M0 | done |
-| M0-T11 | Merge + deploy + live smoke test | [Deploy](plans/2026-11-28-m0-foundation.md#deploy-t11-last) | T10, O-24 | render.yaml, docs/roadmap.md | owner | done |
+| M1-T1 | Bookkeeping | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | approval | docs/ | M1 | done |
+| M1-T2 | Storage | [Data](plans/2026-11-28-m1-main-agent.md#data-migration-002-additive-d-024) | T1 | backend/app/db.py, backend/migrations/ | M1 | doing |
+| M1-T3 | Main agent core | [Main agent](plans/2026-11-28-m1-main-agent.md#main-agent) | T1 | backend/app/agents/ | M1 | todo |
+| M1-T4 | Run engine | [Public events](plans/2026-11-28-m1-main-agent.md#public-events-the-backend--ui-contract-t1-copies-it-into-the-agent-doc) | T2, T3 | backend/app/runs.py, backend/app/main.py | M1 | todo |
+| M1-T5 | API + limits | [API](plans/2026-11-28-m1-main-agent.md#api), [Limits](plans/2026-11-28-m1-main-agent.md#limits-and-budget-d-040-oq-10) | T4 | backend/app/api.py, backend/app/limits.py, backend/scripts/smoke.py, render.yaml, .env.example | M1 | todo |
+| M1-T6 | UI for 1a | [UI](plans/2026-11-28-m1-main-agent.md#ui-uimd) | T5 | frontend/ | M1 | todo |
+| M1-T7 | Ship 1a | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T6 | any | M1 | todo |
+| M1-T8 | `web_search` | [web_search](plans/2026-11-28-m1-main-agent.md#web_search-shared-tool-1b) | T7 | backend/app/tools/ | M1 | todo |
+| M1-T9 | Brief + source check + starter cards | [Source check](plans/2026-11-28-m1-main-agent.md#source-check-m1s-check-step-code-only) | T8 | backend/app/checks/, backend/app/runs.py, frontend/ | M1 | todo |
+| M1-T10 | Evals + cost | [Testing and evals](plans/2026-11-28-m1-main-agent.md#testing-and-evals) | T9, O-14 | backend/evals/, backend/scripts/, docs/agents/ | M1 | todo |
+| M1-T11 | Ship 1b | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T10 | any | M1 | todo |
+| M1-T12 | Reliability checks | [Verification](plans/2026-11-28-m1-main-agent.md#verification-end-to-end-on-the-live-url) | T11 | any | M1 | todo |
+| M1-T13 | Polish | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T12 | frontend/, docs/, README.md | M1 | todo |
+| M1-T14 | Close M1 | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T13 | any | M1 | todo |
 
 **Planning steps** (like writing a milestone plan) have no task row and need no claim. **Claiming a task:** set it to `doing` with your session name (the session's title) and commit it. One session at a time (D-023), so the roadmap is edited on the working branch. Details: [workflow.md §6](workflow.md#6-parallel-sessions).

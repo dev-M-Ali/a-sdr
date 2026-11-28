@@ -1,5 +1,7 @@
 # M1 Main agent + web search: plan
 
+**Status:** approved by the owner on 2026-11-28, as written (decisions logged as D-042…D-045). The agent's contract now lives in [main-agent.md](../agents/main-agent.md).
+
 ## TL;DR
 
 **Goal:** A-SDR's main agent working end to end as SSI's SDR. A visitor names a company. The agent shows its plan, searches the web, and returns a **sourced prospect brief**: what the company does, recent signals, and why SSI's services might fit now (D-041). Everything streams live into the chat and the "Agents at work" panel. The milestone also adds the chat input, the chats sidebar (D-031), starter cards and the visitor limits (D-040).
