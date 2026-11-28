@@ -106,6 +106,7 @@ backend/app/         FastAPI app: main (health, CORS, errors), config, llm (gate
                      runs (run engine, event hub), limits (visitor limits), run_errors
 backend/app/agents/  main agent (prompt, SSI profile, brief schema)
 backend/app/checks/  code checks (source check)
+backend/app/tools/   shared tools (web_search: Tavily, source registry, search caps)
 backend/migrations/  SQL migrations, applied at start-up; additive only (D-024)
 backend/scripts/     gateway_check, secret_scan, smoke
 backend/tests/

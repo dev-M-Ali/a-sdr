@@ -7,10 +7,9 @@ the source, never from the model.
 
 import re
 from typing import Any
-from urllib.parse import urlsplit
 
 from app.agents.brief import ProspectBrief
-from app.agents.main_agent import Source
+from app.tools.web_search import Source, domain_of
 
 # Curly quotes and dashes, as straight ones.
 _QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-"})  # noqa: RUF001
@@ -26,13 +25,6 @@ UNSUPPORTED_FIT = (
 
 def _normalise(text: str) -> str:
     return _SPACE.sub(" ", text.translate(_QUOTES)).strip().lower()
-
-
-def domain_of(url_or_domain: str) -> str:
-    """`https://www.Example.com/x` and `www.example.com` both become `example.com`."""
-    value = url_or_domain.strip().lower()
-    host = urlsplit(value if "//" in value else f"//{value}").hostname or ""
-    return host.removeprefix("www.")
 
 
 def _public_source(source: Source) -> dict[str, Any]:

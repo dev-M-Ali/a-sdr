@@ -3,10 +3,12 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from app.config import Settings
 from app.db import Database
 from app.main import FRIENDLY_ERROR, create_app
+from tests.fake_tavily import FAKE_TAVILY_KEY
 
 ORIGIN = "http://localhost:5173"
 
@@ -23,6 +25,16 @@ def test_health_ok(settings: Settings) -> None:
         "llm": "configured",
         "search": "missing",
     }
+
+
+def test_search_key_turns_on_web_search(settings: Settings) -> None:
+    assert create_app(settings).state.engine.search is None
+    with_key = settings.model_copy(update={"tavily_api_key": SecretStr(FAKE_TAVILY_KEY)})
+    app = create_app(with_key)
+    search = app.state.engine.search
+    assert search is not None
+    assert (search.max_per_run, search.per_day) == (4, 30)
+    assert TestClient(app).get("/health").json()["search"] == "configured"
 
 
 def test_health_reports_missing_configuration() -> None:

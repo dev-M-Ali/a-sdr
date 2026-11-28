@@ -2,8 +2,8 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M1 ([plan](plans/2026-11-28-m1-main-agent.md), approved 2026-11-28) on branch `M1-main-agent`: T1–T6 done; T1–T7 done (slice 1a live at https://a-sdr.vercel.app); M1-T8 (`web_search`) in progress. Handoff: [implementation notes](plans/2026-11-28-m1-main-agent.md#implementation-notes-handoff-2026-11-28).
-**NEXT:** the rest of slice 1b (M1-T9…T11).
+**NOW:** M1 ([plan](plans/2026-11-28-m1-main-agent.md), approved 2026-11-28) on branch `M1-main-agent`: T1–T8 done (slice 1a live at https://a-sdr.vercel.app; `web_search` built); M1-T9 (brief, starter cards, tool nodes) in progress. Handoff: [implementation notes](plans/2026-11-28-m1-main-agent.md#implementation-notes-handoff-2026-11-28).
+**NEXT:** the rest of slice 1b (M1-T10, T11).
 **WAITING ON OWNER:** O-16 (organizer questions).
 
 Update these three lines whenever a task starts or finishes.
@@ -76,8 +76,8 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M1-T5 | API + limits | [API](plans/2026-11-28-m1-main-agent.md#api), [Limits](plans/2026-11-28-m1-main-agent.md#limits-and-budget-d-040-oq-10) | T4 | backend/app/api.py, backend/app/limits.py, backend/scripts/smoke.py, render.yaml, .env.example | M1 | done |
 | M1-T6 | UI for 1a | [UI](plans/2026-11-28-m1-main-agent.md#ui-uimd) | T5 | frontend/ | M1 | done |
 | M1-T7 | Ship 1a | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T6 | any | M1 | done |
-| M1-T8 | `web_search` | [web_search](plans/2026-11-28-m1-main-agent.md#web_search-shared-tool-1b) | T7 | backend/app/tools/ | M1 | doing |
-| M1-T9 | Brief + source check + starter cards | [Source check](plans/2026-11-28-m1-main-agent.md#source-check-m1s-check-step-code-only) | T8 | backend/app/checks/, backend/app/runs.py, frontend/ | M1 | todo |
+| M1-T8 | `web_search` | [web_search](plans/2026-11-28-m1-main-agent.md#web_search-shared-tool-1b) | T7 | backend/app/tools/ | M1 | done |
+| M1-T9 | Brief + source check + starter cards | [Source check](plans/2026-11-28-m1-main-agent.md#source-check-m1s-check-step-code-only) | T8 | backend/app/checks/, backend/app/runs.py, frontend/ | M1 | doing |
 | M1-T10 | Evals + cost | [Testing and evals](plans/2026-11-28-m1-main-agent.md#testing-and-evals) | T9, O-14 | backend/evals/, backend/scripts/, docs/agents/ | M1 | todo |
 | M1-T11 | Ship 1b | [Tasks](plans/2026-11-28-m1-main-agent.md#tasks) | T10 | any | M1 | todo |
 | M1-T12 | Reliability checks | [Verification](plans/2026-11-28-m1-main-agent.md#verification-end-to-end-on-the-live-url) | T11 | any | M1 | todo |

@@ -3,6 +3,7 @@
 import time
 from typing import Any
 
+import httpx2
 import pytest
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
@@ -16,6 +17,8 @@ from app.agents.main_agent import (
     ModelStoppedError,
     build_main_agent,
 )
+from app.tools.web_search import SearchUnavailableError
+from tests.fake_tavily import FakeTavily, make_search
 
 BRIEF: dict[str, Any] = {
     "company": "Example Co",
@@ -156,9 +159,38 @@ async def test_no_search_note_when_search_is_available() -> None:
     seen: list[AgentInfo] = []
     model = scripted(ModelResponse(parts=[TextPart("ok")]), seen=seen)
     run_deps = deps(Recorder())
-    run_deps.search_available = True
+    run_deps.search = make_search()
     await build_main_agent(model).run("hi", deps=run_deps)
     assert seen[0].instructions == INSTRUCTIONS
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("with_search", "searches", "offered"), [(False, 0, False), (True, 0, True), (True, 4, False)]
+)
+async def test_web_search_is_offered_only_while_a_search_can_run(
+    with_search: bool, searches: int, offered: bool
+) -> None:
+    seen: list[AgentInfo] = []
+    model = scripted(ModelResponse(parts=[TextPart("ok")]), seen=seen)
+    run_deps = deps(Recorder())
+    run_deps.search = make_search(per_run=4) if with_search else None
+    run_deps.searches = searches
+    await build_main_agent(model).run("hi", deps=run_deps)
+    names = [tool.name for tool in seen[0].function_tools]
+    assert "plan_update" in names
+    assert ("web_search" in names) is offered
+
+
+@pytest.mark.anyio
+async def test_search_unavailable_ends_the_run() -> None:
+    plan = ToolCallPart("plan_update", {"steps": [{"title": "Search", "status": "doing"}]})
+    search = ToolCallPart("web_search", {"query": "Example Co", "recent_only": False})
+    model = scripted(ModelResponse(parts=[plan, search]), ModelResponse(parts=[TextPart("x")]))
+    run_deps = deps(Recorder())
+    run_deps.search = make_search(FakeTavily(httpx2.Response(432)))
+    with pytest.raises(SearchUnavailableError):
+        await build_main_agent(model).run("Research Example Co", deps=run_deps)
 
 
 def test_brief_as_text_is_compact() -> None:

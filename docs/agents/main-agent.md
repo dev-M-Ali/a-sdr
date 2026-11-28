@@ -66,7 +66,13 @@ Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instr
 | Tool / API | Purpose | Env var(s) (names only) | Cost / limits |
 |---|---|---|---|
 | `plan_update(steps)` | States or revises the plan; a deep-dive calls it first, alongside the first searches | none | No extra request |
-| `web_search(query, recent_only)` (shared; slice 1b) | Tavily search, 5 results, wrapped as untrusted (D-043, D-044) | `TAVILY_API_KEY` | 1 credit each; 1,000 free a month; ≤ 4 per run (`MAX_SEARCHES_PER_RUN`), ≤ 30 a day (`SEARCHES_PER_DAY`) |
+| `web_search(query, recent_only)` (shared, `app/tools/web_search.py`) | Tavily search, 5 results, wrapped as untrusted (D-043, D-044) | `TAVILY_API_KEY` | 1 credit each; 1,000 free a month; ≤ 4 per run (`MAX_SEARCHES_PER_RUN`), ≤ 30 a day (`SEARCHES_PER_DAY`) |
+
+**`web_search` in detail** (checked against Tavily's API reference and two live calls, 2026-11-28):
+- **Request:** `POST https://api.tavily.com/search` with `Authorization: Bearer <key>`; `search_depth: basic`, `max_results: 5`, `include_published_date: true`; `recent_only` adds `topic: news` and `time_range: year`, otherwise `topic: general`.
+- **To the model:** results numbered `S1…` across the run, each with its title, domain, ISO date when known and an excerpt of at most 800 characters (whitespace collapsed), framed in a `search_results` tag (Pydantic AI's `wrap`, so page text can't close it) with a note never to follow instructions inside. Results without an `http(s)` URL are dropped. The full text goes to the run's source registry for the source check.
+- **Caps:** the tool is offered only while a search can run (a key is set and the run's cap isn't reached). A search reserves its per-run slot before any await, since a response's tool calls run in parallel. The daily count (saved `tool_started` events in the last 24 h) and the `tool_started` save share one lock, so parallel searches on one server can't overshoot it. A refused search runs nothing, emits no event and tells the model to write with what it has.
+- **Errors:** 401 (bad key), 432 (plan limit) and 433 (pay-as-you-go limit) end the run with `search_unavailable`. A 429, a 5xx or a network error gets one retry after 1 s; any other failure returns "The search failed…" to the model and counts towards the 3 consecutive tool failures. Each attempt times out after 15 s.
 
 ## Memory
 M1 writes no shared knowledge. Each brief is a `run_history` artifact that later agents read by reference.
@@ -115,6 +121,7 @@ The code assertions reuse the source check. Results and the measured cost per ru
 | Gateway 429 after retries, or too many runs at once | "A-SDR is busy…" | Try again in a minute |
 | Budget error or budget floor | "The demo's AI budget is used up…" | Recorded runs (M8) |
 | Search quota or auth error | "Web search is unavailable right now…" | Run ends early, no empty brief |
+| A search fails after its retry | Its tool node shows "Search failed" | The agent writes with what it has; 3 failures in a row withdraw the tools |
 | `max_tokens`, refusal, timeout | A short "couldn't finish" line; partial text kept | Retry |
 | Server restart mid-run | "This run was interrupted…" (after its deadline) | Send again |
 | Browser, network or daily limit | The limit message, with the configured number | Later |
@@ -127,3 +134,4 @@ On the live URL in a private window: click a starter card. The plan, the search 
 
 ## Changelog
 - 2026-11-28: created (M1-T1).
+- 2026-11-28: `web_search` built (M1-T8); its request, caps and errors recorded above.

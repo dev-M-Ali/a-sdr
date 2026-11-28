@@ -373,7 +373,13 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 ## Implementation notes (handoff, 2026-11-28)
 
 **Where it stands:**
-- **Resume here: M1-T8 (`web_search`) has started; no code written yet.** Its spec: "`web_search` (shared tool, 1b)" in Design, the T8 row in Tasks, and "Next (T8–T10)" below. Slice 1b keeps using the branch `M1-main-agent` (it already holds `main`, plus a docs-only commit not yet on `main`).
+- **Resume here: M1-T9 (brief, starter cards, tool nodes).** Its spec: the T9 row in Tasks, "UI" in Design, and "Next (T9–T10)" below. Slice 1b keeps using the branch `M1-main-agent` (not yet on `main`: the T7 handoff notes and T8).
+- **M1-T8 is done** (`app/tools/web_search.py`; its request, caps and errors are recorded in the [agent doc](../agents/main-agent.md#tools-and-apis)):
+  - `Source`, `SearchUnavailableError` and `domain_of` moved into the tool module, since the tool is shared and the main agent and the source check import from it. The tool takes a small `SearchDeps` protocol, so later agents can use it with their own deps;
+  - `RunEngine(search=WebSearch | None)` replaces the `search_available` flag; `main.py` builds it only when `TAVILY_API_KEY` is set;
+  - settled in T8, beyond the spec: `recent_only` also sends `time_range: year` (otherwise "news" can be years old); `include_published_date` is on for every search, so general results get dates too; the tool is hidden once the run's cap is reached, so no request is spent on a refused search;
+  - checked: a tool exception (`SearchUnavailableError`) ends `agent.run` unwrapped, even beside a parallel `plan_update`;
+  - live check: two direct Tavily searches (2 credits, no LLM spend) returned 5 dated results each; excerpts ran 400 to 1,400 characters, so the 800 cap trims some.
 - M1-T1…T6 are done and committed on `M1-main-agent`, which is pushed to `origin`.
 - M1-T7: slice 1a is merged (`main` at `54775dd`) and live at https://a-sdr.vercel.app (backend https://asdr-backend-k7m2.onrender.com). The independent review's fixes are applied (below).
 - Smoke test: all 16 checks pass on the live URLs.
@@ -385,7 +391,7 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 - Not checked: whether the Blueprint sync applied `--timeout-graceful-shutdown 10` (the owner can see it in the service's Start Command).
 - **M1-T7 is done.**
 
-**Spend:** $0.068 so far in total (budget left $24.932; M1's target is ≤ $1.50). Live runs: Haiku plumbing checks locally, then four short Sonnet runs in the T7 live checks.
+**Spend:** $0.068 so far in total (budget left $24.932; M1's target is ≤ $1.50). Live runs: Haiku plumbing checks locally, then four short Sonnet runs in the T7 live checks. Tavily: 2 credits (the T8 live check).
 
 **Local development (this machine):**
 - Another session's servers hold ports 5173 (Vite) and 8000 (uvicorn): leave them alone.
@@ -406,17 +412,7 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 - `TAVILY_API_KEY` is in `.env.local` and in Render (O-14 done), so live search checks can run locally once T8 is built (each search costs a Tavily credit; 1,000 a month free).
 - Pydantic AI 2.77 runs a response's tool calls in parallel; event saves are serialised in `RunEngine.save` so ids stay in order.
 
-**Next (T8–T10):**
-- **`web_search` (`app/tools/web_search.py`):**
-  - Tavily over `httpx2`, registered only when `TAVILY_API_KEY` is set. `main.py` passes `search_available=lambda: settings.tavily_api_key is not None` to `RunEngine`.
-  - The tool:
-    - emits `tool_started` and `tool_finished` (with `sources`) through `ctx.deps.emit`;
-    - numbers results `S1…` across the run and stores them in `deps.sources`;
-    - counts `deps.searches` against `MAX_SEARCHES_PER_RUN`, and the daily total through `db.count_tool_calls_since("web_search", 24)`;
-    - keeps `deps.consecutive_tool_failures` up to date;
-    - reserves its search slot (`deps.searches += 1`) before any await: Pydantic AI runs a response's tool calls in parallel, so checking after an await lets parallel calls overshoot the cap.
-  - A quota or auth error raises `SearchUnavailableError`, defined in `app/agents/main_agent.py`. Check that Pydantic AI lets a tool exception end the run.
-  - Wrap results with `pydantic_ai.framing.wrap` and `register_tag` (untrusted data).
+**Next (T9–T10):**
 - **Starter cards:** `App.tsx` passes `starters={[]}`. Show them only when `/health` reports `search: configured`, by extending `useBackendStatus`. Pick three real mid-size companies, never one listed as a client on SSI's website (check the site first), and show them to the owner.
 - **T10:**
   - 5 eval cases under `backend/evals/`, with results gitignored;

@@ -3,8 +3,8 @@
 from typing import Any
 
 from app.agents.brief import ProspectBrief
-from app.agents.main_agent import Source
-from app.checks.sources import UNSUPPORTED_FIT, check_brief, domain_of
+from app.checks.sources import UNSUPPORTED_FIT, check_brief
+from app.tools.web_search import Source
 
 SOURCES = {
     "S1": Source(
@@ -119,9 +119,3 @@ def test_repeated_ids_are_each_counted() -> None:
     shown, check = check_brief(brief(about=[fact, fact], signals=[]), SOURCES)
     assert len(shown["about"]) == 2
     assert check["verified"] == check["total"] == 2
-
-
-def test_domain_of() -> None:
-    assert domain_of("https://www.Example.com/path") == "example.com"
-    assert domain_of("www.example.com") == "example.com"
-    assert domain_of("sub.example.com") == "sub.example.com"
