@@ -119,6 +119,9 @@
   }
 
   .main {
+    /* Never shrink below the stacked panels' height: the page scrolls instead. Shrinking
+       let the graph panel paint over the composer on short screens. */
+    flex: 1 0 auto;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto;
   }
