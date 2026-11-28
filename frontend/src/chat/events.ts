@@ -183,6 +183,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     case 'tool_started':
       return {
         ...next,
+        writing: false, // a refused save_brief, then more searches: not writing any more
         tools: [
           ...state.tools,
           { callId: event.call_id, tool: event.tool, summary: event.summary, status: 'working' },

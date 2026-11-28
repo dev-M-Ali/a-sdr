@@ -9,8 +9,11 @@ from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCall
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from app.agents.brief import brief_as_text
+from app.agents.emailer import EmailJob
+from app.agents.handoff import HandoffResult
 from app.agents.main_agent import (
     BRIEF_TOOL,
+    EMAILER_TOOL,
     INSTRUCTIONS,
     USAGE_LIMITS,
     MainDeps,
@@ -123,6 +126,27 @@ async def test_save_brief_is_refused_beside_a_search_in_the_same_response() -> N
     await build_main_agent(model).run("Research Example Co", deps=run_deps)
     assert "brief" not in [kind for kind, _ in recorder.events]
     assert not run_deps.brief_saved
+
+
+@pytest.mark.anyio
+async def test_emailer_waits_for_this_runs_brief_so_it_never_reads_an_older_one() -> None:
+    jobs: list[tuple[EmailJob, str | None]] = []
+
+    async def fake_emailer(ctx: MainDeps, job: EmailJob, *, call_id: str) -> HandoffResult:
+        jobs.append((job, (ctx.brief or {}).get("company")))
+        return HandoffResult(status="done", summary="Saved.")
+
+    run_deps = deps(Recorder())
+    run_deps.emailer = fake_emailer  # type: ignore[assignment]
+    run_deps.brief = {"company": "Older Co"}  # the chat's earlier brief, on another company
+    email = ToolCallPart(EMAILER_TOOL, {"to_email": "sam@example.com"})
+    model = scripted(
+        ModelResponse(parts=[ToolCallPart(BRIEF_TOOL, {"brief": BRIEF}), email]),  # refused
+        ModelResponse(parts=[ToolCallPart(EMAILER_TOOL, {"to_email": "sam@example.com"})]),
+        ModelResponse(parts=[TextPart("Done.")]),
+    )
+    await build_main_agent(model).run("Research Example Co, email sam@example.com", deps=run_deps)
+    assert [company for _, company in jobs] == ["Example Co"]
 
 
 @pytest.mark.anyio

@@ -33,12 +33,13 @@ None (D-049).
 Reads the chat's latest brief from `run_history`; writes one `email` event. No shared knowledge.
 
 ## Quality check
-The code gate (`app/checks/email_gate.py`) runs as the output validator: subject 3–90 characters; body 50–180 words; no URL or email address in the body; no placeholders; no banned hype phrase; every id in `uses` exists in the brief; every number in the body appears in a cited fact. A failing draft goes back with the issues (Pydantic AI's retry, at most 2); still failing, nothing is saved. The rules passed are shown in the handoff summary, even on a pass.
+The code gate (`app/checks/email_gate.py`) runs as the output validator: subject 3–90 characters; body 50–180 words; no URL or email address in the subject or body; no placeholders; no banned hype phrase; every id in `uses` exists in the brief; every number appears in a cited fact (its text, quote or date) or the SSI profile, a meeting length ("20-minute call") excepted. `lead_with` keeps only ids the brief holds, and a name is used only if it is a whole word the user wrote. A failing draft goes back with the issues (Pydantic AI's retry, at most 2); still failing, nothing is saved. The rules passed are shown in the handoff summary, even on a pass.
 
 ## Guardrails
 | Cap | Value | Env var |
 |---|---|---|
 | Model requests per call | 4 | |
+| Tokens per call | 60,000 | |
 | Gate retries | 2 | |
 | Subagent calls per run | 6 | `MAX_SUBAGENT_CALLS_PER_RUN` |
 | Gap re-calls per run | 2 | `MAX_GAP_ROUNDS_PER_RUN` |
@@ -75,7 +76,7 @@ Cases 6–9 of the main agent's runner (`uv run python -m evals.main_agent --cas
 | Budget error | The run ends ("budget used up") | Recorded runs (M8) |
 
 ## Reliability checks (M2-T8)
-Checked against the offline tests, without new live runs (the owner asked for speed); the handoff reuses M1's run machinery, so these rest on M1's tests plus the Emailer's own.
+Checked against the offline tests, without the plan's live runs: the owner asked to move fast on the remaining M2 tasks (2026-11-29), which waives the live checks; the handoff reuses M1's run machinery, so these rest on M1's tests plus the Emailer's own.
 
 | Check | Result | Evidence |
 |---|---|---|
@@ -89,6 +90,7 @@ Checked against the offline tests, without new live runs (the owner asked for sp
 On the live URL in a private window: click a starter card. The brief appears, then the Emailer node works, then an email card; the email is listed on the Outbox page.
 
 ## Changelog
+- 2026-11-29: M2 review fixes: the `emailer` tool waits for this run's brief (refused beside `save_brief` or a search, or after searches with no brief saved), so it never writes from an older brief on another company; `lead_with` filtered to the brief's ids; dates count as backed numbers; whole-word name check.
 - 2026-11-29: evals built and passed (M2-T6).
 - 2026-11-29: built (M2-T3): prompt, job checks, gate as the output validator (2 retries), `email` event.
 - 2026-11-29: created (M2-T1).

@@ -6,6 +6,7 @@ failing draft back) and saves the passing email as an `email` event, which is th
 """
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, Protocol
@@ -78,7 +79,9 @@ def brief_facts(brief: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def _job_message(job: EmailJob, name: str | None, brief: dict[str, Any], latest: str) -> str:
-    """The Emailer's input, in a fixed order (stable bytes for the cache)."""
+    """The Emailer's input, built by code in a fixed order. `lead_with` keeps only ids the brief
+    holds, so no free text from the main agent reaches the Emailer (D-049)."""
+    known = brief_facts(brief)
     facts = [
         {
             "id": item["id"],
@@ -88,12 +91,12 @@ def _job_message(job: EmailJob, name: str | None, brief: dict[str, Any], latest:
             "source": (item.get("source") or {}).get("domain", ""),
             **({"date": item["date"]} if item.get("date") else {}),
         }
-        for item in brief_facts(brief).values()
+        for item in known.values()
     ]
     job_data = {
         "recipient": {"name": name, "greeting": f"Hi {name.split()[0]}," if name else "Hi,"},
         "company": brief.get("company", ""),
-        "lead_with": job.lead_with,
+        "lead_with": [fact_id for fact_id in job.lead_with if fact_id in known],
         "fit_services": (brief.get("fit") or {}).get("ssi_services", []),
         "facts_and_signals": facts,
     }
@@ -153,7 +156,8 @@ class Emailer:
         address = job.to_email.strip().lower()
         brief = ctx.brief
         name = (job.to_name or "").strip() or None
-        if name and not any(name.lower() in text.lower() for text in ctx.user_texts):
+        whole_name = re.compile(rf"\b{re.escape(name)}\b", re.IGNORECASE) if name else None
+        if whole_name and not any(whole_name.search(text) for text in ctx.user_texts):
             name = None  # only names the user wrote
         company = (brief or {}).get("company") or "the company"
         latest = ctx.user_texts[-1] if ctx.user_texts else ""
@@ -175,7 +179,8 @@ class Emailer:
             if missing is not None or brief is None:
                 return missing or HandoffResult(status="failed", summary="No brief.")
             facts = {
-                fact_id: f"{item.get('text', '')} {item.get('quote', '')}"
+                # The date is shown to the Emailer too, so its numbers count as backed.
+                fact_id: f"{item.get('text', '')} {item.get('quote', '')} {item.get('date') or ''}"
                 for fact_id, item in brief_facts(brief).items()
             }
             try:

@@ -123,11 +123,11 @@ async def plan_update(ctx: RunContext[MainDeps], steps: list[PlanStep]) -> str:
     return "Plan shown to the user."
 
 
-def _sibling_search(ctx: RunContext[MainDeps]) -> bool:
-    """Whether the response that made this call also called web_search (parallel calls)."""
+def _sibling(ctx: RunContext[MainDeps], tool_name: str) -> bool:
+    """Whether the response that made this call also called `tool_name` (parallel calls)."""
     last = ctx.messages[-1] if ctx.messages else None
     return isinstance(last, ModelResponse) and any(
-        isinstance(part, ToolCallPart) and part.tool_name == SEARCH_TOOL for part in last.parts
+        isinstance(part, ToolCallPart) and part.tool_name == tool_name for part in last.parts
     )
 
 
@@ -144,7 +144,7 @@ async def save_brief(ctx: RunContext[MainDeps], brief: ProspectBrief) -> str:
     deps = ctx.deps
     if deps.brief_saved:
         return "A brief is already saved in this run. Don't save another; carry on."
-    if _sibling_search(ctx):
+    if _sibling(ctx, SEARCH_TOOL):
         return (
             "Not saved: call save_brief on its own, after your searches have returned, so "
             "every fact can be checked against its result."
@@ -183,6 +183,17 @@ async def emailer(
     deps = ctx.deps
     if deps.emailer is None:  # not offered then, so only a stray call gets here
         return "The Emailer isn't available right now. Tell the user."
+    # Parallel tool calls: the Emailer would read the chat's older brief, maybe on another
+    # company, while this run's research or save_brief is still in flight.
+    if (
+        _sibling(ctx, BRIEF_TOOL)
+        or _sibling(ctx, SEARCH_TOOL)
+        or (deps.searches and not deps.brief_saved)
+    ):
+        return (
+            "Not handed off: save this run's brief with save_brief first, on its own, then call "
+            "emailer so the email is written from it."
+        )
     job = EmailJob(to_email=to_email, to_name=to_name, lead_with=lead_with or [])
     result = await deps.emailer(deps, job, call_id=ctx.tool_call_id or EMAILER_TOOL)
     return result.for_model()
