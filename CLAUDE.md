@@ -32,7 +32,7 @@ From the event; breaking them risks the entry. This is the only full copy: other
 - **Secrets.** The LiteLLM key, base URL and every third-party key (scraping, search, email, image) live in env vars only: `.env.local` locally, host settings in prod. Never in code, README, screenshots, logs, prompts or any `VITE_*` variable (Vite ships those to the browser). Call them from the Python backend only; agent LLM calls go through the LiteLLM key. **Claude never handles secret values:** the owner puts them in place, code reads them by name, and `.env.example` lists the names only. **If a key leaks, tell the organizers immediately** (git history keeps it).
 - **Safe agent settings (Claude's side).** Claude Code runs in **Accept Edits** mode (plan mode is fine for planning). Never change the permission mode or add permission allow rules: propose them to the owner. If a session finds itself in auto or bypass mode, tell the owner.
 - **No login.** Live on a public URL that evaluators use without a login; no login or user management at all (D-007).
-- **App stays up through judging (until mid-December):** no crashes. Deploy only from the GitHub repo (private until M8, D-028), so the repo always matches the app.
+- **App stays up through judging (until mid-December):** no crashes. Deploy only from the GitHub repo (private until M9, D-028), so the repo always matches the app.
 - **Working core first, then stretch.**
 - **LiteLLM budget: $25 in total, no refills, and it must last through judging.** Limit: 60 requests/min, shared by all judges at once. Development and eval calls spend the same $25: use the cheap model and small tests, and never leave live loops running.
 

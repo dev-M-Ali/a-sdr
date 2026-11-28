@@ -1,6 +1,6 @@
 # Engineering rules (binding)
 
-How A-SDR's agents are built. These rules are **decided** (D-014). Each section links to the evidence in [research/agent-design.md](research/agent-design.md); read it only when you need to know why. Proposals not adopted yet are in the [owner queue](roadmap.md#owner-queue) (O-10). To change a rule, log a decision first.
+How A-SDR's agents are built. These rules are **decided** (D-014). Each section links to the evidence in [research/agent-design.md](research/agent-design.md); read it only when you need to know why. The research's remaining proposals were settled by D-040. To change a rule, log a decision first.
 
 ## Orchestration
 Evidence: [research §1–2](research/agent-design.md#1-architecture-workflows-first-agent-loops-where-needed)

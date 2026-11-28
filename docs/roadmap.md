@@ -4,7 +4,7 @@
 
 **NOW:** M0's code is done on branch `M0-foundation` ([plan](plans/2026-11-28-m0-foundation.md)): T1–T10 done; T11, the first deploy, is the owner's (O-24). In parallel, the M1 plan is being brainstormed on branch `M1-main-agent`.
 **NEXT:** M1 plan → independent review → owner approval → slice 1a.
-**WAITING ON OWNER:** O-24 (first deploy), O-10 (research proposals), O-14 (search provider, when 1b needs it), O-16 (organizer questions).
+**WAITING ON OWNER:** O-24 (first deploy), O-14 (search provider, when 1b needs it), O-16 (organizer questions).
 
 Update these three lines whenever a task starts or finishes.
 
@@ -24,7 +24,7 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-7 | Differentiating angle | decision | M1 plan | done | D-037 |
 | O-8 | Demo company | decision | M1 plan | done | D-038: SSI's own SDR, B2B |
 | O-9 | Agent order | decision | M1 plan | done | D-033: main agent + web search, then Emailer, then Lead Finder |
-| O-10 | Research proposals not yet adopted: starter cards auto-run, recorded-run fallback, build tiers, reference design as the M1 input, per-IP limiter | decision | M1 plan | todo | [OQ-12](decisions.md#open-questions) |
+| O-10 | Research proposals not yet adopted: starter cards auto-run, recorded-run fallback, build tiers, reference design as the M1 input, per-IP limiter | decision | M1 plan | done | D-040 |
 | O-11 | Product principles 4, 6, 7 and the proposed non-goals in vision.md | decision | M1 plan | done | D-039; principle 4's "send" now means storing in the outbox (D-034) |
 | O-14 | Web-search provider: Claude compares the options in the M1 plan; the owner picks one, creates the account and puts its key in `.env.local` and Render **when slice 1b needs it** (owner: "ask me later") | decision + action | M1 slice 1b | todo | Moved up by D-033 |
 | O-12 | Lead data source (the owner wants one business-email scraper); create the account and put its key in `.env.local` and Render | decision + action | M3 | todo | [OQ-3](decisions.md#open-questions) |
@@ -32,12 +32,12 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-13 | Dummy sender email account and the judges' address | action | nothing | dropped | No email leaves the app (D-034) |
 | O-15 | Image approach for social posts | decision | M6 | todo | [OQ-4](decisions.md#open-questions) |
 | O-16 | Send the organizer question (the gateway's Anthropic format; the judges' address question is dropped, D-034) | action | nothing hard (D-015 assumes yes) | todo | [List](decisions.md#questions-for-the-organizers) |
-| O-17 | Production freeze after the final submission | decision | M8 | done | D-006: no pushes at all after submission; no mechanism needed (D-023) |
+| O-17 | Production freeze after the final submission | decision | M9 | done | D-006: no pushes at all after submission; no mechanism needed (D-023) |
 | O-19 | Timers mechanism and notification channel (Claude proposes options) | decision | M7 | todo | [OQ-6](decisions.md#open-questions) |
 | O-20 | Install the Pydantic AI plugin for Claude Code (`claude plugin install pydantic-ai@claude-plugins-official`; name from research, check it in the catalog). It keeps Claude on current v2 APIs | action | M0 agent code | done | D-015; plugins change Claude's tooling, so the owner installs them. Installed 2026-11-28 |
-| O-21 | Keep-alive pinger: a cron-job.org account and a job calling the backend's `/health` every ~10 min. **Set up last, on the final day** (owner's choice) | action | M8 | todo | D-017; Claude gives the exact URL and settings |
-| O-18 | Confirm the registration email is the one used to submit | action | M8 | todo | Required by the portal |
-| O-22 | Make the GitHub repo public, right before submitting; check it opens in a private window | action | M8 | todo | D-028 |
+| O-21 | Keep-alive pinger: a cron-job.org account and a job calling the backend's `/health` every ~10 min. **Set up last, on the final day** (owner's choice) | action | M9 | todo | D-017; Claude gives the exact URL and settings |
+| O-18 | Confirm the registration email is the one used to submit | action | M9 | todo | Required by the portal |
+| O-22 | Make the GitHub repo public, right before submitting; check it opens in a private window | action | M9 | todo | D-028 |
 | O-23 | Optional: a git `pre-push` hook that runs the secret scan, so "before every push" (D-029) doesn't rely on memory. It is persistent config, so the owner decides and installs it; Claude can write the hook file | decision | nothing | todo | Suggested by the M0 code review |
 
 ## Milestones
@@ -47,18 +47,19 @@ One milestone at a time for agent work (D-003); each has one plan, approved by t
 | M | Goal | Rubric | Needs | Status | Plan |
 |---|---|---|---|---|---|
 | M0 | **Foundation.** Stack sign-off (D-015, D-017, D-019); a $2 spend cap for M0 development calls (D-022); scaffold with build, typecheck, lint and tests, run locally (no CI, D-029); `.env.example`; LiteLLM client with Pydantic AI (D-015); the remaining gateway checks ([hackathon.md](hackathon.md#gateway-test-results)); Neon memory store (D-019); local secret scan; deploy from the repo (Vercel + Render, D-017); smoke-test script against the live URL; UI shell with the theme and the backend wake-up loader. No freeze mechanism (D-023) | Technical, Presentation | O-2…O-5, O-20 | doing | [2026-11-28-m0-foundation](plans/2026-11-28-m0-foundation.md) |
-| M1 | **Main agent + web search tool**, in slices, each deployed and checked live: **1a** the main agent alone, hooked to the UI reliably (goal → visible plan → events streamed), with the chat input and the chats sidebar (D-031); **1b** a shared `web_search` tool, used by the main agent now and by subagents later, its calls visible in the UI; **1c** polish to the [Definition of done](workflow.md#5-definition-of-done). Carry-overs from the M0 code review: stream the main agent's calls (a 90 s timeout can't fit Sonnet's 16k `max_tokens` non-streamed); enforce `stop_reason` `max_tokens`/`refusal` as failures; uvicorn `--proxy-headers` if a per-IP limiter is adopted (O-10). The M1 plan must also set: how `web_search` results are treated as untrusted content and cited (engineering.md Security, Grounding); a cap on search calls and on the provider's credits (OQ-10); and reliability acceptance checks (the backend waking mid-run, a 429 or budget error mid-run, a page refresh during a run, two visitors at once, `max_tokens` or refusal stops) | Completeness, Presentation, Technical | O-10, O-14, O-24 | planning | |
+| M1 | **Main agent (prospect deep-dive, D-041) + web search tool**, in slices, each deployed and checked live: **1a** the main agent alone, hooked to the UI reliably (goal → visible plan → events streamed), with the chat input, the chats sidebar (D-031), starter cards and the per-visitor limits (D-040); **1b** a shared `web_search` tool, used by the main agent now and by subagents later, its calls visible in the UI; **1c** polish to the [Definition of done](workflow.md#5-definition-of-done). Carry-overs from the M0 code review: stream the main agent's calls (a 90 s timeout can't fit Sonnet's 16k `max_tokens` non-streamed); enforce `stop_reason` `max_tokens`/`refusal` as failures; uvicorn `--proxy-headers` for the per-IP limiter (D-040). The M1 plan must also set: how `web_search` results are treated as untrusted content and cited (engineering.md Security, Grounding); a cap on search calls and on the provider's credits (OQ-10); and reliability acceptance checks (the backend waking mid-run, a 429 or budget error mid-run, a page refresh during a run, two visitors at once, `max_tokens` or refusal stops) | Completeness, Presentation, Technical | O-14, O-24 | planning | |
 | M2 | **Emailer + outbox + email critic**: the first complete flow (main agent → Emailer → critic). **2a** the Emailer subagent; each email it sends is stored by code in an outbox table, shown in an in-app email client (a page or modal) with a notice that no email leaves the app (D-034). Refine the main ↔ Emailer handoff until it is reliable and free of quirks: it is the base for every later agent, so the M2 plan delivers it as a reusable, documented pattern (typed brief and result, caps, the public event schema) that M3 onwards reuse, with reliability checks like M1's plus a gap round. **2b** add the email critic (a check step that can send an email back, at most 2 revisions) and re-check the interactions. **2c** polish | Completeness, Business value | O-25 | todo | |
 | M3 | Lead Finder (Email Scraper) + qualification check | Completeness, Business value | O-12 | todo | |
 | M4 | Competitor Analyst (uses M1's web search) | Business value, Creativity | | todo | |
 | M5 | Campaign Strategist (builds on the competitor analysis and memory) | Business value, Completeness | | todo | |
 | M6 | Social Media Creator | Presentation, Business value | O-15 | todo | |
 | M7 | Timers (a function, not an agent; demonstrable within one visit, OQ-6) | Completeness | O-19 | todo | |
-| M8 | Submission readiness: README, architecture diagram, presentation doc or slides (D-011), keep-alive pinger live (D-017), clean development rows from the live database (D-024), repo public (D-028), the tagline and README claim only shipped features, [rubric checklist](rubric.md#pre-submit-compliance-checklist), submission | All | O-18, O-21, O-22 | todo | |
+| M8 | **Recorded demo runs** (D-040): real runs saved and replayed instantly, labelled as recorded, pinned at the top of the chat list (D-020); the first view and the fallback when the budget runs out or the gateway is busy | Presentation, Completeness | | todo | |
+| M9 | Submission readiness: README, architecture diagram, presentation doc or slides (D-011), keep-alive pinger live (D-017), clean development rows from the live database (D-024), repo public (D-028), the tagline and README claim only shipped features, [rubric checklist](rubric.md#pre-submit-compliance-checklist), submission | All | O-18, O-21, O-22 | todo | |
 
 **Why this order (D-033):** the main agent's link to the UI (M1) and its handoff to a subagent (M2) are the base every later agent builds on, so they are made reliable before more agents arrive. Every slice is a working, deployed app checked on the live URL: 1a proves streaming and deploy, 1b proves tool calling through the gateway, and M2 completes the first full flow with visible orchestration.
 
-**Scope principle:** never cut one complete, polished flow with visible orchestration. The first such flow is M2's (D-033), so M1, M2 and M8 are the core. Everything else can be cut.
+**Scope principle:** never cut one complete, polished flow with visible orchestration. The first such flow is M2's (D-033), so M1, M2 and M9 are the core. Everything else can be cut.
 
 ## Current milestone tasks
 

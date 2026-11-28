@@ -91,7 +91,7 @@ This is the only copy. A slice or feature is done when:
 
 ## 7. Deploy and the production freeze
 
-- **Deploy only from the GitHub repo** (filter: "public GitHub repo that matches the app"; it stays private until M8, D-028). Never deploy a local build that isn't pushed.
+- **Deploy only from the GitHub repo** (filter: "public GitHub repo that matches the app"; it stays private until M9, D-028). Never deploy a local build that isn't pushed.
 - The URL is shared and submitted only at the end (D-010).
 - **Production freeze after the final submission** (D-006): no pushes to the deployed branch at all, not even critical fixes; the organizers allow none after the deadline. So the app must be stable when we submit. No mechanism: the owner starts every session and starts none after submission (D-023).
 - Until winners are announced (mid-December): check the LiteLLM budget and third-party credits weekly.

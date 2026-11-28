@@ -104,7 +104,7 @@ From the event guide, for Vercel's free plan (other hosts have different limits)
   3. **Vercel:** Add New → Project → import the repo. Project name = the public `<name>.vercel.app`. Root Directory `frontend` (Vite is detected). Env var `VITE_API_BASE_URL` = the Render URL, no trailing slash, for Production and Preview. Deploy. In Settings → Deployment Protection, make sure **Production** isn't protected (judges must not hit a login).
   4. **Render again:** set `FRONTEND_ORIGINS` to `https://<name>.vercel.app` (no trailing slash) and save; Render redeploys.
   5. **Smoke test**, from `backend/`: `uv run python scripts/smoke.py --frontend https://<name>.vercel.app --backend https://<service>.onrender.com`. Every check must pass.
-  6. Open the Vercel URL in a private window: the shell loads with no login and the wake-up banner turns into "Connected". Then sign off M0. Don't write the live URLs into the repo until M8 (D-028).
+  6. Open the Vercel URL in a private window: the shell loads with no login and the wake-up banner turns into "Connected". Then sign off M0. Don't write the live URLs into the repo until M9 (D-028).
 - **Changing an env var requires a redeploy.** A wrong `MODEL_*` value fails the Render deploy at start-up while the previous version keeps serving, so check the deploy's events after changing one.
 - Debugging: build failures in Deployments → Build Logs; runtime errors in the Logs tab (`console.error` / `print`).
 - `npm run build` locally reproduces Vercel build errors.
