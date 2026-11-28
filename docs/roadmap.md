@@ -4,7 +4,7 @@
 
 **NOW:** M0's code is done on branch `M0-foundation` ([plan](plans/2026-11-28-m0-foundation.md)): T1–T10 done. T11, the first deploy, is the owner's (O-24).
 **NEXT:** M1 plan: main agent + web search (needs O-6…O-8, O-10, O-11, O-14).
-**WAITING ON OWNER:** O-24 (first deploy), O-6…O-8, O-10, O-11, O-14 (M1 decisions), O-4 (allowlist: plan appendix A), O-16 (organizer questions).
+**WAITING ON OWNER:** O-24 (first deploy), O-6…O-8, O-10, O-11, O-14 (M1 decisions), O-16 (organizer questions).
 
 Update these three lines whenever a task starts or finishes.
 
@@ -18,7 +18,7 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-2 | Sign off the stack, including the memory store (comes with the M0 plan) | decision | M0 | done | Signed off with the [M0 plan](plans/2026-11-28-m0-foundation.md) on 2026-11-28 |
 | O-3 | Database values ready: Neon free (region AWS Singapore, Postgres 18), its **pooled** connection string in `.env.local` as `DATABASE_URL`; local Postgres 18 with an empty `asdr_test` database, its connection string in `.env.local` as `TEST_DATABASE_URL`. Claude never handles the values | action | M0-T5 | done | D-019, D-024. The Vercel and Render accounts moved to O-24 |
 | O-24 | **First deploy (M0-T11), done by the owner:** Vercel Hobby and Render free accounts linked to GitHub (private repo access), merge `M0-foundation` into `main`, create the Render Blueprint and the Vercel project, set their env vars, run the smoke test, sign off M0 | action | M0 sign-off; M1's live checks | todo | Steps: [hackathon.md](hackathon.md#deploy-notes-from-the-guide) |
-| O-4 | Project permission allowlist: a narrow list of safe commands plus `defaultMode: acceptEdits` in a committed `.claude/settings.json` | decision | M0 (fewer remote prompts) | todo | Proposed in the [M0 plan, appendix A](plans/2026-11-28-m0-foundation.md#appendix-a-proposed-allowlist-o-4-the-owner-adds-it); only the owner adds it ([hard rules](../CLAUDE.md#hard-rules)) |
+| O-4 | Project permission allowlist: a narrow list of safe commands plus `defaultMode: acceptEdits` in a committed `.claude/settings.json` | decision | M0 (fewer remote prompts) | done | Proposed in the [M0 plan, appendix A](plans/2026-11-28-m0-foundation.md#appendix-a-proposed-allowlist-o-4-the-owner-adds-it); only the owner adds it ([hard rules](../CLAUDE.md#hard-rules)) |
 | O-5 | UI theme (colors, type, mood, references) | action | M0 UI shell | done | Sage, D-021; tokens in [ui.md](ui.md#theme) |
 | O-6 | Budget plan for the $25: dev vs. judging reserve, per-run caps, low-budget behaviour | decision | M1 plan | todo | [OQ-10](decisions.md#open-questions) |
 | O-7 | Differentiating angle | decision | M1 plan | todo | [OQ-8](decisions.md#open-questions) |
