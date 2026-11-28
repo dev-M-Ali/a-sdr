@@ -55,10 +55,8 @@ class Settings(BaseSettings):
             parts = urlsplit(raw)
             if parts.password:
                 values.append(parts.password)
-        if self.litellm_base_url is not None:
-            host = urlsplit(self.litellm_base_url.get_secret_value()).hostname
-            if host:
-                values.append(host)
+            if parts.hostname and parts.hostname not in ("localhost", "127.0.0.1", "::1"):
+                values.append(parts.hostname)
         return values
 
 

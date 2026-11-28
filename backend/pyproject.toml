@@ -5,7 +5,6 @@ description = "A-SDR backend: FastAPI + Pydantic AI agents behind the LiteLLM ga
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "fastapi==0.165.0",
-    "psycopg-pool==3.3.3",
     "psycopg[binary]==3.3.9",
     "pydantic-ai-slim[anthropic,retries]==2.77.0",
     "pydantic-settings==2.16.3",

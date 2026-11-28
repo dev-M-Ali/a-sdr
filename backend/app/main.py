@@ -1,6 +1,9 @@
 """FastAPI app: health check, CORS and a catch-all that turns crashes into friendly JSON."""
 
+import asyncio
+import contextlib
 import logging
+from collections.abc import AsyncIterator
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,6 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import Settings, get_settings
+from app.db import Database
 from app.log_setup import install_redaction
 
 logger = logging.getLogger("app")
@@ -50,9 +54,22 @@ class CatchAllErrors:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     install_redaction(settings.secret_values())
+    db = Database(settings.database_url.get_secret_value() if settings.database_url else None)
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # Migrations run in the background: the port opens at once, and a slow or
+        # unreachable database never blocks start-up or /health.
+        task = asyncio.create_task(db.migrate_in_background()) if db.configured else None
+        yield
+        if task is not None:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
 
     app = FastAPI(
         title="A-SDR",
+        lifespan=lifespan,
         docs_url=None if settings.is_production else "/docs",
         redoc_url=None,
         openapi_url=None if settings.is_production else "/openapi.json",
@@ -64,6 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type"],
     )
+    app.state.db = db
 
     @app.get("/health")
     async def health() -> dict[str, str]:
