@@ -36,6 +36,7 @@ Log a decision when it settles something a future session might question, and in
 | D-028 | 2026-11-28 | **The repo goes public at M7, right before submission** (O-22). Render and Vercel deploy from the private repo until then, and the live URLs stay out of the docs until M7. Extends D-010. | A public repo exposes the code and a guessable backend address while the app can spend budget. Owner's choice. |
 | D-029 | 2026-11-28 | **No CI in M0.** The quality gates (build, typecheck, lint, tests, secret scan) run locally before every push; the owner handles CI manually. Amends [workflow.md §5](workflow.md#5-definition-of-done). | Owner's choice. |
 | D-030 | 2026-11-28 | **Structured output goes through Pydantic AI's output tool (`tool_choice: auto`) on both models, never native JSON (`output_config.format`).** Set once in `app/llm.py`'s model profiles. Amends [engineering.md](engineering.md#gateway-and-api-rules)'s JSON-output rule. | The M0 gateway check: native JSON failed validation twice on Haiku, while output tools worked on both models ([results](hackathon.md#gateway-test-results)). |
+| D-031 | 2026-11-28 | **Chats live in a permanent left sidebar** (a "New chat" button and the list of past chats), replacing D-025's drawer over the chat ([ui.md](ui.md#layout)). **Built in M1 slice 1a, with the chat input**, not in M0. | Owner's choice. Before the main agent exists, a new chat couldn't take input and the list would hold only empty chats: a half-built control (ui.md principle 6). |
 
 ## Open questions
 

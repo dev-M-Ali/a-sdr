@@ -37,7 +37,8 @@ The backend sleeps on Render's free tier when idle ([D-017](decisions.md#decisio
 ## Layout
 
 **Chat beside an orchestration graph** (adopted, D-025; serves Presentation and Completeness). The owner shaped it on the design canvas.
-- Chat and graph panel split 50/50; they stack on narrow screens. The [sessions list](decisions.md#decisions) (D-020) is a drawer over the chat, opened from a button at the top left.
+- **Left sidebar for chats** (D-031, replacing the earlier drawer): a "New chat" button and the list of past chats, newest first (every visitor's chats, D-020). Built in M1 slice 1a, with the chat input; until then it stays hidden (principle 6). On narrow screens it collapses behind a button.
+- To its right, chat and graph panel split 50/50; they stack on narrow screens.
 - The graph draws the star of D-018: the orchestrator in the centre and each subagent around it, joined only to the orchestrator by a pair of arrows (job out, result back, each labelled). Specialists are never joined to each other; tool calls hang off the agent that made them.
 - Node states: done (plain card), working now (accent ring), waiting (dashed). A failed check is a dashed warn arrow back to the orchestrator.
 - Under the graph: the orchestrator's plan (steps ticked off) and its latest decision. Nodes are not clickable.
@@ -55,7 +56,7 @@ The backend sleeps on Render's free tier when idle ([D-017](decisions.md#decisio
 | Token | Value | Use |
 |---|---|---|
 | bg | `#F7FAF6` | Page |
-| panel | `#F1F6EF` | Side panels, drawer |
+| panel | `#F1F6EF` | Side panels, chats sidebar |
 | floor / grid | `#E8F0E6` / `#DCE8D9` | Graph background and its 32 px grid |
 | card / cardBorder / line | `#FFFFFF` / `#C9DCC5` / `#DDE8DA` | Cards and dividers |
 | ink / body / muted | `#18221A` / `#34413A` / `#56635A` | Text |
