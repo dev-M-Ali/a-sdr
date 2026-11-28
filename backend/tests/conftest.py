@@ -2,14 +2,10 @@ import pytest
 from pydantic_ai import models
 
 from app.config import Settings
+from tests.fakes import FAKE_BASE_URL, FAKE_DB_URL, FAKE_KEY
 
 # Tests never call the LLM (D-022): any real model request raises.
 models.ALLOW_MODEL_REQUESTS = False
-
-# Fake values. Deliberately not shaped like real keys, so the secret scan stays clean.
-FAKE_KEY = "fake-gateway-key-0123456789"
-FAKE_BASE_URL = "https://gateway.example.test/v1"
-FAKE_DB_URL = "postgresql://asdr:fake-db-password-42@db.example.test/asdr"
 
 
 @pytest.fixture

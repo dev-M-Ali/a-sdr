@@ -100,7 +100,7 @@ async def round_trip(alias: ModelAlias, settings: Settings) -> dict[str, Any]:
 
 
 async def cache_check(settings: Settings) -> dict[str, Any]:
-    """Two identical Haiku calls with a ~6k-token cached system prefix (above the minimum)."""
+    """Two identical Haiku calls with a ~13k-token cached system prefix (well above the minimum)."""
     prefix = "\n".join(
         f"Reference note {i}: the fictional company Example Widgets sells widget model W-{i} "
         f"in size {i % 7} and colour code C{i % 11}, shipped from warehouse {i % 5}."

@@ -10,19 +10,18 @@ import sys
 from collections.abc import Iterable
 
 REDACTED = "[redacted]"
-_MIN_SECRET_LENGTH = 6  # shorter values would redact ordinary words
 _UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 # httpx logs every request URL (including the gateway's base URL) at INFO.
-_QUIET_LOGGERS = ("httpx", "httpx2", "httpcore", "anthropic")
+_QUIET_LOGGERS = ("httpx", "httpx2", "httpcore", "httpcore2", "anthropic")
 
 
 class RedactingFormatter(logging.Formatter):
+    """`secrets` comes from `Settings.secret_values()`, which already drops too-short values."""
+
     def __init__(self, inner: logging.Formatter | None, secrets: Iterable[str]) -> None:
         super().__init__()
         self.inner = inner or logging.Formatter("%(levelname)s %(name)s: %(message)s")
-        self.secrets = sorted(
-            {s for s in secrets if len(s) >= _MIN_SECRET_LENGTH}, key=len, reverse=True
-        )
+        self.secrets = sorted(set(secrets), key=len, reverse=True)
 
     def format(self, record: logging.LogRecord) -> str:
         return redact(self.inner.format(record), self.secrets)

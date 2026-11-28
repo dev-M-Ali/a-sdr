@@ -6,7 +6,7 @@ import pytest
 
 from app.config import Settings
 from app.log_setup import REDACTED, install_redaction
-from tests.conftest import FAKE_BASE_URL, FAKE_DB_URL, FAKE_KEY
+from tests.fakes import FAKE_BASE_URL, FAKE_DB_URL, FAKE_KEY
 
 
 @pytest.fixture

@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
+from app.db import Database
 from app.main import FRIENDLY_ERROR, create_app
 
 ORIGIN = "http://localhost:5173"
@@ -14,11 +15,30 @@ def test_health_ok(settings: Settings) -> None:
     client = TestClient(create_app(settings))
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "commit": "dev"}
+    # Migrations haven't run (no lifespan here), so the database is still "pending".
+    assert response.json() == {
+        "status": "ok",
+        "commit": "dev",
+        "db": "pending",
+        "llm": "configured",
+    }
+
+
+def test_health_reports_missing_configuration() -> None:
+    client = TestClient(create_app(Settings(_env_file=None)))
+    body = client.get("/health").json()
+    assert (body["db"], body["llm"]) == ("unconfigured", "missing")
+
+
+def test_health_answers_head(settings: Settings) -> None:
+    assert TestClient(create_app(settings)).head("/health").status_code == 200
 
 
 def test_health_touches_no_network(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
     """/health must never reach the database or the LLM (D-017, D-019)."""
+
+    def refuse(*_: Any, **__: Any) -> None:
+        raise AssertionError("/health touched the database")
 
     real_connect = socket.socket.connect
 
@@ -29,9 +49,25 @@ def test_health_touches_no_network(settings: Settings, monkeypatch: pytest.Monke
             return
         raise AssertionError(f"/health opened a network connection to {address!r}")
 
+    # libpq opens its sockets in C, so the database is guarded at its own connector.
+    monkeypatch.setattr(Database, "_connect", refuse)
     monkeypatch.setattr(socket.socket, "connect", refuse_remote)
     client = TestClient(create_app(settings))
     assert client.get("/health").status_code == 200
+
+
+def test_cors_origins_ignore_trailing_slash() -> None:
+    settings = Settings(_env_file=None, frontend_origins="https://a.example/, https://b.example")
+    assert settings.cors_origins == ["https://a.example", "https://b.example"]
+
+
+def test_secret_values_skip_local_test_database_and_short_values() -> None:
+    settings = Settings(
+        _env_file=None,
+        litellm_api_key="abc",  # too short to redact safely
+        test_database_url="postgresql://postgres:postgres@localhost/asdr_test",
+    )
+    assert settings.secret_values() == []
 
 
 def test_unhandled_error_is_friendly_and_keeps_cors(settings: Settings) -> None:

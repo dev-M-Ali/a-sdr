@@ -2,6 +2,11 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+// A Vercel build without the backend URL would ship an app that pings localhost forever.
+if (process.env.VERCEL && !process.env.VITE_API_BASE_URL) {
+  throw new Error('VITE_API_BASE_URL must be set in Vercel (the Render backend URL).')
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],

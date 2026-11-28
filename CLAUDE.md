@@ -32,7 +32,7 @@ From the event; breaking them risks the entry. This is the only full copy: other
 - **Secrets.** The LiteLLM key, base URL and every third-party key (scraping, search, email, image) live in env vars only: `.env.local` locally, host settings in prod. Never in code, README, screenshots, logs, prompts or any `VITE_*` variable (Vite ships those to the browser). Call them from the Python backend only; agent LLM calls go through the LiteLLM key. **Claude never handles secret values:** the owner puts them in place, code reads them by name, and `.env.example` lists the names only. **If a key leaks, tell the organizers immediately** (git history keeps it).
 - **Safe agent settings (Claude's side).** Claude Code runs in **Accept Edits** mode (plan mode is fine for planning). Never change the permission mode or add permission allow rules: propose them to the owner. If a session finds itself in auto or bypass mode, tell the owner.
 - **No login.** Live on a public URL that evaluators use without a login; no login or user management at all (D-007).
-- **App stays up through judging (until mid-December):** no crashes. Deploy only from the public repo, so the repo always matches the app.
+- **App stays up through judging (until mid-December):** no crashes. Deploy only from the GitHub repo (private until M7, D-028), so the repo always matches the app.
 - **Working core first, then stretch.**
 - **LiteLLM budget: $25 in total, no refills, and it must last through judging.** Limit: 60 requests/min, shared by all judges at once. Development and eval calls spend the same $25: use the cheap model and small tests, and never leave live loops running.
 
@@ -80,11 +80,11 @@ The reviewer must form its own judgment: two earlier review passes missed an iss
 - **Models**, through the organizers' LiteLLM gateway (required; it runs Claude on AWS Bedrock): `claude-sonnet-5-5` for the main agent, `claude-haiku` (Haiku 5.5) by default for every subagent (D-027). No image model. All model setup lives in `backend/app/llm.py`.
 - Host limits that shape the design: [docs/hackathon.md](docs/hackathon.md#platform-limits).
 
-**Quality gates, run locally before every push** (no CI, D-029):
+**Quality gates, run locally before every push** (no CI, D-029). Each command must pass:
 ```
-cd backend;  uv run ruff check . ; uv run ruff format --check . ; uv run mypy app tests scripts ; uv run pytest
-             uv run python scripts/secret_scan.py
-cd frontend; npm run lint ; npm run typecheck ; npm test ; npm run build
+backend/:  uv run ruff check .    uv run ruff format --check .    uv run mypy app tests scripts
+           uv run pytest          uv run python scripts/secret_scan.py
+frontend/: npm run lint    npm run typecheck    npm test    npm run build
 ```
 - **Run locally:** `uv run uvicorn app.main:app --port 8000` in `backend/`; `npm run dev` in `frontend/`.
 - **Smoke test** (after each deploy): `uv run python scripts/smoke.py --frontend <url> --backend <url>`.

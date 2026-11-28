@@ -42,6 +42,10 @@ def _test_database_url() -> str:
 def test_url() -> Iterator[str]:
     url = _test_database_url()
     with psycopg.connect(url, autocommit=True) as conn:
+        # Second guard, on the live connection: the server must be local before anything drops.
+        host = conn.info.host
+        if not (host in ("localhost", "127.0.0.1", "::1") or host.startswith("/")):
+            pytest.fail("Connected to a non-local database server; refusing to drop tables")
         conn.execute("DROP TABLE IF EXISTS " + ", ".join(TABLES) + " CASCADE")
     yield url
 

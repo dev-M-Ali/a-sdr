@@ -17,7 +17,7 @@ and shows every agent's steps as it works. Built for SSI's Agent-A-Thon 2026.
 
 ## Run locally
 
-Needs Python 3.14 with [uv](https://docs.astral.sh/uv/), Node 20+, and the values named in
+Needs Python 3.14 with [uv](https://docs.astral.sh/uv/), Node 22, and the values named in
 [`.env.example`](.env.example) in a `.env.local` file at the repo root (never committed).
 
 ```

@@ -29,6 +29,10 @@ class DatabaseUnavailableError(RuntimeError):
     """The database isn't configured or can't be reached. Messages hold no connection details."""
 
 
+class MigrationError(RuntimeError):
+    """A migration file failed to apply. The message is the file name."""
+
+
 class Database:
     def __init__(self, url: str | None) -> None:
         self._url = url
@@ -63,10 +67,16 @@ class Database:
             )
             done = {row["version"] for row in conn.execute("SELECT version FROM schema_migrations")}
             applied = []
+            # All pending files run in this one transaction: all or nothing.
             for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
                 if path.stem in done:
                     continue
-                conn.execute(path.read_bytes())
+                try:
+                    conn.execute(path.read_bytes())
+                except psycopg.OperationalError:
+                    raise
+                except psycopg.Error as exc:
+                    raise MigrationError(path.name) from exc
                 conn.execute("INSERT INTO schema_migrations (version) VALUES (%s)", (path.stem,))
                 applied.append(path.stem)
         return applied
@@ -79,6 +89,11 @@ class Database:
                 return
             try:
                 applied = await asyncio.to_thread(self._migrate_sync)
+            except MigrationError as exc:
+                # A bug in a migration file, not an outage: say which file.
+                cause = type(exc.__cause__).__name__
+                logger.error("Database migration %s failed (%s)", exc, cause)
+                raise DatabaseUnavailableError(f"Database migration {exc} failed.") from exc
             except psycopg.Error as exc:
                 raise DatabaseUnavailableError(
                     f"Database unreachable ({type(exc).__name__})."

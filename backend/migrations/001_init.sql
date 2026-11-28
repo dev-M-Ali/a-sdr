@@ -1,4 +1,8 @@
--- Memory store v1 (D-019). While dev and prod share one database (D-024), migrations are additive only.
+-- Memory store v1 (D-019).
+-- Rules for every migration file:
+-- - Additive only while dev and prod share one database (D-024).
+-- - Never edit a file once it has been applied anywhere: its version is recorded and won't rerun.
+-- - All pending files run in one transaction, so no CREATE INDEX CONCURRENTLY or similar.
 
 -- One row per chat; the public chat list (D-020).
 CREATE TABLE sessions (

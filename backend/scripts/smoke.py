@@ -1,15 +1,17 @@
 """Smoke test against a running deployment (M0-T8). No LLM calls, no spend.
 
 Live, from backend/:
-    uv run python scripts/smoke.py --frontend https://<app>.vercel.app --backend https://<api>.onrender.com
-    (expects both to run origin/main's commit; pass --expect-commit <sha> to override)
+    uv run python scripts/smoke.py \
+        --frontend https://<app>.vercel.app --backend https://<api>.onrender.com
+    (expects origin/main's code; pass --expect-commit <sha> to override)
 Local (vite preview on 4173 + uvicorn on 8000):
     uv run python scripts/smoke.py --local \
         --frontend http://localhost:4173 --backend http://localhost:8000
 
-Checks: the page loads; its JS bundle has the expected commit and no secrets; /health answers
-(waiting up to 90 s for a cold start) with the expected commit; CORS allows only the frontend;
-API docs are off in production. Prints PASS/FAIL per check, never a secret value.
+Checks: /health answers (waiting up to 90 s for a cold start) with the expected code, a ready
+database and a configured LLM; the page loads and its bundle targets that backend, carries the
+expected commit and holds no secrets; CORS allows only the frontend; API docs are off.
+Prints PASS/FAIL/SKIP per check, never a secret value.
 """
 
 import argparse
@@ -25,9 +27,8 @@ from urllib.parse import urljoin, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # make `app` importable
 
-from app.config import REPO_ROOT, get_settings
+from app.config import KEY_PATTERNS, REPO_ROOT, get_settings
 
-SK_KEY = re.compile(r"\bsk-[A-Za-z0-9_-]{20,}")
 FOREIGN_ORIGIN = "https://smoke-test.example"
 
 
@@ -43,16 +44,27 @@ def fetch(
         return exc.code, {k.lower(): v for k, v in exc.headers.items()}, ""
 
 
-def origin_main_commit() -> str:
-    subprocess.run(["git", "fetch", "--quiet", "origin"], cwd=REPO_ROOT, check=True)  # noqa: S607
-    result = subprocess.run(
-        ["git", "rev-parse", "origin/main"],  # noqa: S607
+def _git(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603
+        ["git", *args],  # noqa: S607
         cwd=REPO_ROOT,
         capture_output=True,
-        check=True,
         text=True,
+        check=False,
     )
-    return result.stdout.strip()
+
+
+def origin_main_commit() -> str:
+    _git("fetch", "--quiet", "origin")
+    return _git("rev-parse", "origin/main").stdout.strip()
+
+
+def same_backend_code(deployed: str, expected: str) -> bool:
+    """Render redeploys only when backend/ changes (rootDir), so its commit can lag behind
+    main. It's current when nothing under backend/ changed between the two commits."""
+    if deployed == expected:
+        return True
+    return _git("diff", "--quiet", deployed, expected, "--", "backend/").returncode == 0
 
 
 class Report:
@@ -63,20 +75,34 @@ class Report:
         print(f"{'PASS' if ok else 'FAIL'}  {name}" + (f"  ({detail})" if detail else ""))
         self.failed += not ok
 
+    @staticmethod
+    def skip(name: str, reason: str) -> None:
+        print(f"SKIP  {name}  ({reason})")
 
-def wait_for_health(backend: str) -> tuple[int, dict[str, object], float]:
+
+def get_health(backend: str) -> dict[str, str] | None:
+    try:
+        status, _, body = fetch(f"{backend}/health", timeout=10)
+        if status == 200:
+            data: dict[str, str] = json.loads(body)
+            return data
+    except urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError:
+        pass
+    return None
+
+
+def wait_for_health(backend: str) -> tuple[dict[str, str] | None, float]:
+    """Waits out a cold start (up to 90 s), then up to 30 s more for start-up migrations."""
     started = time.monotonic()
-    while True:
-        try:
-            status, _, body = fetch(f"{backend}/health", timeout=10)
-            if status == 200:
-                data: dict[str, object] = json.loads(body)
-                return status, data, time.monotonic() - started
-        except urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError:
-            status = 0
-        if time.monotonic() - started > 90:
-            return status, {}, time.monotonic() - started
+    health = get_health(backend)
+    while health is None and time.monotonic() - started < 90:
         time.sleep(5)
+        health = get_health(backend)
+    ready_by = time.monotonic() + 30
+    while health is not None and health.get("db") == "pending" and time.monotonic() < ready_by:
+        time.sleep(3)
+        health = get_health(backend) or health
+    return health, time.monotonic() - started
 
 
 def main() -> int:
@@ -89,17 +115,21 @@ def main() -> int:
     frontend, backend = args.frontend.rstrip("/"), args.backend.rstrip("/")
     expected = args.expect_commit or ("dev" if args.local else origin_main_commit())
     frontend_origin = "{0.scheme}://{0.netloc}".format(urlsplit(frontend))
-    secrets = [s for s in get_settings().secret_values() if len(s) >= 6]
+    secrets = get_settings().secret_values()
     report = Report()
 
     # 1. Backend health (first, so a cold start wakes while the rest runs).
-    status, health, waited = wait_for_health(backend)
-    report.check("backend /health answers 200", status == 200, f"after {waited:.0f}s")
+    health, waited = wait_for_health(backend)
+    report.check("backend /health answers 200", health is not None, f"after {waited:.0f}s")
+    health = health or {}
+    deployed = health.get("commit", "")
     report.check(
-        "backend runs the expected commit",
-        health.get("commit") == expected,
-        f"expected {expected[:12]}, got {str(health.get('commit'))[:12]}",
+        "backend runs the expected code",
+        bool(deployed) and same_backend_code(deployed, expected),
+        f"deployed {deployed[:12]}, expected {expected[:12]}",
     )
+    report.check("backend database is ready", health.get("db") == "ready", health.get("db", "?"))
+    report.check("backend LLM is configured", health.get("llm") == "configured")
 
     # 2. Frontend page and bundle.
     status, _, html = fetch(frontend)
@@ -107,16 +137,21 @@ def main() -> int:
     scripts = re.findall(r'<script[^>]+src="([^"]+\.js)"', html)
     bundle = "".join(fetch(urljoin(frontend + "/", src))[2] for src in scripts)
     report.check("frontend JS bundle found", bool(bundle), f"{len(scripts)} script(s)")
+    report.check("bundle targets this backend", backend in bundle)
     if expected == "dev":
-        print("SKIP  frontend commit check (dev build)")
+        report.skip("frontend bundle carries the expected commit", "dev build")
     else:
         report.check("frontend bundle carries the expected commit", expected in bundle)
-    report.check("bundle has no sk- key", not SK_KEY.search(bundle))
-    report.check(
-        "bundle has no gateway URL or database credentials",
-        not any(secret in bundle for secret in secrets),
-        f"{len(secrets)} values checked" if secrets else "no secret values set locally",
-    )
+    found = [name for name, pattern in KEY_PATTERNS.items() if pattern.search(bundle)]
+    report.check("bundle has no key-shaped strings", not found, ", ".join(found))
+    if secrets:
+        report.check(
+            "bundle has no gateway URL or database credentials",
+            not any(secret in bundle for secret in secrets),
+            f"{len(secrets)} values checked",
+        )
+    else:
+        report.skip("bundle has no gateway URL or database credentials", "no secrets set locally")
 
     # 3. CORS: the frontend's origin only.
     _, headers, _ = fetch(f"{backend}/health", headers={"Origin": frontend_origin})
@@ -129,7 +164,7 @@ def main() -> int:
 
     # 4. API docs are off in production.
     if args.local:
-        print("SKIP  API docs check (local development build)")
+        report.skip("API docs are off", "local development build")
     else:
         status, _, _ = fetch(f"{backend}/docs")
         report.check("API docs are off", status == 404, f"HTTP {status}")

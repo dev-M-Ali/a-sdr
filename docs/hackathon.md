@@ -55,7 +55,7 @@ Run on 2026-11-28 by the owner, with curl and the `.env.local` values; it cost w
 | Parallel tool calls, two-turn loop | ✅ Two `tool_use` blocks, then the final answer |
 | Thinking in a tool loop | ✅ Thinking blocks (summary + signature) come back; sent back unchanged, the model uses them. **A damaged block is dropped silently** (no error): the model thinks again, at about 5× the output tokens |
 | Adaptive thinking | Skips thinking on easy steps even at `high` effort. `display: "summarized"` returns a readable summary |
-| JSON output (`output_config.format`) | Haiku: pure JSON. Sonnet 5.5: schema-shaped JSON inside a ```` ```json ```` fence, so **not guaranteed** |
+| JSON output (`output_config.format`) | Haiku (curl, no tools): pure JSON. Sonnet 5.5: schema-shaped JSON inside a ```` ```json ```` fence, so **not guaranteed**. With a tool loop through Pydantic AI, Haiku's failed validation: see the M0 checks below |
 | Streaming | ✅ Standard Anthropic events, about 4 tokens per chunk |
 | Error bodies | `{"error":{"message":"<provider message>…","code":"400"}}`, with no key or base URL in them |
 | Latency (short steps) | Haiku 1–2.5 s; Sonnet 1.5–2.5 s, about 5 s when it thinks at `high` |
@@ -67,7 +67,7 @@ Run on 2026-11-28 by the owner, with curl and the `.env.local` values; it cost w
 | Auth on `/messages` | ✅ The Anthropic SDK sends `Authorization: Bearer <key>`; the gateway accepts it |
 | Tool call → structured output, as an **output tool** (`tool_choice: auto`) | ✅ Haiku and Sonnet 5.5: tool called, output validated, 2 requests each |
 | Structured output as **native JSON** (`output_config.format`) | Sonnet 5.5 ✅ (Pydantic AI strips the fence). **Haiku ❌: failed validation twice.** So the app uses output tools on both models (D-030) |
-| Thinking blocks in a tool loop through Pydantic AI | ✅ Passed back unchanged; the loop completes |
+| Thinking blocks in a tool loop through Pydantic AI | ✅ The loop completes with a thinking block in the history (Sonnet). Byte-for-byte replay wasn't checked; Pydantic AI replays history as returned |
 | Prompt caching (`anthropic_cache_instructions`, Haiku, ~13k-token prefix) | ✅ First call writes 13,262 cached tokens; the second reads 13,262 |
 | Rate limit (65 calls at once, no retries) | 49 × 200, 16 × 429. **No `retry-after` header.** Body: `{"error":{"message":"litellm.RateLimitError: Rate limit exceeded for api_key: <hash>. … Limit resets at: <YYYY-MM-DD HH:MM:SS> UTC","type":"throttling_error","code":"429"}}`. Our retry layer waits until that reset time (capped at 20 s) |
 | Budget-exceeded error | *Unverified* (can't be triggered safely). LiteLLM's docs describe a 400 whose message mentions the budget; code treats any error mentioning "budget" as fatal, never retried |
@@ -95,8 +95,8 @@ From the event guide, for Vercel's free plan (other hosts have different limits)
 - **Deploy only from the repo.** The filter checks for a "public GitHub repo that matches the app", so never deploy a local build that isn't pushed.
 - **Our setup (D-017):**
   - **Vercel** serves the frontend: Root Directory `frontend`, Vite preset, one env var, `VITE_API_BASE_URL` (the Render URL; not a secret).
-  - **Render** runs the backend from [`render.yaml`](../render.yaml) (Blueprint, free plan, region Singapore like Neon). The secrets go only into Render's env-var screen: `LITELLM_BASE_URL`, `LITELLM_API_KEY`, `DATABASE_URL`, plus `FRONTEND_ORIGINS` (the Vercel production origin).
-  - Both deploy every push to `main`; Vercel also builds preview URLs for other branches (the backend's CORS doesn't allow them).
+  - **Render** runs the backend from [`render.yaml`](../render.yaml) (Blueprint, free plan, region Singapore like Neon). The secrets, named there with `sync: false`, go only into Render's env-var screen.
+  - Vercel deploys every push to `main` and builds preview URLs for other branches (the backend's CORS doesn't allow them). **Render redeploys only when a push changes `backend/`** (its root directory), so its commit can lag behind `main`; the smoke test accepts that when nothing under `backend/` changed since.
   - After each deploy, run the smoke test ([CLAUDE.md](../CLAUDE.md#stack-at-a-glance)).
 - **Changing an env var requires a redeploy.**
 - Debugging: build failures in Deployments → Build Logs; runtime errors in the Logs tab (`console.error` / `print`).

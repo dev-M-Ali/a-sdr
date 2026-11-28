@@ -22,7 +22,7 @@ from app.llm import (
     gateway_base_url,
     get_model,
 )
-from tests.conftest import FAKE_KEY
+from tests.fakes import FAKE_KEY
 
 
 class City(BaseModel):
@@ -86,6 +86,7 @@ async def test_request_follows_gateway_rules(
     monkeypatch.setattr(models, "ALLOW_MODEL_REQUESTS", True)
     fake = Capture(httpx2.Response(200, json=_message([OUTPUT_TOOL_CALL], "tool_use")))
     client = build_client(settings, transport=httpx2.MockTransport(fake))
+    assert client.max_retries == 0  # one retry layer only: ours
     agent = Agent(get_model(alias, client=client), output_type=City, name="test_agent")
 
     @agent.tool_plain
@@ -105,6 +106,7 @@ async def test_request_follows_gateway_rules(
     body = fake.body()
     assert body["model"] == alias
     assert body.get("tool_choice", {"type": "auto"})["type"] == "auto"
+    assert body.get("thinking", {}).get("type") != "disabled"  # a 400 on Sonnet 5.5
     assert body["output_config"]["effort"] in {"low", "medium", "high"}
     assert body["max_tokens"] > 0
     for banned in ("temperature", "top_p", "top_k"):
@@ -130,15 +132,15 @@ async def _send(transport: RetryTransport) -> httpx2.Response:
 
 
 @pytest.mark.anyio
-async def test_retry_honours_retry_after_capped() -> None:
+async def test_retry_honours_retry_after_with_jitter() -> None:
     fake, sleeps, transport = _transport(
-        httpx2.Response(429, headers={"retry-after": "100"}, json={"error": "slow down"}),
+        httpx2.Response(429, headers={"retry-after": "5"}, json={"error": "slow down"}),
         httpx2.Response(200, json={}),
     )
     response = await _send(transport)
     assert response.status_code == 200
     assert len(fake.requests) == 2
-    assert sleeps == [20.0]
+    assert 5.0 <= sleeps[0] <= 6.0
 
 
 @pytest.mark.anyio
@@ -152,7 +154,7 @@ async def test_retry_waits_for_litellm_reset_time() -> None:
     )
     assert (await _send(transport)).status_code == 200
     assert len(fake.requests) == 2
-    assert 3.0 < sleeps[0] <= 6.5
+    assert 3.0 < sleeps[0] <= 7.5  # ~5 s to the reset, + 0.5 s margin, + up to 1 s jitter
 
 
 @pytest.mark.anyio
@@ -176,6 +178,15 @@ async def test_budget_error_is_never_retried() -> None:
 
 
 @pytest.mark.anyio
+async def test_long_waits_return_the_error_at_once() -> None:
+    """A wait beyond the cap fails fast, so the UI can say "busy" instead of hanging."""
+    fake, sleeps, transport = _transport(httpx2.Response(429, headers={"retry-after": "45"}))
+    assert (await _send(transport)).status_code == 429
+    assert len(fake.requests) == 1
+    assert sleeps == []
+
+
+@pytest.mark.anyio
 async def test_client_errors_are_not_retried() -> None:
     fake, _, transport = _transport(httpx2.Response(400, json={"error": "bad request"}))
     assert (await _send(transport)).status_code == 400
@@ -188,4 +199,9 @@ def test_classify_llm_error() -> None:
     assert classify_llm_error(ModelHTTPError(429, "claude-haiku")) == "rate_limit"
     assert classify_llm_error(ModelHTTPError(503, "claude-haiku")) == "unavailable"
     assert classify_llm_error(ModelHTTPError(400, "claude-haiku")) == "other"
+    # Anthropic errors about thinking budgets are not the LiteLLM budget running out.
+    thinking = ModelHTTPError(
+        400, "claude-haiku", body='{"error": "thinking.budget_tokens too low"}'
+    )
+    assert classify_llm_error(thinking) == "other"
     assert classify_llm_error(ValueError()) == "other"

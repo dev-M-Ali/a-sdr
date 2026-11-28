@@ -83,11 +83,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.db = db
 
-    @app.get("/health")
+    llm_configured = settings.litellm_base_url is not None and settings.litellm_api_key is not None
+
+    # HEAD too: uptime monitors often default to it.
+    @app.api_route("/health", methods=["GET", "HEAD"], include_in_schema=False)
     async def health() -> dict[str, str]:
         # Never touches the database or the LLM: the keep-alive pinger calls it every
         # ~10 min, and either would burn Neon compute-hours or LLM budget (D-017, D-019).
-        return {"status": "ok", "commit": settings.render_git_commit}
+        # The flags are in-memory state, so the smoke test can check the host's settings.
+        if not db.configured:
+            db_state = "unconfigured"
+        else:
+            db_state = "ready" if db.ready else "pending"
+        return {
+            "status": "ok",
+            "commit": settings.render_git_commit,
+            "db": db_state,
+            "llm": "configured" if llm_configured else "missing",
+        }
 
     return app
 

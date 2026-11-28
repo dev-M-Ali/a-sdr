@@ -2,7 +2,7 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M0 tasks on branch `M0-foundation` ([plan](plans/2026-11-28-m0-foundation.md)).
+**NOW:** M0 on branch `M0-foundation` ([plan](plans/2026-11-28-m0-foundation.md)): T1–T10 done; T5's DB tests and T11 (merge + deploy) wait on O-3.
 **NEXT:** M1 plan (needs O-6…O-12).
 **WAITING ON OWNER:** O-3 (local `TEST_DATABASE_URL`, Vercel/Render accounts; `DATABASE_URL` is done), O-4 (allowlist: plan appendix A), O-16 (organizer questions).
 
@@ -36,6 +36,7 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-21 | Keep-alive pinger: a cron-job.org account and a job calling the backend's `/health` every ~10 min. **Set up last, on the final day** (owner's choice) | action | M7 | todo | D-017; Claude gives the exact URL and settings |
 | O-18 | Confirm the registration email is the one used to submit | action | M7 | todo | Required by the portal |
 | O-22 | Make the GitHub repo public, right before submitting; check it opens in a private window | action | M7 | todo | D-028 |
+| O-23 | Optional: a git `pre-push` hook that runs the secret scan, so "before every push" (D-029) doesn't rely on memory. It is persistent config, so the owner decides and installs it; Claude can write the hook file | decision | nothing | todo | Suggested by the M0 code review |
 
 ## Milestones
 
@@ -44,7 +45,7 @@ One milestone at a time for agent work (D-003); each has one plan, approved by t
 | M | Goal | Rubric | Needs | Status | Plan |
 |---|---|---|---|---|---|
 | M0 | **Foundation.** Stack sign-off (D-015, D-017, D-019); a $2 spend cap for M0 development calls (D-022); scaffold with build, typecheck, lint and tests, run locally (no CI, D-029); `.env.example`; LiteLLM client with Pydantic AI (D-015); the remaining gateway checks ([hackathon.md](hackathon.md#gateway-test-results)); Neon memory store (D-019); local secret scan; deploy from the repo (Vercel + Render, D-017); smoke-test script against the live URL; UI shell with the theme and the backend wake-up loader. No freeze mechanism (D-023) | Technical, Presentation | O-2…O-5, O-20 | doing | [2026-11-28-m0-foundation](plans/2026-11-28-m0-foundation.md) |
-| M1 | **Main agent + Lead Finder (Email Scraper) + qualification check**, in slices, each deployed and checked live: **1a** main agent alone (goal → visible plan → events streamed to the UI); **1b** + Lead Finder with one real tool, handoff visible; **1c** + check step that can send work back; **1d** polish to the [Definition of done](workflow.md#5-definition-of-done) | Completeness, all | O-6…O-12 | todo | |
+| M1 | **Main agent + Lead Finder (Email Scraper) + qualification check**, in slices, each deployed and checked live: **1a** main agent alone (goal → visible plan → events streamed to the UI); **1b** + Lead Finder with one real tool, handoff visible; **1c** + check step that can send work back; **1d** polish to the [Definition of done](workflow.md#5-definition-of-done). Carry-overs from the M0 code review: stream the main agent's calls (a 90 s timeout can't fit Sonnet's 16k `max_tokens` non-streamed); enforce `stop_reason` `max_tokens`/`refusal` as failures; uvicorn `--proxy-headers` if a per-IP limiter is adopted (O-10) | Completeness, all | O-6…O-12 | todo | |
 | M2 | Emailer + email critic + send tool (D-008) | Completeness, Business value | O-13, O-16 | todo | |
 | M3 | Competitor Analyst | Business value, Creativity | O-14 | todo | |
 | M4 | Campaign Strategist (builds on the competitor analysis and memory) | Business value, Completeness | | todo | |
@@ -71,7 +72,7 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M0-T7 | Local secret scan | [Secret scan](plans/2026-11-28-m0-foundation.md#local-secret-scan-t7-no-ci-in-m0-d-029) | T2 | backend/scripts/ | M0 | done |
 | M0-T8 | Smoke-test script | [Smoke test](plans/2026-11-28-m0-foundation.md#smoke-test-t8) | T2, T6 | backend/scripts/smoke.py | M0 | done |
 | M0-T9 | Docs to match reality | [Tasks](plans/2026-11-28-m0-foundation.md#tasks) | T2–T8 | CLAUDE.md, README.md, .env.example, docs/ | M0 | done |
-| M0-T10 | Independent code review | [Tasks](plans/2026-11-28-m0-foundation.md#tasks) | T1–T9 | any | M0 | todo |
+| M0-T10 | Independent code review | [Tasks](plans/2026-11-28-m0-foundation.md#tasks) | T1–T9 | any | M0 | done |
 | M0-T11 | Merge + deploy + live smoke test | [Deploy](plans/2026-11-28-m0-foundation.md#deploy-t11-last) | T10, O-3 | render.yaml, docs/roadmap.md | M0 | todo |
 
 **Planning steps** (like writing a milestone plan) have no task row and need no claim. **Claiming a task:** set it to `doing` with your session name (the session's title) and commit it. One session at a time (D-023), so the roadmap is edited on the working branch. Details: [workflow.md §6](workflow.md#6-parallel-sessions).

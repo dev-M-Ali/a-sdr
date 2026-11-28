@@ -9,7 +9,7 @@ describe('App shell', () => {
     vi.unstubAllGlobals()
   })
 
-  it('explains the wait while the backend wakes, then shows the agents online', async () => {
+  it('explains the wait while the backend wakes, then shows it connected', async () => {
     let awake = false
     vi.stubGlobal(
       'fetch',
@@ -26,7 +26,7 @@ describe('App shell', () => {
     awake = true
     await act(() => vi.advanceTimersByTimeAsync(3_000))
     expect(screen.queryByRole('status')).toBeNull()
-    expect(screen.getByText('Agents online')).toBeTruthy()
+    expect(screen.getByText('Connected')).toBeTruthy()
   })
 
   it('shows the layout with no dead controls', () => {

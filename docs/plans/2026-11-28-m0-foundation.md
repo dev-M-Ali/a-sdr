@@ -204,3 +204,16 @@ No LLM calls.
 **Deliberately not allowed** (they keep prompting): `git push`, `git merge`, package installs (`npm install <pkg>`, `uv add`), `gateway_check.py` (spends budget), `secret_scan.py` (reads secrets).
 
 **Trade-off:** test and npm-script rules run code Claude writes, which is normal for a dev allowlist. That's why only exact script names are listed, not `npm run *`.
+
+## Changes during implementation
+
+Recorded so this plan and the code don't disagree. The decision log (D-026, D-030) is canonical.
+- `app/logging.py` became `app/log_setup.py` (no clash with Python's `logging`).
+- Retries: our own small `httpx2` transport instead of Pydantic AI's tenacity one, which is deprecated for this SDK and can't read a 429's body; no `retries` extra. A wait beyond 20 s returns the error at once. Errors are classified (`classify_llm_error`) rather than raised as a typed `BudgetExceeded`.
+- Structured output uses output tools on both models (D-030), after native JSON failed on Haiku in T4.
+- Migrations: all pending files run in one transaction (not one per file); a broken file is reported as "migration failed", not "unreachable".
+- Database: one connection per operation, no pool (`psycopg-pool` dropped).
+- Frontend lint: oxlint (the Vite template's linter), not ESLint.
+- `/health` also answers HEAD and reports in-memory `db` and `llm` flags for the smoke test.
+- Render redeploys only when `backend/` changes, so T11's check is "the backend runs `main`'s backend code", not "the backend commit equals `main` HEAD".
+- `render.yaml` was written in T9 (not T11) so the T10 code review covered it.

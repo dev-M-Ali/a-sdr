@@ -10,21 +10,15 @@ Prints only where something was found (file, or commit and file), never the valu
 Exit code 1 if anything is found.
 """
 
-import re
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # make `app` importable
 
-from app.config import REPO_ROOT, get_settings
+from app.config import KEY_PATTERNS, REPO_ROOT, get_settings
 
-KEY_PATTERNS = {
-    "sk- key": re.compile(r"\bsk-[A-Za-z0-9_-]{20,}"),
-    "AWS access key id": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
-    "private key block": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-}
-MAX_FILE_BYTES = 2_000_000
+MAX_FILE_BYTES = 2_000_000  # larger files are listed as unscanned, never skipped silently
 
 
 def _git(*args: str) -> str:
@@ -47,10 +41,15 @@ def _findings(text: str, secrets: list[str]) -> list[str]:
 
 
 def scan_tracked_files(secrets: list[str]) -> list[str]:
+    """Text only: images and other binaries are read as text too, but a secret inside a
+    screenshot can't be found this way. Check screenshots by eye before committing them."""
     hits = []
     for name in _git("ls-files", "-z").split("\0"):
         path = REPO_ROOT / name
-        if not name or not path.is_file() or path.stat().st_size > MAX_FILE_BYTES:
+        if not name or not path.is_file():
+            continue
+        if path.stat().st_size > MAX_FILE_BYTES:
+            print(f"Not scanned (over {MAX_FILE_BYTES // 1_000_000} MB): {name}")
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         for finding in _findings(text, secrets):
@@ -61,7 +60,10 @@ def scan_tracked_files(secrets: list[str]) -> list[str]:
 def scan_history(secrets: list[str]) -> list[str]:
     hits: set[str] = set()
     commit = file = "?"
-    for line in _git("log", "-p", "--all", "--no-color", "--format=commit %H").splitlines():
+    log = _git(
+        "log", "-p", "--all", "--no-color", "--diff-merges=first-parent", "--format=commit %H"
+    )
+    for line in log.splitlines():
         if line.startswith("commit "):
             commit = line.removeprefix("commit ")[:12]
         elif line.startswith("+++ b/"):
@@ -73,16 +75,18 @@ def scan_history(secrets: list[str]) -> list[str]:
 
 
 def main() -> int:
-    secrets = [s for s in get_settings().secret_values() if len(s) >= 6]
-    if not secrets:
-        print("Note: no secret values set, so only key patterns are checked.")
+    secrets = get_settings().secret_values()
     hits = scan_tracked_files(secrets) + scan_history(secrets)
     if hits:
         print("Possible secrets found:")
         for hit in hits:
             print(f"  {hit}")
         return 1
-    print(f"Secret scan clean: tracked files and full history ({len(secrets)} values checked).")
+    print("Key patterns: clean (tracked files and full history).")
+    if secrets:
+        print(f"Real secret values: clean ({len(secrets)} values checked).")
+    else:
+        print("Real secret values: SKIPPED (none set; run where .env.local exists).")
     return 0
 
 

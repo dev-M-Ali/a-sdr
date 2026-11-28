@@ -65,8 +65,14 @@ def gateway_base_url(raw: str) -> str:
     return url.removesuffix("/v1")
 
 
-def _is_budget_error(body: bytes) -> bool:
-    return b"budget" in body.lower()
+# LiteLLM's budget-exceeded markers. A bare "budget" would also match Anthropic errors about
+# `thinking.budget_tokens` or `task_budget`, and show a false "budget exhausted" state.
+_BUDGET_MARKERS = ("budget_exceeded", "exceededbudget", "budget has been exceeded", "over budget")
+
+
+def _is_budget_error(text: str) -> bool:
+    lowered = text.lower()
+    return any(marker in lowered for marker in _BUDGET_MARKERS)
 
 
 _RESETS_AT = re.compile(rb"resets at: (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) UTC")
@@ -91,8 +97,9 @@ def _retry_after_seconds(headers: httpx2.Headers, body: bytes) -> float | None:
 
 
 class RetryTransport(httpx2.AsyncBaseTransport):
-    """Retries rate limits and server errors with jittered backoff, honouring `retry-after`
-    (capped). Budget errors are never retried: they will not succeed until the budget changes."""
+    """Retries rate limits and server errors with jittered backoff, honouring the gateway's
+    wait hint. Never retried: budget errors (they won't succeed until the budget changes) and
+    waits longer than `max_wait` (the caller gets the error at once and can say "busy")."""
 
     def __init__(
         self,
@@ -107,11 +114,16 @@ class RetryTransport(httpx2.AsyncBaseTransport):
         self.max_wait = max_wait
         self.sleep = sleep
 
-    def _wait(self, attempt: int, headers: httpx2.Headers, body: bytes = b"") -> float:
+    def _wait(self, attempt: int, headers: httpx2.Headers, body: bytes = b"") -> float | None:
+        """Seconds to wait before the next try, or None when the hint exceeds `max_wait`."""
         hinted = _retry_after_seconds(headers, body)
+        if hinted is not None:
+            if hinted > self.max_wait:
+                return None
+            # Jitter, so concurrent runs that hit the same limit don't all retry at once.
+            return min(hinted + random.random(), self.max_wait)  # noqa: S311
         backoff = min(2.0**attempt, self.max_wait)
-        wait = hinted if hinted is not None else backoff * (0.5 + random.random() / 2)  # noqa: S311
-        return min(wait, self.max_wait)
+        return backoff * (0.5 + random.random() / 2)  # noqa: S311
 
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
         for attempt in range(1, self.attempts + 1):
@@ -121,15 +133,15 @@ class RetryTransport(httpx2.AsyncBaseTransport):
                 # The request never reached the gateway, so a retry costs nothing.
                 if attempt == self.attempts:
                     raise
-                await self.sleep(self._wait(attempt, httpx2.Headers()))
+                await self.sleep(self._wait(attempt, httpx2.Headers()) or 0.0)
                 continue
             if response.status_code not in RETRY_STATUSES or attempt == self.attempts:
                 return response
             body = await response.aread()
-            if _is_budget_error(body):
+            wait = self._wait(attempt, response.headers, body)
+            if wait is None or _is_budget_error(body.decode("utf-8", errors="replace")):
                 return response
             await response.aclose()
-            wait = self._wait(attempt, response.headers, body)
             logger.warning(
                 "LLM gateway returned %s; retry %s/%s in %.1fs",
                 response.status_code,
@@ -197,7 +209,7 @@ LLMErrorKind = Literal["budget", "rate_limit", "unavailable", "other"]
 def classify_llm_error(exc: BaseException) -> LLMErrorKind:
     """Maps a failed call to the friendly state the UI shows. Budget errors are fatal."""
     if isinstance(exc, ModelHTTPError):
-        if exc.body and "budget" in str(exc.body).lower():
+        if _is_budget_error(f"{exc.message} {exc.body or ''}"):
             return "budget"
         if exc.status_code == 429:
             return "rate_limit"

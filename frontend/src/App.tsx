@@ -22,7 +22,7 @@ export default function App() {
             </p>
           </div>
         </div>
-        {status === 'ready' && <span className={styles.live}>Agents online</span>}
+        {status === 'ready' && <span className={styles.live}>Connected</span>}
       </header>
 
       <WakeBanner status={status} onRetry={retry} />
