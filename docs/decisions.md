@@ -35,6 +35,7 @@ Log a decision when it settles something a future session might question, and in
 | D-027 | 2026-11-28 | **Models: the main agent runs on Sonnet 5.5; every subagent, critics included, defaults to Haiku** and moves to Sonnet only when traces or evals show Haiku is too weak (competitor analysis is the likely first case). Amends [engineering.md](engineering.md#models-and-context). | Owner's choice; stretches the $25 budget while keeping the planning step strong. |
 | D-028 | 2026-11-28 | **The repo goes public at M7, right before submission** (O-22). Render and Vercel deploy from the private repo until then, and the live URLs stay out of the docs until M7. Extends D-010. | A public repo exposes the code and a guessable backend address while the app can spend budget. Owner's choice. |
 | D-029 | 2026-11-28 | **No CI in M0.** The quality gates (build, typecheck, lint, tests, secret scan) run locally before every push; the owner handles CI manually. Amends [workflow.md §5](workflow.md#5-definition-of-done). | Owner's choice. |
+| D-030 | 2026-11-28 | **Structured output goes through Pydantic AI's output tool (`tool_choice: auto`) on both models, never native JSON (`output_config.format`).** Set once in `app/llm.py`'s model profiles. Amends [engineering.md](engineering.md#gateway-and-api-rules)'s JSON-output rule. | The M0 gateway check: native JSON failed validation twice on Haiku, while output tools worked on both models ([results](hackathon.md#gateway-test-results)). |
 
 ## Open questions
 

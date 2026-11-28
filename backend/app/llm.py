@@ -11,7 +11,9 @@ import asyncio
 import logging
 import os
 import random
+import re
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Final, Literal
 
@@ -67,7 +69,12 @@ def _is_budget_error(body: bytes) -> bool:
     return b"budget" in body.lower()
 
 
-def _retry_after_seconds(headers: httpx2.Headers) -> float | None:
+_RESETS_AT = re.compile(rb"resets at: (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) UTC")
+
+
+def _retry_after_seconds(headers: httpx2.Headers, body: bytes) -> float | None:
+    """The wait the gateway asks for. LiteLLM's 429 has no `retry-after` header (gateway check,
+    2026-11-28) but says in its body when the limit resets."""
     for name, scale in (("retry-after-ms", 0.001), ("retry-after", 1.0)):
         value = headers.get(name)
         if value is None:
@@ -76,6 +83,10 @@ def _retry_after_seconds(headers: httpx2.Headers) -> float | None:
             return max(0.0, float(value) * scale)
         except ValueError:
             continue
+    match = _RESETS_AT.search(body)
+    if match:
+        reset = datetime.strptime(match.group(1).decode(), "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC)
+        return max(0.0, (reset - datetime.now(UTC)).total_seconds() + 0.5)
     return None
 
 
@@ -96,8 +107,8 @@ class RetryTransport(httpx2.AsyncBaseTransport):
         self.max_wait = max_wait
         self.sleep = sleep
 
-    def _wait(self, attempt: int, headers: httpx2.Headers) -> float:
-        hinted = _retry_after_seconds(headers)
+    def _wait(self, attempt: int, headers: httpx2.Headers, body: bytes = b"") -> float:
+        hinted = _retry_after_seconds(headers, body)
         backoff = min(2.0**attempt, self.max_wait)
         wait = hinted if hinted is not None else backoff * (0.5 + random.random() / 2)  # noqa: S311
         return min(wait, self.max_wait)
@@ -118,7 +129,7 @@ class RetryTransport(httpx2.AsyncBaseTransport):
             if _is_budget_error(body):
                 return response
             await response.aclose()
-            wait = self._wait(attempt, response.headers)
+            wait = self._wait(attempt, response.headers, body)
             logger.warning(
                 "LLM gateway returned %s; retry %s/%s in %.1fs",
                 response.status_code,
@@ -157,11 +168,17 @@ def _shared_client() -> AsyncAnthropic:
 
 
 def model_profile(alias: ModelAlias) -> ModelProfile:
-    profile = merge_profile(
+    return merge_profile(
         AnthropicProvider.model_profile(_CANONICAL[alias]),
-        ModelProfile(supports_forced_tool_choice=False),
+        ModelProfile(
+            # Never force a tool call (engineering.md): output tools use `tool_choice: auto`.
+            supports_forced_tool_choice=False,
+            # Structured output uses an output tool, not native JSON (`output_config.format`): the
+            # 2026-11-28 gateway check found native JSON failing validation on Haiku, while tool
+            # output worked on both models (hackathon.md, gateway test results).
+            supports_json_schema_output=False,
+        ),
     )
-    return profile
 
 
 def get_model(alias: ModelAlias, *, client: AsyncAnthropic | None = None) -> AnthropicModel:
@@ -195,7 +212,7 @@ def classify_llm_error(exc: BaseException) -> LLMErrorKind:
 def log_run(agent_name: str, result: AgentRunResult[object]) -> None:
     """Server log of the model and usage for a finished, non-streamed run (engineering.md).
     Streamed responses report an internal AWS model id: never pass those on."""
-    usage = result.usage()
+    usage = result.usage
     logger.info(
         "agent=%s model=%s requests=%s input_tokens=%s output_tokens=%s",
         agent_name,

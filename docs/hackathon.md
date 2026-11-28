@@ -60,11 +60,19 @@ Run on 2026-11-28 by the owner, with curl and the `.env.local` values; it cost w
 | Error bodies | `{"error":{"message":"<provider message>…","code":"400"}}`, with no key or base URL in them |
 | Latency (short steps) | Haiku 1–2.5 s; Sonnet 1.5–2.5 s, about 5 s when it thinks at `high` |
 
-**Still to check in M0** (not blocking):
-- the shapes of the rate-limit (429) and budget errors, and whether `retry-after` is passed through;
-- whether `cache_control` produces cached-token usage on a repeated prefix;
-- whether `strict: true` on tools is enforced;
-- whether an output field named `reasoning` triggers a refusal.
+**M0 checks** (2026-11-28, `backend/scripts/gateway_check.py --rate-limit`, through Pydantic AI and our `app/llm.py`; the run cost about $0.01):
+
+| Check | Result |
+|---|---|
+| Auth on `/messages` | ✅ The Anthropic SDK sends `Authorization: Bearer <key>`; the gateway accepts it |
+| Tool call → structured output, as an **output tool** (`tool_choice: auto`) | ✅ Haiku and Sonnet 5.5: tool called, output validated, 2 requests each |
+| Structured output as **native JSON** (`output_config.format`) | Sonnet 5.5 ✅ (Pydantic AI strips the fence). **Haiku ❌: failed validation twice.** So the app uses output tools on both models (D-030) |
+| Thinking blocks in a tool loop through Pydantic AI | ✅ Passed back unchanged; the loop completes |
+| Prompt caching (`anthropic_cache_instructions`, Haiku, ~13k-token prefix) | ✅ First call writes 13,262 cached tokens; the second reads 13,262 |
+| Rate limit (65 calls at once, no retries) | 49 × 200, 16 × 429. **No `retry-after` header.** Body: `{"error":{"message":"litellm.RateLimitError: Rate limit exceeded for api_key: <hash>. … Limit resets at: <YYYY-MM-DD HH:MM:SS> UTC","type":"throttling_error","code":"429"}}`. Our retry layer waits until that reset time (capped at 20 s) |
+| Budget-exceeded error | *Unverified* (can't be triggered safely). LiteLLM's docs describe a 400 whose message mentions the budget; code treats any error mentioning "budget" as fatal, never retried |
+| `strict: true` on tools; output field named `reasoning` | Not checked: Pydantic AI validates tool arguments anyway, and engineering.md already bans `reasoning` fields |
+| Pydantic AI and `claude-haiku` | `claude-haiku` is a gateway alias Pydantic AI doesn't recognise, so `app/llm.py` gives it Haiku 5.5's profile explicitly |
 
 ## Platform limits
 

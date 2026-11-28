@@ -30,7 +30,7 @@ Evidence: [research §3–4](research/agent-design.md#3-context-engineering)
 - Set `output_config.effort` on every call. Lower thinking by lowering effort, not by prompting. Never send `thinking: disabled` (a 400 on Sonnet 5.5).
 - Always set `max_tokens`, sized for thinking (thinking counts toward it). Treat `stop_reason: "max_tokens"` as a failure.
 - In tool loops, send each assistant message back **exactly as returned**, thinking blocks included; never rebuild, edit or trim history mid-loop. A damaged thinking block fails **silently**: the model thinks again at several times the cost. Every tool call gets a tool result, all in one message.
-- **JSON output is not guaranteed through the gateway**: on Sonnet 5.5, `output_config.format` can return the JSON inside a ```` ```json ```` fence. Treat every structured answer as text: parse it, **validate it with Pydantic**, re-ask once with the error, then fail visibly. Stay inside Claude's schema subset (no `minimum`/`maximum`, `minLength`/`maxLength`, `oneOf`, recursion, `minItems` > 1; `additionalProperties: false`).
+- **JSON output is not guaranteed through the gateway**: on Sonnet 5.5, `output_config.format` can return the JSON inside a ```` ```json ```` fence, and on Haiku it failed validation outright. So **structured output goes through Pydantic AI's output tool (D-030)**, which `app/llm.py`'s model profiles make the default. Pydantic AI **validates it with Pydantic** and re-asks once with the error; then fail visibly. Stay inside Claude's schema subset (no `minimum`/`maximum`, `minLength`/`maxLength`, `oneOf`, recursion, `minItems` > 1; `additionalProperties: false`).
 - No `temperature`, `top_p` or `top_k`, and no assistant prefill *(docs)*.
 - No output field named `reasoning`, `thinking` or `trace` (models may refuse) *(docs)*. Use `explanation` or `evidence`, placed **before** `verdict`.
 - Check `stop_reason` for `refusal` before reading the content. Refusals can arrive mid-stream, so treat streamed text as provisional until the stream ends cleanly *(docs)*.
@@ -78,7 +78,7 @@ Tune with evals and the M0 measurements. Env-configured caps fall back to these 
 Evidence: [research §9](research/agent-design.md#9-running-agents-on-vercel-execution-streaming-retries-cost)
 
 - Retry at **one layer**, in our code; set the SDK's retries to 0.
-- Rate limit → backoff with jitter, honour `retry-after`. Budget exceeded → fatal, friendly state. 400 for an unsupported parameter → fatal, logged.
+- Rate limit → backoff with jitter, honour `retry-after` (LiteLLM sends none; it gives the reset time in the 429 body, which `app/llm.py` reads). Budget exceeded → fatal, friendly state. 400 for an unsupported parameter → fatal, logged.
 - Stream an event at least every 5–10 s so connections stay open and the UI never looks frozen.
 
 ## Security

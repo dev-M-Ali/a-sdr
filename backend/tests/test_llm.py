@@ -1,12 +1,13 @@
 """Offline tests: they capture the exact request the gateway would receive. No network, no spend."""
 
 import json
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx2
 import pytest
 from pydantic import BaseModel
-from pydantic_ai import Agent, ToolOutput, models
+from pydantic_ai import Agent, models
 from pydantic_ai.exceptions import ModelHTTPError
 
 from app.config import Settings
@@ -68,7 +69,6 @@ def test_missing_config_names_vars_not_values() -> None:
         build_client(Settings(_env_file=None))
 
 
-FENCED_JSON = {"type": "text", "text": '```json\n{"city": "Lahore"}\n```'}
 OUTPUT_TOOL_CALL = {
     "type": "tool_use",
     "id": "toolu_1",
@@ -79,23 +79,14 @@ OUTPUT_TOOL_CALL = {
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("alias", [SONNET, HAIKU])
-@pytest.mark.parametrize("mode", ["native", "tool"])
 async def test_request_follows_gateway_rules(
-    alias: ModelAlias, mode: str, settings: Settings, monkeypatch: pytest.MonkeyPatch
+    alias: ModelAlias, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The mock transport never leaves the process, so model requests are safe here.
     monkeypatch.setattr(models, "ALLOW_MODEL_REQUESTS", True)
-    if mode == "native":
-        # The default: JSON in `output_config.format`. Sonnet 5.5 fences it through the
-        # gateway (hackathon.md), so the fake answers fenced; it must still parse in one request.
-        output_type: Any = City
-        reply = _message([FENCED_JSON], "end_turn")
-    else:
-        output_type = ToolOutput(City)
-        reply = _message([OUTPUT_TOOL_CALL], "tool_use")
-    fake = Capture(httpx2.Response(200, json=reply))
+    fake = Capture(httpx2.Response(200, json=_message([OUTPUT_TOOL_CALL], "tool_use")))
     client = build_client(settings, transport=httpx2.MockTransport(fake))
-    agent = Agent(get_model(alias, client=client), output_type=output_type, name="test_agent")
+    agent = Agent(get_model(alias, client=client), output_type=City, name="test_agent")
 
     @agent.tool_plain
     def lookup(name: str) -> str:
@@ -118,7 +109,9 @@ async def test_request_follows_gateway_rules(
     assert body["max_tokens"] > 0
     for banned in ("temperature", "top_p", "top_k"):
         assert banned not in body
-    assert "lookup" in {tool["name"] for tool in body["tools"]}
+    # Structured output goes through an output tool, never native JSON (gateway check 2026-11-28).
+    assert {"lookup", "final_result"} <= {tool["name"] for tool in body["tools"]}
+    assert "format" not in body["output_config"]
 
 
 def _transport(*responses: httpx2.Response) -> tuple[Capture, list[float], RetryTransport]:
@@ -146,6 +139,20 @@ async def test_retry_honours_retry_after_capped() -> None:
     assert response.status_code == 200
     assert len(fake.requests) == 2
     assert sleeps == [20.0]
+
+
+@pytest.mark.anyio
+async def test_retry_waits_for_litellm_reset_time() -> None:
+    """LiteLLM's 429 has no retry-after header; its body says when the limit resets."""
+    reset = (datetime.now(UTC) + timedelta(seconds=5)).strftime("%Y-%m-%d %H:%M:%S")
+    message = f"Rate limit exceeded. Limit resets at: {reset} UTC"
+    fake, sleeps, transport = _transport(
+        httpx2.Response(429, json={"error": {"message": message, "type": "throttling_error"}}),
+        httpx2.Response(200, json={}),
+    )
+    assert (await _send(transport)).status_code == 200
+    assert len(fake.requests) == 2
+    assert 3.0 < sleeps[0] <= 6.5
 
 
 @pytest.mark.anyio
