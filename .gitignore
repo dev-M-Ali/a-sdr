@@ -17,3 +17,6 @@ __pycache__/
 # Override the global gitignore for project files sessions must share
 !CLAUDE.md
 !.claude/settings.json
+
+# Live eval outputs (M1-T10): kept locally, never committed
+backend/evals/results/

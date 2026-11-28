@@ -373,7 +373,10 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 ## Implementation notes (handoff, 2026-11-28)
 
 **Where it stands:**
-- **Resume here: M1-T10 (evals and cost).** Its spec: the T10 row in Tasks, "Testing and evals" in Design, and "Next (T10)" below. Slice 1b keeps using the branch `M1-main-agent` (not yet on `main`: the T7 handoff notes, T8 and T9).
+- **Resume here: M1-T11 (ship 1b).** First the independent code review (fresh reviewer, protocol in CLAUDE.md), then ask the owner to open the PR (O-27), merge, smoke test, and the live check: a starter card produces a checked brief, the plan panel shows (deferred from T7), every source link opens. Slice 1b is on the branch `M1-main-agent` (not yet on `main`: the T7 handoff notes, T8, T9, T10).
+- **M1-T10 is done:** evals 5/5 on Sonnet ($0.076), `RUN_TIMEOUT_S` 120 and `RUNS_PER_DAY` 15. Results, the budget math and the token-cap check are in the [agent doc](../agents/main-agent.md#evals). Put to the owner: refunds for runs that fail on our side (O-29), and searches for judging (O-30). Gotchas:
+  - the gateway records spend a few seconds after a call, so per-case costs in the runner's output lag (they sum to less than the total); the run's total, read at the end, is right;
+  - the first Haiku dry run found the follow-up check too narrow (the answer said "them", as the question did); it now accepts any detail only the earlier brief holds.
 - **M1-T9 is done**, except the owner's OK on the starter companies (O-28):
   - most of it shipped in 1a (source check, saved brief, `writing` event, BriefCard, tool nodes on the graph). T9 added the starter cards, shown only when `/health` reports `search: configured` (`useBackendStatus` now returns `search`);
   - starters: Formlabs, Gymshark and Zipline, each with a short description so a shared name can't trigger a "which one?" question. None appears on SSI's website as a client (named case studies: Benzinga, Thomson Reuters/LSEG, Flywheel Digital, SafeInHome; the logo strip also suggests Kraft, BASF, cryptofi, Locally and TheTie). Only page 1 of 12 of the case-study list was read; the rest are mostly unnamed;
@@ -396,7 +399,7 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 - Not checked: whether the Blueprint sync applied `--timeout-graceful-shutdown 10` (the owner can see it in the service's Start Command).
 - **M1-T7 is done.**
 
-**Spend:** $0.099 so far in total (budget left $24.901 on 2026-11-28; M1's target is ≤ $1.50). Live runs: Haiku plumbing checks locally, four short Sonnet runs in the T7 live checks, and one Haiku deep-dive in T9 ($0.0025). The budget read before T9's run was already $0.029 below the T7 figure, with no local LLM calls in between: probably runs on the live app. Tavily: 4 credits (T8's and T9's checks).
+**Spend:** $0.181 so far in total (budget left $24.819 on 2026-11-28; M1's target is ≤ $1.50). Live runs: Haiku plumbing checks locally, four short Sonnet runs in the T7 live checks, one Haiku deep-dive in T9 ($0.0025), and T10's evals (Haiku dry run $0.006, Sonnet run $0.076). The budget read before T9's run was already $0.029 below the T7 figure, with no local LLM calls in between: probably runs on the live app. Tavily: 13 credits (T8's and T9's checks, and 9 searches in T10's evals).
 
 **Local development (this machine):**
 - Another session's servers hold ports 5173 (Vite) and 8000 (uvicorn): leave them alone.
@@ -417,14 +420,8 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 - `TAVILY_API_KEY` is in `.env.local` and in Render (O-14 done), so live search checks can run locally once T8 is built (each search costs a Tavily credit; 1,000 a month free).
 - Pydantic AI 2.77 runs a response's tool calls in parallel; event saves are serialised in `RunEngine.save` so ids stay in order.
 
-**Next (T10):**
-- **T10:**
-  - 5 eval cases under `backend/evals/`, with results gitignored;
-  - measure cost and searches per Sonnet deep-dive;
-  - set the `RUNS_PER_DAY` and `RUN_TIMEOUT_S` defaults;
-  - record the budget math in the agent doc;
-  - decide whether a run that fails on our side (rate limit, outage, restart) should give the visitor's run back (put it to the owner with the measured numbers);
-  - check whether a deep-dive comes near the 150,000-token cap, which only fails a run after the tokens are spent.
+**Next:**
+- **T12:** if the owner says yes to O-29, refund the per-browser and per-IP counts for runs that fail on our side.
 - **T13:** prune this section's machine-specific notes (ports, launch config) before the repo goes public.
 - **Before judging (M9):** the chat list is public and the database is shared with development (D-024), so delete the test chats (local plumbing checks, the T7 "Forged-header check" chats) before submission.
 

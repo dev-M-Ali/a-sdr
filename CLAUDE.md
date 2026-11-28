@@ -82,7 +82,7 @@ The reviewer must form its own judgment: two earlier review passes missed an iss
 
 **Quality gates, run locally before every push** (no CI, D-029). Each command must pass:
 ```
-backend/:  uv run ruff check .    uv run ruff format --check .    uv run mypy app tests scripts
+backend/:  uv run ruff check .    uv run ruff format --check .    uv run mypy app tests scripts evals
            uv run pytest          uv run python scripts/secret_scan.py
 frontend/: npm run lint    npm run typecheck    npm test    npm run build
 ```
@@ -109,6 +109,7 @@ backend/app/checks/  code checks (source check)
 backend/app/tools/   shared tools (web_search: Tavily, source registry, search caps)
 backend/migrations/  SQL migrations, applied at start-up; additive only (D-024)
 backend/scripts/     gateway_check, secret_scan, smoke
+backend/evals/       live eval cases per agent (spend budget; results gitignored)
 backend/tests/
 frontend/src/        React app; theme.ts is the single tokens file (ui.md); chat/ holds the
                      event types, reducer, API client and the live-stream hook
