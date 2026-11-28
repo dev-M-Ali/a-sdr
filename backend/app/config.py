@@ -18,6 +18,7 @@ _MIN_SECRET_LENGTH = 6
 # Key-shaped strings that must never appear in the repo, its history or the frontend bundle.
 KEY_PATTERNS: dict[str, re.Pattern[str]] = {
     "sk- key": re.compile(r"\bsk-[A-Za-z0-9_-]{20,}"),
+    "Tavily key": re.compile(r"\btvly-[A-Za-z0-9_-]{20,}"),
     "AWS access key id": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     "private key block": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
 }
@@ -38,6 +39,7 @@ class Settings(BaseSettings):
     app_env: Literal["development", "production"] = "development"
     litellm_base_url: SecretStr | None = None
     litellm_api_key: SecretStr | None = None
+    tavily_api_key: SecretStr | None = None
     database_url: SecretStr | None = None
     test_database_url: SecretStr | None = None
     frontend_origins: str = "http://localhost:5173"

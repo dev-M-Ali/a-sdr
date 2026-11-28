@@ -20,6 +20,11 @@ def test_flags_key_shaped_strings() -> None:
     assert scanner._findings(f"api_key = '{fake_key}'", []) == ["sk- key"]
 
 
+def test_flags_tavily_keys() -> None:
+    fake_key = "tvly-" + "dev-a1B2" * 3  # built at runtime so this file stays clean
+    assert scanner._findings(f"TAVILY_API_KEY={fake_key}", []) == ["Tavily key"]
+
+
 def test_flags_real_values_without_printing_them() -> None:
     assert scanner._findings("url=https://secret-host.example", ["secret-host.example"]) == [
         "a real secret value"
