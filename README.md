@@ -4,9 +4,18 @@ A multi-agent AI web app that does a company's outbound sales and marketing work
 writes personalized cold emails, creates social posts, analyses competitors and plans campaigns,
 and shows every agent's steps as it works. Built for SSI's Agent-A-Thon 2026.
 
-> **Status:** in development. The foundation (backend, memory store, UI shell, deploy) is in
-> place; the agents are being added one at a time. The full README, with the architecture
-> diagram, comes with the final submission.
+> **Status:** in development. The foundation (backend, memory store, UI shell) is in place;
+> the agents are being added one at a time, starting with the main agent and live web search,
+> then the Emailer with its in-app outbox. The full README, with the architecture diagram,
+> comes with the final submission.
+
+## Features
+
+Listed as each one ships (plan: [roadmap](docs/roadmap.md#milestones)).
+
+- **No login, no frozen screen:** the app explains its own cold start while the backend wakes up.
+- **Secrets stay server-side:** every key lives in host settings, logs redact them, and a
+  secret-scan script checks the repo and its full history.
 
 ## Stack
 

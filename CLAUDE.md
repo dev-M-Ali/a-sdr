@@ -32,7 +32,7 @@ From the event; breaking them risks the entry. This is the only full copy: other
 - **Secrets.** The LiteLLM key, base URL and every third-party key (scraping, search, email, image) live in env vars only: `.env.local` locally, host settings in prod. Never in code, README, screenshots, logs, prompts or any `VITE_*` variable (Vite ships those to the browser). Call them from the Python backend only; agent LLM calls go through the LiteLLM key. **Claude never handles secret values:** the owner puts them in place, code reads them by name, and `.env.example` lists the names only. **If a key leaks, tell the organizers immediately** (git history keeps it).
 - **Safe agent settings (Claude's side).** Claude Code runs in **Accept Edits** mode (plan mode is fine for planning). Never change the permission mode or add permission allow rules: propose them to the owner. If a session finds itself in auto or bypass mode, tell the owner.
 - **No login.** Live on a public URL that evaluators use without a login; no login or user management at all (D-007).
-- **App stays up through judging (until mid-December):** no crashes. Deploy only from the GitHub repo (private until M7, D-028), so the repo always matches the app.
+- **App stays up through judging (until mid-December):** no crashes. Deploy only from the GitHub repo (private until M8, D-028), so the repo always matches the app.
 - **Working core first, then stretch.**
 - **LiteLLM budget: $25 in total, no refills, and it must last through judging.** Limit: 60 requests/min, shared by all judges at once. Development and eval calls spend the same $25: use the cheap model and small tests, and never leave live loops running.
 
@@ -53,7 +53,7 @@ Full mechanics: [docs/workflow.md](docs/workflow.md).
 - **Owner queue.** When work needs the owner (a decision, an account, a key), add it to the [owner queue](docs/roadmap.md#owner-queue) with what it blocks, ahead of need, and move on to unblocked work. Ask whenever the owner's input makes the product better.
 - **Code-quality gates replace human diff review:** build, typecheck, lint and tests before every push; a smoke test on the live URL after each slice; an independent code review before each slice merges; the owner signs off the live app at each milestone's end. Details: [Definition of done](docs/workflow.md#5-definition-of-done).
 - **New agent:** run **`/anthropic-skills:prompt-engineer`** to define its personality and system prompt ([engineering.md](docs/engineering.md#prompts)); record the result in its agent doc.
-- **One agent working end to end, deployed and polished, before starting the next** (judges' advice). Every flow, including the first, shows orchestration: main agent → subagent → a check step. Polish counts as much as features.
+- **One agent working end to end, deployed and polished, before starting the next** (judges' advice). Every flow shows orchestration: main agent → subagent → a check step. M1 builds the main agent and its shared tools as the base; the first complete flow ships in M2 (D-033). Polish counts as much as features.
 - **The UI is a first-class feature.** Evaluators use the app alone, so the UI does the presenting. See [docs/ui.md](docs/ui.md).
 - **Agent work follows [docs/engineering.md](docs/engineering.md)** (binding). [docs/research/](docs/research/) is background only.
 - **Keep docs true:** update the [roadmap](docs/roadmap.md) when a task starts or finishes; update an agent's doc whenever its interface changes; log decisions in [docs/decisions.md](docs/decisions.md).
@@ -77,7 +77,7 @@ The reviewer must form its own judgment: two earlier review passes missed an iss
 - **Backend:** Python 3.14 + FastAPI on Render (D-017); agents built with Pydantic AI, calling the gateway in the Anthropic format (D-015); `uv`, sync psycopg (D-026).
 - **Memory:** Neon Postgres with JSONB documents (D-019); one database for dev and prod (D-024).
 - **Frontend:** React + TypeScript + Vite on Vercel (D-017).
-- **Models**, through the organizers' LiteLLM gateway (required; it runs Claude on AWS Bedrock): `claude-sonnet-5-5` for the main agent, `claude-haiku` (Haiku 5.5) by default for every subagent (D-027). No image model. All model setup lives in `backend/app/llm.py`; each agent's model is set by env var (D-032).
+- **Models**, through the organizers' LiteLLM gateway (required; it runs Claude on AWS Bedrock): `claude-sonnet-5-5` for the main agent, `claude-haiku` (Haiku 5.5) by default for every subagent (D-027). No image model. Model clients live in `backend/app/llm.py`; each agent's model is chosen by a `MODEL_*` env var defined in `backend/app/config.py` (D-032).
 - Host limits that shape the design: [docs/hackathon.md](docs/hackathon.md#platform-limits).
 
 **Quality gates, run locally before every push** (no CI, D-029). Each command must pass:

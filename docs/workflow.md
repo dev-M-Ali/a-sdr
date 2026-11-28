@@ -52,7 +52,7 @@ The same template reviews code: point `Review:` at the branch diff or the change
 1. It is part of a milestone plan (brainstorm → plan → independent review → owner approval).
 2. Run `/anthropic-skills:prompt-engineer` with the skeleton and constraints in [engineering.md](engineering.md#prompts).
 3. Create `docs/agents/<agent>.md` from the template and add it to the roster.
-4. Build it inside a working flow (main agent → subagent → check step), with its steps visible in the UI from the start, following [engineering.md](engineering.md).
+4. Build it inside a working flow (main agent → subagent → check step; from M2 on, D-033), with its steps visible in the UI from the start, following [engineering.md](engineering.md).
 5. Pass the Definition of done (§5), then mark it done in the roadmap.
 
 **Only then start the next agent.**
@@ -76,6 +76,7 @@ This is the only copy. A slice or feature is done when:
 
 **Docs**
 - Agent doc, roadmap and decisions updated.
+- The README's Features section lists what the slice shipped, and nothing unbuilt (D-035).
 
 ## 6. Parallel sessions
 
@@ -90,7 +91,7 @@ This is the only copy. A slice or feature is done when:
 
 ## 7. Deploy and the production freeze
 
-- **Deploy only from the GitHub repo** (filter: "public GitHub repo that matches the app"; it stays private until M7, D-028). Never deploy a local build that isn't pushed.
+- **Deploy only from the GitHub repo** (filter: "public GitHub repo that matches the app"; it stays private until M8, D-028). Never deploy a local build that isn't pushed.
 - The URL is shared and submitted only at the end (D-010).
 - **Production freeze after the final submission** (D-006): no pushes to the deployed branch at all, not even critical fixes; the organizers allow none after the deadline. So the app must be stable when we submit. No mechanism: the owner starts every session and starts none after submission (D-023).
 - Until winners are announced (mid-December): check the LiteLLM budget and third-party credits weekly.
