@@ -23,8 +23,8 @@ from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, ThinkingPart, ToolCallPart
 from pydantic_ai.models.anthropic import AnthropicModelSettings
 
-from app.config import Settings, get_settings
-from app.llm import HAIKU, SONNET, ModelAlias, classify_llm_error, gateway_base_url, get_model
+from app.config import ModelAlias, Settings, get_settings
+from app.llm import HAIKU, SONNET, classify_llm_error, gateway_base_url, get_model
 from app.log_setup import redact
 
 _LONG_HEX = re.compile(r"\b[0-9a-f]{32,}\b")

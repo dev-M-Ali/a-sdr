@@ -98,6 +98,13 @@ From the event guide, for Vercel's free plan (other hosts have different limits)
   - **Render** runs the backend from [`render.yaml`](../render.yaml) (Blueprint, free plan, region Singapore like Neon). The secrets, named there with `sync: false`, go only into Render's env-var screen.
   - Vercel deploys every push to `main` and builds preview URLs for other branches (the backend's CORS doesn't allow them). **Render redeploys only when a push changes `backend/`** (its root directory), so its commit can lag behind `main`; the smoke test accepts that when nothing under `backend/` changed since.
   - After each deploy, run the smoke test ([CLAUDE.md](../CLAUDE.md#stack-at-a-glance)).
+- **First deploy, step by step** (the owner, O-24):
+  1. **Merge:** with every quality gate passing, merge `M0-foundation` into `main` and push `main`.
+  2. **Render:** New → Blueprint → pick the repo; it reads `render.yaml`. It asks for the `sync: false` values: paste `LITELLM_BASE_URL`, `LITELLM_API_KEY`, `DATABASE_URL` (Neon, pooled) exactly as in `.env.local`. For `FRONTEND_ORIGINS`, enter a placeholder (`https://example.invalid`) for now. Apply, wait for the deploy, then open `https://<service>.onrender.com/health`: expect `"status":"ok"`, `"db":"ready"`, `"llm":"configured"`.
+  3. **Vercel:** Add New → Project → import the repo. Project name = the public `<name>.vercel.app`. Root Directory `frontend` (Vite is detected). Env var `VITE_API_BASE_URL` = the Render URL, no trailing slash, for Production and Preview. Deploy. In Settings → Deployment Protection, make sure **Production** isn't protected (judges must not hit a login).
+  4. **Render again:** set `FRONTEND_ORIGINS` to `https://<name>.vercel.app` (no trailing slash) and save; Render redeploys.
+  5. **Smoke test**, from `backend/`: `uv run python scripts/smoke.py --frontend https://<name>.vercel.app --backend https://<service>.onrender.com`. Every check must pass.
+  6. Open the Vercel URL in a private window: the shell loads with no login and the wake-up banner turns into "Connected". Then sign off M0. Don't write the live URLs into the repo until M7 (D-028).
 - **Changing an env var requires a redeploy.**
 - Debugging: build failures in Deployments → Build Logs; runtime errors in the Logs tab (`console.error` / `print`).
 - `npm run build` locally reproduces Vercel build errors.

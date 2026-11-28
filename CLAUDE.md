@@ -77,7 +77,7 @@ The reviewer must form its own judgment: two earlier review passes missed an iss
 - **Backend:** Python 3.14 + FastAPI on Render (D-017); agents built with Pydantic AI, calling the gateway in the Anthropic format (D-015); `uv`, sync psycopg (D-026).
 - **Memory:** Neon Postgres with JSONB documents (D-019); one database for dev and prod (D-024).
 - **Frontend:** React + TypeScript + Vite on Vercel (D-017).
-- **Models**, through the organizers' LiteLLM gateway (required; it runs Claude on AWS Bedrock): `claude-sonnet-5-5` for the main agent, `claude-haiku` (Haiku 5.5) by default for every subagent (D-027). No image model. All model setup lives in `backend/app/llm.py`.
+- **Models**, through the organizers' LiteLLM gateway (required; it runs Claude on AWS Bedrock): `claude-sonnet-5-5` for the main agent, `claude-haiku` (Haiku 5.5) by default for every subagent (D-027). No image model. All model setup lives in `backend/app/llm.py`; each agent's model is set by env var (D-032).
 - Host limits that shape the design: [docs/hackathon.md](docs/hackathon.md#platform-limits).
 
 **Quality gates, run locally before every push** (no CI, D-029). Each command must pass:

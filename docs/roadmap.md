@@ -2,9 +2,9 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M0 on branch `M0-foundation` ([plan](plans/2026-11-28-m0-foundation.md)): T1–T10 done; T11 (merge + deploy) waits on O-3's Vercel and Render accounts.
+**NOW:** M0's code is done on branch `M0-foundation` ([plan](plans/2026-11-28-m0-foundation.md)): T1–T10 done. T11, the first deploy, is the owner's (O-24, planned for 2026-11-29).
 **NEXT:** M1 plan (needs O-6…O-12).
-**WAITING ON OWNER:** O-3 (Vercel/Render accounts and the Vercel project name; both database URLs are done), O-4 (allowlist: plan appendix A), O-16 (organizer questions).
+**WAITING ON OWNER:** O-24 (first deploy), O-6…O-12 (M1 decisions), O-4 (allowlist: plan appendix A), O-16 (organizer questions).
 
 Update these three lines whenever a task starts or finishes.
 
@@ -16,7 +16,8 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 |---|---|---|---|---|---|
 | O-1 | Put the LiteLLM values in `.env.local` (and later in the host's env vars). Claude never handles the values. | action | M0 gateway test | done | `.env.local` done 2026-11-28; host env vars at the M0 deploy. Names: [hackathon.md](hackathon.md#litellm) |
 | O-2 | Sign off the stack, including the memory store (comes with the M0 plan) | decision | M0 | done | Signed off with the [M0 plan](plans/2026-11-28-m0-foundation.md) on 2026-11-28 |
-| O-3 | Accounts and values ready: Neon free (region AWS Singapore, Postgres 18), its **pooled** connection string in `.env.local` as `DATABASE_URL` (later in Render); local Postgres 18 running with an empty `asdr_test` database, its connection string in `.env.local` as `TEST_DATABASE_URL`; Vercel Hobby (frontend) and Render free (backend, region Singapore), both linked to GitHub with access to the private repo; the Vercel project name (it becomes `<name>.vercel.app`). Claude never handles the values | action | M0-T5 (database values), M0-T11 (accounts) | todo | D-017, D-019, D-024 |
+| O-3 | Database values ready: Neon free (region AWS Singapore, Postgres 18), its **pooled** connection string in `.env.local` as `DATABASE_URL`; local Postgres 18 with an empty `asdr_test` database, its connection string in `.env.local` as `TEST_DATABASE_URL`. Claude never handles the values | action | M0-T5 | done | D-019, D-024. The Vercel and Render accounts moved to O-24 |
+| O-24 | **First deploy (M0-T11), done by the owner:** Vercel Hobby and Render free accounts linked to GitHub (private repo access), merge `M0-foundation` into `main`, create the Render Blueprint and the Vercel project, set their env vars, run the smoke test, sign off M0 | action | M0 sign-off; M1's live checks | todo | Steps: [hackathon.md](hackathon.md#deploy-notes-from-the-guide). Planned for 2026-11-29 |
 | O-4 | Project permission allowlist: a narrow list of safe commands plus `defaultMode: acceptEdits` in a committed `.claude/settings.json` | decision | M0 (fewer remote prompts) | todo | Proposed in the [M0 plan, appendix A](plans/2026-11-28-m0-foundation.md#appendix-a-proposed-allowlist-o-4-the-owner-adds-it); only the owner adds it ([hard rules](../CLAUDE.md#hard-rules)) |
 | O-5 | UI theme (colors, type, mood, references) | action | M0 UI shell | done | Sage, D-021; tokens in [ui.md](ui.md#theme) |
 | O-6 | Budget plan for the $25: dev vs. judging reserve, per-run caps, low-budget behaviour | decision | M1 plan | todo | [OQ-10](decisions.md#open-questions) |
@@ -73,6 +74,6 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M0-T8 | Smoke-test script | [Smoke test](plans/2026-11-28-m0-foundation.md#smoke-test-t8) | T2, T6 | backend/scripts/smoke.py | M0 | done |
 | M0-T9 | Docs to match reality | [Tasks](plans/2026-11-28-m0-foundation.md#tasks) | T2–T8 | CLAUDE.md, README.md, .env.example, docs/ | M0 | done |
 | M0-T10 | Independent code review | [Tasks](plans/2026-11-28-m0-foundation.md#tasks) | T1–T9 | any | M0 | done |
-| M0-T11 | Merge + deploy + live smoke test | [Deploy](plans/2026-11-28-m0-foundation.md#deploy-t11-last) | T10, O-3 | render.yaml, docs/roadmap.md | M0 | todo |
+| M0-T11 | Merge + deploy + live smoke test | [Deploy](plans/2026-11-28-m0-foundation.md#deploy-t11-last) | T10, O-24 | render.yaml, docs/roadmap.md | owner | blocked (the owner deploys, O-24) |
 
 **Planning steps** (like writing a milestone plan) have no task row and need no claim. **Claiming a task:** set it to `doing` with your session name (the session's title) and commit it. One session at a time (D-023), so the roadmap is edited on the working branch. Details: [workflow.md §6](workflow.md#6-parallel-sessions).

@@ -23,6 +23,10 @@ KEY_PATTERNS: dict[str, re.Pattern[str]] = {
 }
 
 
+# The gateway's model names (its /models list). Haiku 5.5 is `claude-haiku` on the gateway.
+ModelAlias = Literal["claude-sonnet-5-5", "claude-haiku"]
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=REPO_ROOT / ".env.local",
@@ -38,6 +42,10 @@ class Settings(BaseSettings):
     test_database_url: SecretStr | None = None
     frontend_origins: str = "http://localhost:5173"
     render_git_commit: str = "dev"
+    # Which model each agent uses (D-027, D-032). Each new subagent adds its own optional
+    # `model_<agent>` field, which falls back to `model_subagents` when unset.
+    model_main_agent: ModelAlias = "claude-sonnet-5-5"
+    model_subagents: ModelAlias = "claude-haiku"
 
     @property
     def is_production(self) -> bool:

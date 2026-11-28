@@ -14,9 +14,7 @@ export function GraphPanel() {
         <div className={styles.ring} aria-hidden="true" />
         <div className={styles.hub}>
           <span className={styles.hubTitle}>Orchestrator</span>
-          <span className={styles.hubSub}>
-            plans the work · <span className="mono">sonnet</span>
-          </span>
+          <span className={styles.hubSub}>plans the work</span>
         </div>
       </div>
       <div className={styles.plan}>

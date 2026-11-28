@@ -17,6 +17,7 @@ Evidence: [research §1–2](research/agent-design.md#1-architecture-workflows-f
 Evidence: [research §3–4](research/agent-design.md#3-context-engineering)
 
 - **Two models (D-027):** the main agent runs on `claude-sonnet-5-5`; every subagent, critics included, defaults to `claude-haiku` and moves to Sonnet only when traces or evals show Haiku is too weak. Record each move in the agent's doc.
+- **Models are picked by env var, never hard-coded in an agent (D-032):** the main agent uses `main_agent_model()`; each subagent gets its own optional `model_<agent>` setting in `app/config.py` and calls `subagent_model(settings.model_<agent>)`, which falls back to `MODEL_SUBAGENTS`. List each new variable in `.env.example`.
 - Log the response's `model` on every call (server log).
 - **Context is a budget:** the smallest high-signal context per call; stable prefix first (tools → system prompt → variable data), no timestamps at the top, deterministic JSON.
 - Restart a subagent from a clean brief rather than a long, possibly wrong history.

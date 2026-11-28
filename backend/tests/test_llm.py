@@ -6,21 +6,22 @@ from typing import Any
 
 import httpx2
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from pydantic_ai import Agent, models
 from pydantic_ai.exceptions import ModelHTTPError
 
-from app.config import Settings
+from app.config import ModelAlias, Settings
 from app.llm import (
     HAIKU,
     SONNET,
     LLMNotConfiguredError,
-    ModelAlias,
     RetryTransport,
     build_client,
     classify_llm_error,
     gateway_base_url,
     get_model,
+    main_agent_model,
+    subagent_model,
 )
 from tests.fakes import FAKE_KEY
 
@@ -67,6 +68,32 @@ def test_gateway_base_url_strips_v1() -> None:
 def test_missing_config_names_vars_not_values() -> None:
     with pytest.raises(LLMNotConfiguredError, match="LITELLM_BASE_URL"):
         build_client(Settings(_env_file=None))
+
+
+def test_agent_models_default_to_sonnet_main_and_haiku_subagents(settings: Settings) -> None:
+    client = build_client(settings)
+    assert main_agent_model(settings, client=client).model_name == SONNET
+    assert subagent_model(settings=settings, client=client).model_name == HAIKU
+    assert (
+        subagent_model(SONNET, settings, client=client).model_name == SONNET
+    )  # per-agent override
+
+
+def test_agent_models_come_from_env(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> None:
+    monkeypatch.setenv("MODEL_MAIN_AGENT", "claude-haiku")
+    monkeypatch.setenv("MODEL_SUBAGENTS", "claude-sonnet-5-5")
+    from_env = Settings(_env_file=None)
+    client = build_client(settings)
+    assert main_agent_model(from_env, client=client).model_name == HAIKU
+    assert subagent_model(settings=from_env, client=client).model_name == SONNET
+
+
+def test_unknown_model_name_fails_at_start_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A typo (or Anthropic's own `claude-haiku-5-5` id) is rejected with a clear error,
+    instead of reaching the gateway, which only knows its own names."""
+    monkeypatch.setenv("MODEL_SUBAGENTS", "claude-haiku-5-5")
+    with pytest.raises(ValidationError, match="model_subagents"):
+        Settings(_env_file=None)
 
 
 OUTPUT_TOOL_CALL = {

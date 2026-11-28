@@ -25,16 +25,15 @@ from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
 from pydantic_ai.profiles import ModelProfile, merge_profile
 from pydantic_ai.providers.anthropic import AnthropicProvider
 
-from app.config import Settings, get_settings
+from app.config import ModelAlias, Settings, get_settings
 
 logger = logging.getLogger("app.llm")
 
 # Pydantic AI prints an advert banner on first use unless observability is set up.
 os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
 
-ModelAlias = Literal["claude-sonnet-5-5", "claude-haiku"]
-SONNET: Final[ModelAlias] = "claude-sonnet-5-5"  # the main agent (D-027)
-HAIKU: Final[ModelAlias] = "claude-haiku"  # every subagent by default (D-027)
+SONNET: Final[ModelAlias] = "claude-sonnet-5-5"  # the main agent's default (D-027)
+HAIKU: Final[ModelAlias] = "claude-haiku"  # every subagent's default (D-027)
 
 # Gateway names -> the Anthropic model each one is, for Pydantic AI's per-model behaviour.
 # `claude-haiku` is a gateway alias Pydantic AI doesn't recognise; without this it would get
@@ -201,6 +200,24 @@ def get_model(alias: ModelAlias, *, client: AsyncAnthropic | None = None) -> Ant
         profile=model_profile(alias),
         settings=DEFAULT_SETTINGS[alias],
     )
+
+
+def main_agent_model(
+    settings: Settings | None = None, *, client: AsyncAnthropic | None = None
+) -> AnthropicModel:
+    """The main agent's model, from `MODEL_MAIN_AGENT` (default Sonnet, D-027/D-032)."""
+    return get_model((settings or get_settings()).model_main_agent, client=client)
+
+
+def subagent_model(
+    override: ModelAlias | None = None,
+    settings: Settings | None = None,
+    *,
+    client: AsyncAnthropic | None = None,
+) -> AnthropicModel:
+    """A subagent's model: its own `MODEL_<AGENT>` setting when set (pass it as `override`),
+    else `MODEL_SUBAGENTS` (default Haiku, D-027/D-032)."""
+    return get_model(override or (settings or get_settings()).model_subagents, client=client)
 
 
 LLMErrorKind = Literal["budget", "rate_limit", "unavailable", "other"]
