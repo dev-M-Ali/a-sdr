@@ -4,7 +4,7 @@
 
 **NOW:** M1 ([plan](plans/2026-11-28-m1-main-agent.md), approved 2026-11-28) on branch `M1-main-agent`: T1–T6 done; M1-T7 (ship slice 1a) in progress. Handoff: [implementation notes](plans/2026-11-28-m1-main-agent.md#implementation-notes-handoff-2026-11-28).
 **NEXT:** finish M1-T7 (review, PR, deploy, live checks), then slice 1b (M1-T8…T11).
-**WAITING ON OWNER:** O-27 (open the slice PR, or install `gh`), O-14 (Tavily key in Render at M1-T11), O-16 (organizer questions).
+**WAITING ON OWNER:** O-27 (open the slice 1a PR on GitHub), O-14 (Tavily key in Render at M1-T11), O-16 (organizer questions).
 
 Update these three lines whenever a task starts or finishes.
 
@@ -27,7 +27,7 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-10 | Research proposals not yet adopted: starter cards auto-run, recorded-run fallback, build tiers, reference design as the M1 input, per-IP limiter | decision | M1 plan | done | D-040 |
 | O-11 | Product principles 4, 6, 7 and the proposed non-goals in vision.md | decision | M1 plan | done | D-039; principle 4's "send" now means storing in the outbox (D-034) |
 | O-26 | SSI's public website address (plus any other public pages worth using), for the SSI profile the main agent uses to judge fit. Public pages only (D-038) | action | M1 slice 1a (SSI profile) | done | ssidecisions.com's home page, kept very brief (owner, 2026-11-28); the owner sees the profile in M1-T3 |
-| O-27 | Pull requests: `gh` isn't installed on this machine, so Claude can't open the slice PRs. Either open each one on GitHub when asked (branch `M1-main-agent` → `main`), or install the GitHub CLI and sign in (`winget install GitHub.cli`, then `gh auth login`) | decision + action | M1-T7 (merging slice 1a) | todo | Approved plan: one PR per slice |
+| O-27 | Pull requests: `gh` isn't installed here, so **the owner opens each slice PR on GitHub** when Claude asks (owner's choice, 2026-11-28). After the review, Claude merges it by pushing `main` (the approved plan), which marks the PR merged | action | each slice's merge | todo | Next: slice 1a, `M1-main-agent` → `main` |
 | O-14 | Web-search provider: **Tavily** (D-043). Create the account, put `TAVILY_API_KEY` in `.env.local`, and in Render **when slice 1b ships** | action | M1 slice 1b | todo | Comparison: [M1 plan](plans/2026-11-28-m1-main-agent.md) |
 | O-12 | Lead data source (the owner wants one business-email scraper); create the account and put its key in `.env.local` and Render | decision + action | M3 | todo | [OQ-3](decisions.md#open-questions) |
 | O-25 | Who M2's emails go to, and the outbox's personal-data notice | decision | M2 plan | todo | [OQ-14](decisions.md#open-questions) |
