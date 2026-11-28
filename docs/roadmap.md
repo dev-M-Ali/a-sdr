@@ -2,8 +2,8 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M2 plan approved 2026-11-29 ([2026-11-29-m2-emailer](plans/2026-11-29-m2-emailer.md)); M2-T1…T3 done (docs, handoff pattern, brief as a tool, Emailer and gate); M2-T4 (outbox API), M2-T5 (UI) and M2-T6 (evals: 9 of 9 pass; `RUNS_PER_DAY` 25) done; M2-T7 (ship slice 2a) in progress: independent code review, and the owner opens the PR (O-27).
-**NEXT:** M2-T2…T7 (slice 2a), then 2b. Carry-overs: delete test chats before submission (M9).
+**NOW:** M2 ([2026-11-29-m2-emailer](plans/2026-11-29-m2-emailer.md)) M2-T1…T9 done: the Emailer flow is live (PR 7, merged by the owner without the independent code review, which the owner stopped); evals 9 of 9; smoke test and live check pass. M2-T10: the owner signs off the live app.
+**NEXT:** M3 plan. Carry-overs: delete test chats before submission (M9).
 **WAITING ON OWNER:** O-16 (organizer questions).
 
 Update these three lines whenever a task starts or finishes.
@@ -78,9 +78,9 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M2-T4 | Outbox | [Plan](plans/2026-11-29-m2-emailer.md#api) | T3 | backend/app/db.py, backend/app/api.py, backend/scripts/smoke.py | M2 | done |
 | M2-T5 | UI | [Plan](plans/2026-11-29-m2-emailer.md#ui-uimd) | T4 | frontend/ | M2 | done |
 | M2-T6 | Evals + cost | [Plan](plans/2026-11-29-m2-emailer.md#testing-and-evals) | T5 | backend/evals/, docs/agents/ | M2 | done |
-| M2-T7 | Ship 2a | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T6 | any | M2 | doing |
-| M2-T8 | Reliability checks | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T7 | any | M2 | todo |
-| M2-T9 | Polish | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T8 | frontend/, docs/, README.md | M2 | todo |
-| M2-T10 | Close M2 | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T9 | any | M2 | todo |
+| M2-T7 | Ship 2a | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T6 | any | M2 | done |
+| M2-T8 | Reliability checks | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T7 | any | M2 | done |
+| M2-T9 | Polish | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T8 | frontend/, docs/, README.md | M2 | done |
+| M2-T10 | Close M2 | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T9 | any | M2 | doing |
 
 **Planning steps** (like writing a milestone plan) have no task row and need no claim. **Claiming a task:** set it to `doing` with your session name (the session's title) and commit it. One session at a time (D-023), so the roadmap is edited on the working branch. Details: [workflow.md §6](workflow.md#6-parallel-sessions).

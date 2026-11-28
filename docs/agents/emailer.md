@@ -74,6 +74,17 @@ Cases 6–9 of the main agent's runner (`uv run python -m evals.main_agent --cas
 | Rate limit or other failure | A `failed` handoff, a friendly reply | Try again |
 | Budget error | The run ends ("budget used up") | Recorded runs (M8) |
 
+## Reliability checks (M2-T8)
+Checked against the offline tests, without new live runs (the owner asked for speed); the handoff reuses M1's run machinery, so these rest on M1's tests plus the Emailer's own.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Refresh mid-handoff | Replayed: `handoff_started`, `handoff_finished` and `email` are public kinds, replayed like every other event, none lost or doubled | `test_stream_loses_nothing_published_during_the_replay` (test_runs.py) |
+| Restart mid-handoff | The run shows "interrupted"; no email is saved, since the `email` event is written only after the gate passes; a node still "working" turns "couldn't finish" | `test_stale_run_shows_as_interrupted_in_the_stream`, `test_shutdown_interrupts_running_runs`; events.test.ts "marks a handoff still working when the run ends as failed" |
+| 429 or failure inside the Emailer | A `failed` handoff the main agent reports; a budget error ends the run | `test_a_failure_becomes_a_failed_handoff_but_a_budget_error_ends_the_run` (test_emailer.py) |
+| Near the deadline | The tools, `emailer` included, are withdrawn below 60 s left or on the last request, so no late handoff | `test_tools_withdrawn_near_the_deadline_or_after_failures`, `test_tools_withdrawn_on_the_last_allowed_request` |
+| Two browsers at once | Both get the same events | By design only: `RunHub` (runs.py, unchanged since M1) sends each event to every subscriber of the chat; no dedicated test |
+
 ## End-to-end check
 On the live URL in a private window: click a starter card. The brief appears, then the Emailer node works, then an email card; the email is listed on the Outbox page.
 
