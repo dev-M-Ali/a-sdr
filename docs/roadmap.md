@@ -2,9 +2,9 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M0 on branch `M0-foundation` ([plan](plans/2026-11-28-m0-foundation.md)): T1–T10 done; T5's DB tests and T11 (merge + deploy) wait on O-3.
+**NOW:** M0 on branch `M0-foundation` ([plan](plans/2026-11-28-m0-foundation.md)): T1–T10 done; T11 (merge + deploy) waits on O-3's Vercel and Render accounts.
 **NEXT:** M1 plan (needs O-6…O-12).
-**WAITING ON OWNER:** O-3 (local `TEST_DATABASE_URL`, Vercel/Render accounts; `DATABASE_URL` is done), O-4 (allowlist: plan appendix A), O-16 (organizer questions).
+**WAITING ON OWNER:** O-3 (Vercel/Render accounts and the Vercel project name; both database URLs are done), O-4 (allowlist: plan appendix A), O-16 (organizer questions).
 
 Update these three lines whenever a task starts or finishes.
 
@@ -67,7 +67,7 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M0-T2 | Backend scaffold | [Backend](plans/2026-11-28-m0-foundation.md#backend-t2) | T1 | backend/ | M0 | done |
 | M0-T3 | LLM client | [LLM client](plans/2026-11-28-m0-foundation.md#llm-client-t3-following-engineeringmds-gateway-rules) | T2 | backend/app/llm.py | M0 | done |
 | M0-T4 | Live gateway checks + spend | [Gateway checks](plans/2026-11-28-m0-foundation.md#live-gateway-checks-t4-d-022) | T3 | backend/scripts/, docs/ | M0 | done |
-| M0-T5 | Neon memory store | [Neon](plans/2026-11-28-m0-foundation.md#neon-memory-store-t5-d-019-d-024) | T2, O-3 | backend/app/db.py, backend/migrations/ | M0 | blocked (DB tests need O-3's TEST_DATABASE_URL; code done, migration applied on Neon) |
+| M0-T5 | Neon memory store | [Neon](plans/2026-11-28-m0-foundation.md#neon-memory-store-t5-d-019-d-024) | T2, O-3 | backend/app/db.py, backend/migrations/ | M0 | done |
 | M0-T6 | React UI shell | [UI shell](plans/2026-11-28-m0-foundation.md#react-ui-shell-t6-uimd) | T1 | frontend/ | M0 | done |
 | M0-T7 | Local secret scan | [Secret scan](plans/2026-11-28-m0-foundation.md#local-secret-scan-t7-no-ci-in-m0-d-029) | T2 | backend/scripts/ | M0 | done |
 | M0-T8 | Smoke-test script | [Smoke test](plans/2026-11-28-m0-foundation.md#smoke-test-t8) | T2, T6 | backend/scripts/smoke.py | M0 | done |
