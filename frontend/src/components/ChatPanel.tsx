@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import type { ChatState } from '../chat/events'
 import { BriefCard } from './BriefCard'
 import { EmailCard } from './EmailCard'
+import { LeadsCard } from './LeadsCard'
 import styles from './ChatPanel.module.css'
 
 export const MAX_INPUT_CHARS = 1000
@@ -23,8 +24,14 @@ interface Props {
   pendingText: string | null
 }
 
+const WORKING: Record<string, string> = {
+  lead_finder: 'The Lead Finder is finding and checking a decision-maker…',
+  emailer: 'The Emailer is writing the email…',
+}
+
 function workingLine(state: ChatState): string {
-  if (state.handoffs.some((h) => h.status === 'working')) return 'The Emailer is writing the email…'
+  const handoff = state.handoffs.find((h) => h.status === 'working')
+  if (handoff) return WORKING[handoff.agent] ?? 'A subagent is working…'
   if (state.writing) return 'Writing the brief…'
   const doing = state.plan.find((step) => step.status === 'doing')
   return doing ? `${doing.title}…` : 'Working…'
@@ -83,12 +90,14 @@ export function ChatPanel({
           </p>
         ) : empty ? (
           <div className={styles.empty}>
-            <p className={styles.emptyTitle}>Research a prospect and write the first email</p>
+            <p className={styles.emptyTitle}>
+              Research a prospect, find the right person and write the first email
+            </p>
             <p className={styles.emptyText}>
-              Name a company, and add their rep's email address if you want an email too. A-SDR
-              plans the research, searches the web and writes a brief on whether SSI's software
-              services fit, with a source behind every fact. Its Emailer then writes the cold
-              email, which is saved in the outbox and never sent.
+              Name a company. A-SDR plans the research, searches the web and writes a brief on
+              whether SSI's software services fit, with a source behind every fact. When the fit
+              is there, its Lead Finder finds a decision-maker and checks them on the web, and its
+              Emailer writes the cold email, saved in the outbox and never sent.
             </p>
             {starters.length > 0 && (
               <div className={styles.starters}>
@@ -125,6 +134,8 @@ export function ChatPanel({
                   )
                 case 'brief':
                   return <BriefCard key={item.id} brief={item.brief} check={item.check} />
+                case 'leads':
+                  return <LeadsCard key={item.id} leads={item.leads} />
                 case 'email':
                   return <EmailCard key={item.id} email={item.email} outboxHref="#/outbox" />
                 case 'notice':
@@ -169,7 +180,7 @@ export function ChatPanel({
           aria-label="Message A-SDR"
           placeholder={
             ready
-              ? 'e.g. "Research Acme Corp and email their rep, jo@example.com"'
+              ? 'e.g. "Research Acme Corp (acme.com) and email the right decision-maker"'
               : 'Waiting for the agents to wake up…'
           }
           value={text}
@@ -188,8 +199,8 @@ export function ChatPanel({
         </div>
       </form>
       <p className={styles.privacy}>
-        Chats and the outbox are visible to every visitor: don't enter personal data; use made-up
-        addresses.
+        Chats, leads and the outbox are visible to every visitor: don't enter personal data; use
+        made-up addresses.
       </p>
     </section>
   )
