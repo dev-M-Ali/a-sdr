@@ -3,7 +3,7 @@
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
 **NOW:** M3 3a shipped 2026-11-29 (PR #8, [plan](plans/2026-11-29-m3-lead-finder.md)): code review fixed, smoke test passes, live starter card gives brief → verified decision-maker (masked email) → email in the outbox. M3 dev spend $0.73 of the $1.00 cap the owner set (total $1.78 of the $5 dev cap).
-**NEXT:** M3-T10 close (independent code review of the final diff, merge, smoke test, owner sign-off). T8 reliability checks and T9 polish done. Carry-overs: delete test chats before submission (M9; keep the starter domains' `lead_cache` rows, D-050). Known minor: the reply after a brief sometimes runs 3 sentences. In parallel: IMP-1 Sandbox mail (branch `Improvement-sandbox-mail`), merges before M4.
+**NEXT:** M3-T10 close (independent code review of the final diff, merge, smoke test, owner sign-off). T8 reliability checks and T9 polish done. Carry-overs: delete test chats before submission (M9; keep the starter domains' `lead_cache` rows, D-050). Known minor: the reply after a brief sometimes runs 3 sentences. IMP-1 Sandbox mail (branch `Improvement-sandbox-mail`) is pushed for its PR; it merges before M4.
 **WAITING ON OWNER:** O-27 (open the M3-T10 PR), O-16 (organizer questions). Optional: confirm Hunter's credit count in its dashboard (≈10 used means 1 credit per lookup).
 
 Update these three lines whenever a task starts or finishes.
@@ -82,6 +82,6 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M3-T8 | Reliability checks | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T7 | any | M3 | done |
 | M3-T9 | Polish | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T8 | frontend/, docs/, README.md, CLAUDE.md | M3 | done |
 | M3-T10 | Close M3 | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T9 | any | M3 | todo |
-| IMP-1 | Sandbox mail: the agents send to a sandbox email client (copy, prompts, eval check, rules edited in place) | [Plan](plans/2026-11-29-improvement-sandbox-mail.md) | owner approval | frontend/, backend/app/, backend/evals/, docs/, README.md | Improvement-sandbox-mail | doing |
+| IMP-1 | Sandbox mail: the agents send to a sandbox email client (copy, prompts, eval check, rules edited in place) | [Plan](plans/2026-11-29-improvement-sandbox-mail.md) | owner approval | frontend/, backend/app/, backend/evals/, docs/, README.md | Improvement-sandbox-mail | review |
 
 **Planning steps** (like writing a milestone plan) have no task row and need no claim. **Claiming a task:** set it to `doing` with your session name (the session's title) and commit it. Each session edits the roadmap on its own working branch (D-023). Details: [workflow.md §6](workflow.md#6-parallel-sessions).
