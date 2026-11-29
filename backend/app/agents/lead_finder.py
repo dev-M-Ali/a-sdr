@@ -37,6 +37,10 @@ PROMPT: Final = (_HERE / "prompts" / "lead_finder.md").read_text(encoding="utf-8
 
 AGENT: Final = "lead_finder"
 LOOKUP_TOOL: Final = "lead_lookup"  # the public event's tool name
+# The shared web_search, under another name: the gateway drops a tool named exactly
+# "web_search" for Haiku (it never reaches the model; checked live 2026-11-29). Its public
+# events keep the name web_search, so the daily search count still covers them.
+SEARCH_TOOL: Final = "search_web"
 USAGE_LIMITS: Final = UsageLimits(request_limit=8, total_tokens_limit=80_000)
 MAX_TOKENS: Final = 3_000
 CHECK_RETRIES: Final = 2
@@ -161,7 +165,13 @@ async def leads_lookup(ctx: RunContext[FinderDeps]) -> str:
     )
     if not shown:
         return "No candidate came back this time. Return what you verified, or NoneVerified."
-    return json.dumps({"candidates": shown}, ensure_ascii=False)
+    first = shown[0]
+    example = f"{first['name']} {deps.company} {first['position']}"
+    hint = (
+        f'Next: check each candidate with search_web, for example "{example}", then return '
+        "Verified with a quote from a result, or call leads_lookup for the next candidate."
+    )
+    return f"{json.dumps({'candidates': shown}, ensure_ascii=False)}\n{hint}"
 
 
 def _check(deps: FinderDeps, contact: VerifiedContact) -> str | None:
@@ -208,7 +218,7 @@ def build_lead_finder_agent(model: Model) -> Agent[FinderDeps, Verified | NoneVe
         capabilities=[StopGuard()],
     )
     agent.tool(leads_lookup)
-    agent.tool(prepare=offer_web_search)(web_search)
+    agent.tool(prepare=offer_web_search, name=SEARCH_TOOL)(web_search)
 
     @agent.output_validator
     def check(

@@ -43,6 +43,7 @@ Run on 2026-11-28 by the owner, with curl and the `.env.local` values; it cost w
 **How the gateway works**
 - Besides the OpenAI format, it serves the **Anthropic format** at `<LITELLM_BASE_URL>/messages` (header `x-api-key`, same key). We use that (D-015). The Anthropic SDK adds `/v1/messages` itself, so its base URL is `LITELLM_BASE_URL` without the trailing `/v1`.
 - Behind LiteLLM, **Claude runs on AWS Bedrock**; LiteLLM translates our requests. `claude-haiku` is Haiku 5.5.
+- **A function tool named exactly `web_search` never reaches Haiku** (found 2026-11-29, M3): the request carries it, but Haiku answers that no search tool exists; the same tool named `search_web` works. Sonnet sees `web_search` normally. So any Haiku agent registers the shared search tool under another name (the Lead Finder uses `search_web`).
 - Non-streamed responses report the alias as `model`. The streamed `message_start` event reports an **internal AWS identifier** instead, which must never reach the browser ([Security](engineering.md#security)).
 - Features that exist only on Anthropic's own API (built-in web search and fetch, the Files API, server-side fallbacks) are probably unavailable on this route. Untested; we don't plan to use them.
 

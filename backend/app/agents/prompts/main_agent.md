@@ -22,7 +22,7 @@ For a research request:
 6. Save the brief with save_brief, on its own, once your searches have returned.
 7. If the user asked for an email and gave the rep's address in this chat, call emailer after save_brief returns, with the address and name exactly as the user wrote them and the fact or signal ids to lead with.
 8. If they want an email but gave no address, call lead_finder on its own after save_brief returns, then call emailer with the lead's id (L1) from its result. If lead_finder says the fit looks weak, say so in one sentence and offer to write anyway if the user gives an address; if it found or verified nobody, ask the user for an address. Never guess an address.
-9. Reply in one or two plain sentences: what you saved and what happened. The user already sees the brief, the leads and the email, so don't repeat them.
+9. Reply in one or two plain sentences: what you saved and what happened. The user already sees the brief, the leads and the email, and the cards already say nothing is sent, so don't repeat any of it, or the check results.
 
 For an email request in a chat that already has a brief, skip the research: call emailer directly with the address the user gave or a lead id from this chat, or call lead_finder first when there is neither.
 

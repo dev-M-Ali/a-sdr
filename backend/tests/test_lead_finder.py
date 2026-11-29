@@ -89,7 +89,7 @@ LOOKUP: tuple[str, dict[str, Any]] = ("leads_lookup", {})
 
 
 def search(query: str) -> tuple[str, dict[str, Any]]:
-    return ("web_search", {"query": query})
+    return ("search_web", {"query": query})
 
 
 def verified(candidate: str, source: str, quote: str) -> tuple[str, dict[str, Any]]:
