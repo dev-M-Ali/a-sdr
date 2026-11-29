@@ -7,7 +7,7 @@ failing draft back) and saves the passing email as an `email` event, which is th
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Protocol
 
@@ -20,6 +20,7 @@ from pydantic_ai.output import ToolOutput
 from pydantic_ai.usage import RunUsage, UsageLimits
 
 from app.agents.handoff import Emit, HandoffResult, Handoffs, StopGuard, hand_off
+from app.checks.competitors import names_firm
 from app.checks.email_gate import CHECKS_PASSED, check_draft, find_emails
 
 _HERE = Path(__file__).resolve().parent
@@ -48,7 +49,9 @@ class EmailDraft(BaseModel):
         description="Starts with the greeting ('Hi Sam,' or 'Hi,'); 50 to 180 words; no "
         "sign-off, links, addresses or placeholders."
     )
-    uses: list[str] = Field(description="The fact and signal ids the email relies on.")
+    uses: list[str] = Field(
+        description="The fact and signal ids the email relies on, plus any win point id (W1)."
+    )
 
 
 class NeedsInput(BaseModel):
@@ -66,11 +69,15 @@ class EmailerContext(Protocol):
     def brief(self) -> dict[str, Any] | None: ...  # the chat's latest checked brief
     @property
     def user_texts(self) -> list[str]: ...  # every user message of this chat, oldest first
+    @property
+    def battlecard(self) -> dict[str, Any] | None: ...  # the chat's latest battlecard (M4)
 
 
 @dataclass
 class GateDeps:
     facts: dict[str, str]  # id → its text and quote, for the gate's checks
+    wins: dict[str, str] = field(default_factory=dict)  # chosen W id → text and profile lines
+    rivals: list[str] = field(default_factory=list)  # firms the email must not name (D-063)
 
 
 def brief_facts(brief: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -78,9 +85,39 @@ def brief_facts(brief: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {item["id"]: item for item in [*brief.get("about", []), *brief.get("signals", [])]}
 
 
-def _job_message(job: EmailJob, name: str | None, brief: dict[str, Any], latest: str) -> str:
+def matching_battlecard(
+    brief: dict[str, Any] | None, battlecard: dict[str, Any] | None
+) -> dict[str, Any] | None:
+    """The battlecard, only if it is about the brief's company (D-063)."""
+    if not brief or not battlecard:
+        return None
+    prospect = (battlecard.get("prospect") or "").strip().lower()
+    return battlecard if prospect == (brief.get("company") or "").strip().lower() else None
+
+
+def chosen_wins(job: EmailJob, battlecard: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The battlecard's win points named in `lead_with`, in its order."""
+    wanted = {i.strip().upper() for i in job.lead_with}
+    return [w for w in (battlecard or {}).get("win_points", []) if w["id"] in wanted]
+
+
+def rival_names(battlecard: dict[str, Any] | None) -> list[str]:
+    """Every firm on the battlecard, and every rival the user named for it."""
+    card = battlecard or {}
+    return [c["name"] for c in card.get("competitors", [])] + list(card.get("named", []))
+
+
+def _job_message(
+    job: EmailJob,
+    name: str | None,
+    brief: dict[str, Any],
+    latest: str,
+    wins: list[dict[str, Any]] | None = None,
+) -> str:
     """The Emailer's input, built by code in a fixed order. `lead_with` keeps only ids the brief
-    holds, so no free text from the main agent reaches the Emailer (D-049)."""
+    or the battlecard holds, so no free text from the main agent reaches the Emailer (D-049,
+    D-063); a chosen win point comes with the profile lines it rests on."""
+    wins = wins or []
     known = brief_facts(brief)
     facts = [
         {
@@ -96,10 +133,15 @@ def _job_message(job: EmailJob, name: str | None, brief: dict[str, Any], latest:
     job_data = {
         "recipient": {"name": name, "greeting": f"Hi {name.split()[0]}," if name else "Hi,"},
         "company": brief.get("company", ""),
-        "lead_with": [fact_id for fact_id in job.lead_with if fact_id in known],
+        "lead_with": [fact_id for fact_id in job.lead_with if fact_id in known]
+        + [w["id"] for w in wins],
         "fit_services": (brief.get("fit") or {}).get("ssi_services", []),
         "facts_and_signals": facts,
     }
+    if wins:
+        job_data["win_points"] = [
+            {"id": w["id"], "text": w["text"], "profile_lines": w.get("basis", [])} for w in wins
+        ]
     return (
         f"<job>\n{json.dumps(job_data, ensure_ascii=False, indent=1)}\n</job>\n\n"
         f"<ssi_profile>\n{SSI_PROFILE}\n</ssi_profile>\n\n"
@@ -134,9 +176,16 @@ def build_emailer_agent(model: Model) -> Agent[GateDeps, EmailDraft | NeedsInput
     @agent.output_validator
     def gate(ctx: RunContext[GateDeps], output: EmailDraft | NeedsInput) -> EmailDraft | NeedsInput:
         if isinstance(output, EmailDraft):
+            deps = ctx.deps
             issues = check_draft(
-                output.subject, output.body, output.uses, ctx.deps.facts, SSI_PROFILE
+                output.subject, output.body, output.uses, deps.facts, SSI_PROFILE, deps.wins
             )
+            text = f"{output.subject}\n{output.body}"
+            named = sorted({r for r in deps.rivals if names_firm(text, r)})
+            if named:
+                issues.append(
+                    "Don't name a competitor in a cold email: remove " + ", ".join(named) + "."
+                )
             if issues:
                 raise ModelRetry(
                     "Fix these issues and return the email again:\n- " + "\n- ".join(issues)
@@ -183,10 +232,17 @@ class Emailer:
                 fact_id: f"{item.get('text', '')} {item.get('quote', '')} {item.get('date') or ''}"
                 for fact_id, item in brief_facts(brief).items()
             }
+            card = matching_battlecard(brief, ctx.battlecard)
+            wins = chosen_wins(job, card)
+            gate = GateDeps(
+                facts=facts,
+                wins={w["id"]: " ".join([w["text"], *w.get("basis", [])]) for w in wins},
+                rivals=rival_names(card),
+            )
             try:
                 result = await self.agent.run(
-                    _job_message(job, name, brief, latest),
-                    deps=GateDeps(facts=facts),
+                    _job_message(job, name, brief, latest, wins),
+                    deps=gate,
                     usage=usage,
                     usage_limits=USAGE_LIMITS,
                 )

@@ -28,7 +28,7 @@ Generated with `/anthropic-skills:prompt-engineer` in M4-T3: `backend/app/agents
 - **Result to the main agent:** `status: done | needs_input | failed`, `ref` (the `competitors` event's row id), `summary` ("Compared SSI with A, B and C: 8 of 9 facts verified, 3 win points"), `gaps`.
 - **Hands off to:** nobody. The main agent may pass W ids to the [Emailer](emailer.md) in `lead_with`.
 
-**Public event** (contract in [main-agent.md](main-agent.md)): `competitors` with `prospect`, `competitors: [{name, website, origin: named|found, facts: [{id, text, quote, source}]}]`, `win_points: [{id, text, basis: [profile lines]}]`, `gaps`, `check: {verified, total, removed}`. Its tool events carry `agent: competitor_analyst`.
+**Public event** (contract in [main-agent.md](main-agent.md)): `competitors` with `prospect`, `competitors: [{name, website, origin: named|found, facts: [{id, text, quote, source}]}]`, `win_points: [{id, text, basis: [profile lines]}]`, `named` (the rivals the user named, kept for the Emailer's gate), `gaps`, `check: {verified, total, removed}`. Its tool events carry `agent: competitor_analyst`.
 
 ## Tools and APIs
 | Tool / API | Purpose | Env var(s) (names only) | Cost / limits |

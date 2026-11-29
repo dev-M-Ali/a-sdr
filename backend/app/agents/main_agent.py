@@ -187,7 +187,8 @@ async def emailer(
     Args:
         to_email: The recipient's address exactly as the user wrote it.
         to_name: The recipient's name, only if the user wrote it.
-        lead_with: The brief's fact or signal ids (F1, G2...) the email should open with.
+        lead_with: The brief's fact or signal ids (F1, G2...) the email should open with,
+            plus a battlecard win point's id (W1...) to lead with SSI's edge.
     """
     deps = ctx.deps
     if deps.emailer is None:  # not offered then, so only a stray call gets here

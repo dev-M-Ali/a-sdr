@@ -31,7 +31,7 @@ Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instr
 - **Called by:** the API, once per user message (one run).
 - **Input:** the user's text (≤ 1,000 characters) plus a compact history: the chat's last 3 turns, each as the user's text and the final answer or brief rendered as text. A brief's text says it was researched in this chat and source-checked, with each fact's source domain; without that, Sonnet disowned its own earlier brief in a follow-up.
 - **Output:** plain text: a one- or two-sentence reply after saving a brief or handing off an email, and the answer itself for anything else. The brief is saved mid-run by the `save_brief` tool (D-048), so one message can run research → brief → Emailer → reply.
-- **Compact history:** each of the chat's last 3 finished turns as the user's text, then one answer text: the brief rendered as text, a line per email ("The Emailer wrote an email to …, saved in the outbox: \"subject\"") and the reply.
+- **Compact history:** each of the chat's last 3 finished turns as the user's text, then one answer text: the brief rendered as text, a line per email ("The Emailer wrote an email to …, saved in the outbox: \"subject\""), a line per battlecard ("The Competitor Analyst compared SSI with … for …; win points: W1 …") and the reply.
 
 **ProspectBrief.** The model never writes URLs, dates or titles: code fills them in from the search results, by id.
 - `company`;
@@ -51,25 +51,27 @@ Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instr
 | `user_message` | `text` |
 | `run_started` | |
 | `plan` | `steps: [{title, status: pending\|doing\|done}]`. When a run finishes cleanly with steps not done, code saves one last `plan` with every step done (models often stop updating it once they answer) |
-| `tool_started` | `call_id`, `tool`, `summary` (≤ 120 chars) |
-| `tool_finished` | `call_id`, `status: ok\|failed`, `summary`, `sources: [{id, title, url}]` |
+| `tool_started` | `call_id`, `tool`, `summary` (≤ 120 chars), `agent` (a subagent's name; `main` when absent) |
+| `tool_finished` | `call_id`, `status: ok\|failed`, `summary`, `sources: [{id, title, url}]`, `agent` (as above) |
 | `writing` | (the brief is being written) |
 | `text_delta` | `text` (not saved) |
 | `message` | `text`, `partial` |
 | `brief` | `brief` as checked (each fact and signal has `source: {id, title, url, domain, published}` instead of `source_id`; signals add `date`), `check: {verified, total, removed: [{id, reason}]}` |
-| `handoff_started` | `call_id`, `agent` (`emailer`), `summary` (≤ 120 chars) |
+| `handoff_started` | `call_id`, `agent` (`emailer`, `competitor_analyst`), `summary` (≤ 120 chars) |
 | `handoff_finished` | `call_id`, `agent`, `status: ok\|needs_input\|failed`, `summary` (≤ 200 chars; on a pass, the gate's checks) |
 | `email` | `email: {to_email, to_name, company, subject, body, from}` (the outbox entry) |
+| `competitors` | the battlecard (D-061): `prospect`, `competitors: [{name, website, origin: named\|found, facts: [{id, text, quote, source: {id, title, url, domain, published}}]}]`, `win_points: [{id, text, basis: [profile lines]}]`, `named` (rivals the user named), `gaps`, `check: {verified, total, removed: [{id, reason}]}` |
 | `run_finished` | `status: done\|failed\|interrupted`, `error_kind`, `message`; no `id` if the database was down as the run ended (published only) |
 
-- **Hands off to:** the [Emailer](emailer.md), through the `emailer` tool and the [handoff pattern](README.md#handoff-pattern). Code gives the Emailer the chat's latest checked brief.
+- **Hands off to:** the [Emailer](emailer.md), through the `emailer` tool and the [handoff pattern](README.md#handoff-pattern). Code gives the Emailer the chat's latest checked brief. Also the [Competitor Analyst](competitor-analyst.md), through `competitor_analyst`; code gives it the brief, and its checked win points can reach the Emailer by id (D-063).
 
 ## Tools and APIs
 | Tool / API | Purpose | Env var(s) (names only) | Cost / limits |
 |---|---|---|---|
 | `plan_update(steps)` | States or revises the plan; a deep-dive calls it first, alongside the first searches | none | No extra request |
 | `save_brief(brief)` | Runs the source check, saves the `brief` event, returns how many facts passed. One per run; refused when called in the same response as a search | none | |
-| `emailer(to_email, to_name, lead_with)` | Hands the cold email to the Emailer; offered only when the Emailer is configured | `MODEL_EMAILER` | See [emailer.md](emailer.md) |
+| `emailer(to_email, to_name, lead_with)` | Hands the cold email to the Emailer; offered only when the Emailer is configured; refused beside `competitor_analyst` | `MODEL_EMAILER` | See [emailer.md](emailer.md) |
+| `competitor_analyst(rivals)` | Hands the battlecard to the Competitor Analyst; offered when web search is configured, withdrawn below 90 s left; one per run, refused beside `save_brief`, a search or `emailer`, and before this run's brief is saved | `MODEL_COMPETITOR_ANALYST`, `COMPETITOR_SEARCHES_PER_RUN` | See [competitor-analyst.md](competitor-analyst.md) |
 | `web_search(query, recent_only)` (shared, `app/tools/web_search.py`) | Tavily search, 5 results, wrapped as untrusted (D-043, D-044) | `TAVILY_API_KEY` | 1 credit each; 1,000 free a month per account (the owner can swap in another account's key); ≤ 4 per run (`MAX_SEARCHES_PER_RUN`), ≤ 120 a day (`SEARCHES_PER_DAY`, O-30) |
 
 **`web_search` in detail** (checked against Tavily's API reference and two live calls, 2026-11-28):
@@ -178,6 +180,7 @@ Offline tests cover each failure path; the live-only checks run with the M1 clos
 On the live URL in a private window: click a starter card. The plan, the search nodes, "Writing the brief" and then a brief with a source-check badge must appear, and every source link must open the cited page. Then ask a follow-up question; it must use the brief.
 
 ## Changelog
+- 2026-11-29: M4-T3/T4: the `competitor_analyst` tool, the `competitors` event, `agent` on tool events, battlecards in the compact history and context; `lead_with` takes win point ids.
 - 2026-11-29: M2-T6: evals re-run with the Emailer, 9 of 9 pass; a one-line reply example after a brief and an email; `RUNS_PER_DAY` 30 → 25 from the full flow's cost; timeout 180 s and 10 requests confirmed.
 - 2026-11-29: M2-T2: the brief is saved by the `save_brief` tool and the output is text only (D-048); the `emailer` tool and the handoff events; 10 requests and a 180 s timeout per run; emails in the compact history.
 - 2026-11-28: created (M1-T1).

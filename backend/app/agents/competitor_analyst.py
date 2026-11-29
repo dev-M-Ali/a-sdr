@@ -252,7 +252,8 @@ class CompetitorAnalyst:
                 return not_verified.model_copy(
                     update={"gaps": [g.strip() for g in gaps if g.strip()][:4] or not_verified.gaps}
                 )
-            return await self._save(ctx, deps.shown, deps.check or {}, dropped)
+            shown = {**deps.shown, "named": named}
+            return await self._save(ctx, shown, deps.check or {}, dropped)
 
         who = f"{', '.join(named)} for {prospect}" if named else f"{prospect}'s likely competitors"
         return await hand_off(

@@ -32,6 +32,7 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.usage import RunUsage
 
+from app.agents.battlecard import battlecard_as_text
 from app.agents.brief import brief_as_text
 from app.agents.competitor_analyst import CompetitorAnalyst
 from app.agents.emailer import Emailer
@@ -258,6 +259,8 @@ class RunEngine:
                 answer.append(data["text"])
             elif kind == "brief":
                 answer.append(brief_as_text(data["brief"]))
+            elif kind == "competitors":
+                answer.append(battlecard_as_text(data))
             elif kind == "email":
                 email = data["email"]
                 answer.append(
@@ -267,16 +270,22 @@ class RunEngine:
         close_answer()
         return messages
 
-    async def _chat_context(self, chat_id: UUID) -> tuple[list[str], dict[str, Any] | None]:
-        """This chat's user messages (for the Emailer's address check) and its latest brief."""
+    async def _chat_context(
+        self, chat_id: UUID
+    ) -> tuple[list[str], dict[str, Any] | None, dict[str, Any] | None]:
+        """This chat's user messages (for the Emailer's address check), its latest brief and its
+        latest battlecard (for win point ids in a later turn, D-063)."""
         texts: list[str] = []
         brief: dict[str, Any] | None = None
+        battlecard: dict[str, Any] | None = None
         for row in await self.db.read_events(chat_id):
             if row["kind"] == "user_message":
                 texts.append(row["data"]["text"])
             elif row["kind"] == "brief":
                 brief = row["data"]["brief"]
-        return texts, brief
+            elif row["kind"] == "competitors":
+                battlecard = row["data"]
+        return texts, brief, battlecard
 
     def _stream_handler(
         self, chat_id: UUID, run_id: UUID, streamed: list[str]
@@ -324,7 +333,7 @@ class RunEngine:
         try:
             await self.save(chat_id, run_id, "run_started", {})
             history = await self._history(chat_id)
-            deps.user_texts, deps.brief = await self._chat_context(chat_id)
+            deps.user_texts, deps.brief, deps.battlecard = await self._chat_context(chat_id)
             async with asyncio.timeout(timeout):
                 result = await agent.run(
                     text,

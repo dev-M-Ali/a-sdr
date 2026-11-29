@@ -66,12 +66,18 @@ def unbacked_numbers(text: str, allowed: str) -> list[str]:
 
 
 def check_draft(
-    subject: str, body: str, uses: list[str], facts: dict[str, str], ssi: str
+    subject: str,
+    body: str,
+    uses: list[str],
+    facts: dict[str, str],
+    ssi: str,
+    wins: dict[str, str] | None = None,
 ) -> list[str]:
     """The issues with a draft (empty when it passes).
 
-    `facts` maps each brief fact or signal id to its text and quote; `ssi` is the SSI profile.
-    Numbers in the body must appear in a cited fact or in the profile, so no metric is invented.
+    `facts` maps each brief fact or signal id to its text and quote; `ssi` is the SSI profile;
+    `wins` maps each chosen win point id (D-063) to its text and profile lines. Numbers in the
+    body must appear in a cited fact or win point or in the profile, so no metric is invented.
     """
     issues: list[str] = []
     subject = subject.strip()
@@ -85,12 +91,14 @@ def check_draft(
     placeholder = _PLACEHOLDER.search(text)
     if placeholder:
         issues.append(f'Replace the placeholder "{placeholder.group(0)}" with real words.')
-    unknown = [fact_id for fact_id in uses if fact_id not in facts]
+    wins = wins or {}
+    unknown = [fact_id for fact_id in uses if fact_id not in facts and fact_id not in wins]
     if unknown:
         issues.append("These ids aren't in the brief: " + ", ".join(unknown) + ".")
     if not any(fact_id in facts for fact_id in uses):
         issues.append("Cite in uses at least one brief fact or signal the email relies on.")
-    allowed = " ".join([ssi, *(facts[f] for f in uses if f in facts)])
+    cited = [facts.get(f) or wins.get(f) or "" for f in uses]
+    allowed = " ".join([ssi, *cited])
     invented = unbacked_numbers(text, allowed)
     if invented:
         issues.append(

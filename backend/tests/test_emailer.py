@@ -47,6 +47,7 @@ class Ctx:
         default_factory=lambda: ["Research Acme and email their rep, Sam Taylor (sam@example.com)"]
     )
     handoffs: Handoffs = field(default_factory=lambda: Handoffs(max_calls=6, max_gap_rounds=2))
+    battlecard: dict[str, Any] | None = None
     events: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
 
     async def emit(self, kind: str, data: dict[str, Any]) -> dict[str, Any]:
@@ -217,3 +218,58 @@ async def test_a_failure_becomes_a_failed_handoff_but_a_budget_error_ends_the_ru
     with pytest.raises(ModelHTTPError):
         await Emailer(drafts(budget))(ctx, JOB, call_id="c1")
     assert ctx.kinds() == ["handoff_started", "handoff_finished"]
+
+
+# --- win points from the battlecard (M4, D-063) ---
+
+CARD: dict[str, Any] = {
+    "prospect": "Acme",
+    "competitors": [{"name": "Endava"}],
+    "named": ["Globant"],
+    "win_points": [
+        {
+            "id": "W1",
+            "text": "SSI's Smart Pods add a dedicated team beside your engineers.",
+            "basis": ["Delivery: Smart Pods, dedicated hybrid teams."],
+        }
+    ],
+}
+WIN_JOB = EmailJob(to_email="sam@example.com", lead_with=["G1", "W1"])
+
+
+@pytest.mark.anyio
+async def test_a_chosen_win_point_reaches_the_emailer_with_its_profile_lines() -> None:
+    ctx = Ctx(battlecard=CARD)
+    seen: list[str] = []
+    result = await Emailer(drafts({**GOOD, "uses": ["G1", "W1"]}, seen=seen))(
+        ctx, WIN_JOB, call_id="c1"
+    )
+    assert result.status == "done"
+    assert '"win_points"' in seen[0] and "Smart Pods, dedicated hybrid teams" in seen[0]
+    assert '"W1"' in seen[0]
+    # Only the win point: no rival's facts or names reach the Emailer.
+    assert "Endava" not in seen[0] and "Globant" not in seen[0]
+
+
+@pytest.mark.anyio
+async def test_a_battlecard_on_another_company_is_ignored() -> None:
+    ctx = Ctx(battlecard={**CARD, "prospect": "Other Co"})
+    seen: list[str] = []
+    result = await Emailer(drafts(GOOD, seen=seen))(ctx, WIN_JOB, call_id="c1")
+    assert result.status == "done" and '"win_points"' not in seen[0]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("rival", ["Endava", "Globant"])
+async def test_an_email_naming_a_rival_goes_back(rival: str) -> None:
+    naming = {**GOOD, "body": BODY.replace("SSI builds", f"Unlike {rival}, SSI builds")}
+    ctx = Ctx(battlecard=CARD)
+    result = await Emailer(drafts(naming, GOOD))(ctx, WIN_JOB, call_id="c1")
+    assert result.status == "done" and ctx.handoffs.usage.requests == 2
+
+
+@pytest.mark.anyio
+async def test_win_points_alone_dont_count_as_a_brief_fact() -> None:
+    ctx = Ctx(battlecard=CARD)
+    result = await Emailer(drafts({**GOOD, "uses": ["W1"]}, GOOD))(ctx, WIN_JOB, call_id="c1")
+    assert result.status == "done" and ctx.handoffs.usage.requests == 2

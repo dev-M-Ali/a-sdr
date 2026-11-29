@@ -517,3 +517,34 @@ async def test_a_follow_up_email_uses_the_chats_earlier_brief() -> None:
 
     assert len(saved(db, "email")) == 1
     assert saved(db, "email")[0]["email"]["to_name"] is None  # no name was given
+
+
+@pytest.mark.anyio
+async def test_a_battlecard_reaches_the_next_turns_history_context_and_replay() -> None:
+    engine, db = make_engine(streamed_model(["unused"]))
+    chat = await db.create_session("t")
+    run_id = await db.create_run(chat, timeout_s=60)
+    card = {
+        "prospect": "Gymshark",
+        "competitors": [{"name": "Endava"}, {"name": "Globant"}],
+        "named": [],
+        "win_points": [{"id": "W1", "text": "Smart Pods add a team.", "basis": []}],
+        "gaps": [],
+        "check": {"verified": 2, "total": 2, "removed": []},
+    }
+    rows: list[tuple[str, dict[str, Any]]] = [
+        ("user_message", {"text": "Who competes with us for Gymshark?"}),
+        ("competitors", card),
+        ("message", {"text": "Here is the battlecard.", "partial": False}),
+    ]
+    for kind, data in rows:
+        await db.append_event(chat, agent="main", kind=kind, data=data, run_id=run_id)
+    await db.finish_run(run_id, status="done", usage={})
+
+    history = await engine._history(chat)
+    answer = str(history[1].parts[0].content)  # type: ignore[union-attr]
+    assert "compared SSI with Endava and Globant for Gymshark" in answer
+    assert "W1 Smart Pods add a team." in answer
+    _, _, battlecard = await engine._chat_context(chat)
+    assert battlecard is not None and battlecard["prospect"] == "Gymshark"
+    assert "competitors" in runs.PUBLIC_KINDS
