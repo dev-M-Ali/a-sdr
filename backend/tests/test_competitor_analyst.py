@@ -84,6 +84,7 @@ class Ctx:
     handoffs: Handoffs = field(default_factory=lambda: Handoffs(max_calls=6, max_gap_rounds=2))
     sources: dict[str, Source] = field(default_factory=dict)
     battlecard: dict[str, Any] | None = None
+    analyst_searches: int = 0
     events: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
 
     async def emit(self, kind: str, data: dict[str, Any]) -> dict[str, Any]:
@@ -146,7 +147,7 @@ async def test_a_checked_battlecard_is_saved_as_a_competitors_event() -> None:
         battlecard(ENDAVA, GLOBANT),
         offered=offered,
     )
-    outcome = await CompetitorAnalyst(model, searches_per_call=1)(ctx, [], call_id="h1")
+    outcome = await CompetitorAnalyst(model, searches_per_run=1)(ctx, [], call_id="h1")
 
     assert outcome.status == "done"
     assert outcome.summary.startswith("Compared SSI with Endava and Globant: 2 of 2 facts")
@@ -159,8 +160,9 @@ async def test_a_checked_battlecard_is_saved_as_a_competitors_event() -> None:
     ]
     assert all(data["agent"] == "competitor_analyst" for data in ctx.of("tool_started"))
     assert ctx.of("tool_started")[0]["tool"] == "web_search"  # counted by the daily cap
-    # Its own per-call cap: after one search the tool is no longer offered.
+    # Its own cap per run: after one search the tool is no longer offered.
     assert offered == [["search_web"], []]
+    assert ctx.analyst_searches == 1
     card = ctx.of("competitors")[0]
     assert card["prospect"] == "Gymshark"
     assert [c["name"] for c in card["competitors"]] == ["Endava", "Globant"]
@@ -168,6 +170,16 @@ async def test_a_checked_battlecard_is_saved_as_a_competitors_event() -> None:
     assert card["win_points"][0]["id"] == "W1"
     assert ctx.battlecard is not None and ctx.battlecard["win_points"] == card["win_points"]
     assert outcome.ref == ctx.kinds().index("competitors") + 1
+
+
+@pytest.mark.anyio
+async def test_a_second_call_in_the_run_shares_the_search_allowance() -> None:
+    # Independent review (M4-T8): each call used to get a fresh allowance.
+    ctx = Ctx(search=make_search(FakeTavily(found(LISTICLE))), analyst_searches=1)
+    offered: list[list[str]] = []
+    model = script(battlecard(ENDAVA), offered=offered)
+    await CompetitorAnalyst(model, searches_per_run=1)(ctx, [], call_id="h2")
+    assert offered and all(tools == [] for tools in offered)  # never offered search
 
 
 @pytest.mark.anyio
@@ -225,7 +237,7 @@ async def test_a_search_outage_fails_the_handoff_and_stops_the_main_agents_searc
 async def test_hitting_the_request_limit_needs_input() -> None:
     ctx = Ctx(search=make_search(FakeTavily(found(LISTICLE))))
     model = script(*([search("q")] * 9))
-    outcome = await CompetitorAnalyst(model, searches_per_call=20)(ctx, [], call_id="h1")
+    outcome = await CompetitorAnalyst(model, searches_per_run=20)(ctx, [], call_id="h1")
     assert outcome.status == "needs_input"
 
 
@@ -235,6 +247,10 @@ def test_rivals_are_kept_only_when_the_user_wrote_them() -> None:
     assert kept == ["EPAM Systems", "Endava"] and dropped == ["Accenture"]
     kept, dropped = kept_rivals(["A", "B", "C", "D"], ["A B C D"])
     assert kept == ["A", "B", "C"] and dropped == ["D"]
+    # A common first word isn't the user naming the firm; a repeated name is kept once.
+    texts = ["Compare us with Endava for Acme's software work"]
+    kept, dropped = kept_rivals(["Software Mind", "Endava", "endava"], texts)
+    assert kept == ["Endava"] and dropped == ["Software Mind"]
 
 
 # --- the main agent's competitor_analyst tool ---

@@ -25,7 +25,7 @@ from pydantic_ai.usage import RunUsage, UsageLimits
 from app.agents.battlecard import CompetitorAnalysis, NeedsInput
 from app.agents.handoff import Emit, HandoffResult, Handoffs, StopGuard, hand_off
 from app.agents.profile import numbered_profile
-from app.checks.competitors import MAX_RIVALS, check_battlecard
+from app.checks.competitors import MAX_RIVALS, check_battlecard, name_words
 from app.tools.web_search import (
     SearchUnavailableError,
     Source,
@@ -73,6 +73,7 @@ class AnalystContext(Protocol):
 
     search: WebSearch | None  # set to None after an outage, so the main agent stops searching
     battlecard: dict[str, Any] | None  # set once this run's battlecard is saved
+    analyst_searches: int  # this run's searches by the analyst, across its calls
 
     def remaining(self) -> float: ...
 
@@ -151,17 +152,16 @@ def build_analyst_agent(model: Model) -> Agent[AnalystDeps, CompetitorAnalysis |
 
 
 def kept_rivals(rivals: list[str], user_texts: list[str]) -> tuple[list[str], list[str]]:
-    """Rival names the user wrote (the name, or its first word, as a whole word in a user
-    message), at most 3; and the names dropped."""
+    """Rival names the user wrote (the name, or its first identifying word, as a whole word in a
+    user message), each once, at most 3; and the names dropped."""
     words = {w.lower() for text in user_texts for w in _WORD.findall(text)}
     kept: list[str] = []
     dropped: list[str] = []
     for raw in rivals:
         name = " ".join(raw.split())
-        tokens = [t.lower() for t in _WORD.findall(name)]
-        if not tokens:
+        if not _WORD.search(name) or any(name.lower() == k.lower() for k in kept):
             continue
-        written = tokens[0] in words or any(
+        written = name_words(name)[0] in words or any(
             re.search(rf"(?<![^\W_]){re.escape(name)}(?![^\W_])", text, re.IGNORECASE)
             for text in user_texts
         )
@@ -189,9 +189,9 @@ def _job_message(brief: dict[str, Any], named: list[str], latest: str) -> str:
 class CompetitorAnalyst:
     """The main agent's `competitor_analyst` tool runs this through the handoff helper."""
 
-    def __init__(self, model: Model, searches_per_call: int = 4) -> None:
+    def __init__(self, model: Model, searches_per_run: int = 4) -> None:
         self.agent = build_analyst_agent(model)
-        self.searches_per_call = searches_per_call
+        self.searches_per_run = searches_per_run
 
     async def __call__(
         self, ctx: AnalystContext, rivals: list[str], *, call_id: str
@@ -213,8 +213,9 @@ class CompetitorAnalyst:
                 gaps=[f"more public information on what {prospect} does"],
             )
         search = ctx.search
-        if search is not None:  # its own per-call cap; the daily cap and its lock are shared
-            search = dataclasses.replace(search, max_per_run=self.searches_per_call)
+        if search is not None:  # its own cap per run, shared by its calls; the daily cap is shared
+            allowance = max(0, self.searches_per_run - ctx.analyst_searches)
+            search = dataclasses.replace(search, max_per_run=allowance)
         latest = ctx.user_texts[-1] if ctx.user_texts else ""
 
         async def work(usage: RunUsage) -> HandoffResult:
@@ -247,6 +248,8 @@ class CompetitorAnalyst:
                 )
             except UnexpectedModelBehavior, UsageLimitExceeded:
                 return not_verified  # the check failed too often, or the limits were hit
+            finally:
+                ctx.analyst_searches += deps.searches
             if isinstance(result.output, NeedsInput) or deps.shown is None:
                 gaps = result.output.gaps if isinstance(result.output, NeedsInput) else []
                 return not_verified.model_copy(

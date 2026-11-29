@@ -7,6 +7,7 @@ import styles from './BattlecardCard.module.css'
 /** The Competitor Analyst's battlecard (D-053): rivals with checked facts, and how SSI wins. */
 export function BattlecardCard({ battlecard }: { battlecard: Battlecard }) {
   const { prospect, competitors, win_points, gaps, check } = battlecard
+  const dropped = check.dropped?.length ?? 0
   return (
     <article className={briefStyles.card} aria-label={`Battlecard: ${prospect}`}>
       <header>
@@ -74,7 +75,11 @@ export function BattlecardCard({ battlecard }: { battlecard: Battlecard }) {
         </section>
       )}
 
-      <footer className={briefStyles.check}>{checkLine(check)}</footer>
+      <footer className={briefStyles.check}>
+        {checkLine(check)}
+        {dropped > 0 &&
+          ` · ${dropped} ${dropped === 1 ? 'rival or win point' : 'rivals or win points'} dropped`}
+      </footer>
     </article>
   )
 }

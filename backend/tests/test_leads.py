@@ -91,7 +91,7 @@ async def test_extra_personal_fields_are_dropped_and_no_address_is_logged(
     lookup = await make_leads(db, FakeHunter()).lookup("formlabs.com", start=0)
     for text in (json.dumps(lookup.contacts), json.dumps(db.lead_cache)):
         assert "linkedin" not in text
-        assert "555" not in text
+        assert "phone" not in text and "+1 555 0100" not in text  # a timestamp can hold 555
     assert "jane.doe@" not in caplog.text
 
 

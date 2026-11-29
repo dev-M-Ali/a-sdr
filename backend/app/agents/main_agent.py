@@ -73,6 +73,7 @@ class MainDeps:
     sources: dict[str, Source] = field(default_factory=dict)
     plan: list[dict[str, str]] = field(default_factory=list)  # the last plan shown
     searches: int = 0
+    analyst_searches: int = 0  # the Competitor Analyst's, across its calls in this run
     consecutive_tool_failures: int = 0
 
     def remaining(self) -> float:

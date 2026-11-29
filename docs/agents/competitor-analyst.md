@@ -28,29 +28,29 @@ Generated with `/anthropic-skills:prompt-engineer` in M4-T3: `backend/app/agents
 - **Result to the main agent:** `status: done | needs_input | failed`, `ref` (the `competitors` event's row id), `summary` ("Compared SSI with A, B and C: 8 of 9 facts verified, 3 win points"), `gaps`.
 - **Hands off to:** nobody. The main agent may pass W ids to the [Emailer](emailer.md) in `lead_with`.
 
-**Public event** (contract in [main-agent.md](main-agent.md)): `competitors` with `prospect`, `competitors: [{name, website, origin: named|found, facts: [{id, text, quote, source}]}]`, `win_points: [{id, text, basis: [profile lines]}]`, `named` (the rivals the user named, kept for the Emailer's gate), `gaps`, `check: {verified, total, removed}`. Its tool events carry `agent: competitor_analyst`.
+**Public event** (contract in [main-agent.md](main-agent.md)): `competitors` with `prospect`, `competitors: [{name, website, origin: named|found, facts: [{id, text, quote, source}]}]`, `win_points: [{id, text, basis: [profile lines]}]`, `named` (the rivals the user named, kept for the Emailer's gate), `gaps`, `check: {verified, total, removed (facts), dropped (rivals and win points)}`. Its tool events carry `agent: competitor_analyst`.
 
 ## Tools and APIs
 | Tool / API | Purpose | Env var(s) (names only) | Cost / limits |
 |---|---|---|---|
-| `web_search` (shared, [main-agent.md](main-agent.md#tools-and-apis)) | Finds rivals and facts about them; results framed as untrusted, ids continuing the run's registry | `TAVILY_API_KEY` | ≤ 4 per call (`COMPETITOR_SEARCHES_PER_RUN`), counted toward `SEARCHES_PER_DAY` |
+| `web_search` (shared, [main-agent.md](main-agent.md#tools-and-apis)) | Finds rivals and facts about them; results framed as untrusted, ids continuing the run's registry | `TAVILY_API_KEY` | ≤ 4 per run, shared by its calls (`COMPETITOR_SEARCHES_PER_RUN`), counted toward `SEARCHES_PER_DAY` |
 
 ## Memory
 Reads the chat's latest brief from `run_history`; writes one `competitors` event (an artifact by reference, which M5 reads). No shared knowledge.
 
 ## Quality check
-The **competitor check** (`app/checks/competitors.py`) runs as the output validator. A fact is kept only if its source is from this run, its quote (≥ 3 words) is found in that result, and the quote names the rival (whole word, ignoring generic words such as "Systems") or the result is from the rival's own domain, derived by code from the name. Then:
+The **competitor check** (`app/checks/competitors.py`) runs as the output validator. A fact is kept only if its source is from this run, its quote (≥ 3 words) is found in that result, and the quote names the rival (the whole name; or all its identifying words in order, ignoring generic words such as "Systems"; or, when only one word identifies it, that word capitalised: "Brightlane" names Brightlane Engineering, "keep in mind" doesn't name Software Mind) or the result is from the rival's own domain, derived by code from the name. Then:
 - rivals with no surviving fact, and SSI or the prospect as a rival, are dropped; a `website` is kept only if seen in the results and matching the name;
 - a win point is dropped if it cites no valid `P` id, names a rival, holds a URL, an email address, a banned phrase or a number not in its cited profile lines, or runs past one sentence or 30 words;
 - ids are stripped from the prose.
 
-Only structural problems go back to the model (at most 2 retries): no rival survived, or a user-named rival is in neither the competitors nor the gaps. The result (verified of total, removals) is shown on every battlecard.
+Only structural problems go back to the model (at most 2 retries): no rival survived, or a user-named rival is in neither the competitors nor the gaps. The result (facts verified of total, facts removed, rivals or win points dropped) is shown on every battlecard.
 
 ## Guardrails
 | Cap | Value | Env var |
 |---|---|---|
 | Model requests per call | 8 | |
-| Searches per call | 4 | `COMPETITOR_SEARCHES_PER_RUN` |
+| Searches per run (all its calls) | 4 | `COMPETITOR_SEARCHES_PER_RUN` |
 | Check retries | 2 | |
 | Rivals, win points | 3 each | |
 | Calls per run | No limit of its own; the run's subagent caps apply (6 calls in all, 2 re-calls after `needs_input`) | `MAX_SUBAGENT_CALLS_PER_RUN`, `MAX_GAP_ROUNDS_PER_RUN` |
@@ -75,7 +75,7 @@ Runner: `uv run python -m evals.main_agent --cases 14,15,16,17` from `backend/` 
 
 **What the evals caught:**
 - **Common words in a rival's name** (fixed, tested): "data engineering teams" counted as naming "Brightlane Engineering", so the gate rejected every email in cases 15 and 16, and win points were dropped. A firm now counts as named only by its first distinctive word, and common industry words ("engineering", "data", "cloud"…) are generic.
-- **Reply length:** with a brief, a battlecard and an email, Sonnet wrote 3 sentences against the prompt's 1–2. The prompt now allows one sentence per thing saved (brief, battlecard, leads, email: at most 4) and drops "nothing was sent" (the outbox says it); case 13 then passed. M2's case 6 failed the same check (3 sentences) before this edit and wasn't re-run.
+- **Reply length:** with a brief, a battlecard and an email, Sonnet wrote 3 sentences against the prompt's 1–2. The prompt now allows one sentence per thing saved (brief, battlecard, leads, email: at most 4) and drops "nothing was sent" (the outbox says it); case 14 then passed. M2's case 6 failed the same check (3 sentences) before this edit and wasn't re-run.
 
 **Merged code (M4-T6, after M3 and Sandbox mail):** cases 6 (M2), 10 (M3), 14 and 17 pass ($0.22). Case 10 first failed its "address masked" check: the check read the stored address, which has been unmasked since M3 moved masking to every response (D-050); it now checks what leaves the backend, and the saved run passes it.
 
@@ -96,5 +96,6 @@ Runner: `uv run python -m evals.main_agent --cases 14,15,16,17` from `backend/` 
 On the live URL in a private window: click the Gymshark starter card. The brief, then the Competitor Analyst node with its searches, then a battlecard whose source links open the cited pages, then an email that opens on a win point and names no rival.
 
 ## Changelog
+- 2026-11-29: M4-T8 independent review fixes: name matching (multi-word names, capitalised single word; SSI only by its name; user-named rivals by their first identifying word, deduped); searches capped per run across calls; the check splits removed facts from dropped rivals and win points.
 - 2026-11-29: M4-T7: battlecard card and graph node; the Gymshark starter card runs the full chain; gaps are limited to rivals and win points (a live run listed "no email was drafted" while the Emailer was still to run).
 - 2026-11-29: created (M4-T1).

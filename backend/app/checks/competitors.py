@@ -35,7 +35,6 @@ GENERIC: Final = frozenset(
         "systems", "tech", "technologies", "technology", "the",
     }
 )  # fmt: skip
-SSI_NAMES: Final = ("SSI", "Strategic Systems International")
 _TOKENS = re.compile(r"[^\W_]+")
 _ID_REFS = re.compile(r"\s*[(\[][CPSW]\d+(?:\s*(?:,|;|and|&|-)\s*[CPSW]\d+)*[)\]]")
 _SENTENCE_BREAK = re.compile(r"[.!?]\s+\S")
@@ -54,14 +53,33 @@ def name_words(name: str) -> list[str]:
 
 
 def names_firm(text: str, name: str) -> bool:
-    """Whether `text` names the firm: its first identifying word ("Brightlane" for Brightlane
-    Engineering), as a whole word; a name made only of common words ("Systems Limited") counts
-    only as the whole name."""
+    """Whether `text` names the firm. The whole name always counts. Otherwise: all its
+    identifying words in order when it has several ("Future Processing", so "in the future"
+    doesn't); its one identifying word when that is the whole name ("Endava"); or, beside
+    common words, that word capitalised ("Brightlane" for Brightlane Engineering, but not "keep
+    in mind" for Software Mind)."""
     tokens = [t.lower() for t in _TOKENS.findall(name)]
+    if not tokens:
+        return False
+    if has_words(text, name):
+        return True
     distinctive = [t for t in tokens if t not in GENERIC and len(t) >= 2]
-    if distinctive:
-        return has_words(text, distinctive[0])
-    return bool(tokens) and has_words(text, name)
+    if len(distinctive) >= 2:
+        return has_words(text, " ".join(distinctive))
+    if len(distinctive) == 1:
+        word = distinctive[0]
+        if len(tokens) == 1:
+            return has_words(text, word)
+        whole_word = rf"(?<![^\W_]){re.escape(word)}(?![^\W_])"
+        return any(m.group(0)[0].isupper() for m in re.finditer(whole_word, text, re.IGNORECASE))
+    return False  # only common words: the whole name, checked above
+
+
+def is_ssi(name: str) -> bool:
+    """Whether a rival is SSI itself: "SSI" as a word, or SSI's full name."""
+    return "ssi" in {t.lower() for t in _TOKENS.findall(name)} or has_words(
+        name, "Strategic Systems International"
+    )
 
 
 def is_own_domain(domain: str, name: str) -> bool:
@@ -114,7 +132,8 @@ def check_battlecard(
 ) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
     """Returns the battlecard as shown, the check, and the structural issues that go back to
     the model (no rival survived, or a rival the user named is neither covered nor in gaps)."""
-    removed: list[dict[str, str]] = []
+    removed: list[dict[str, str]] = []  # facts
+    dropped: list[dict[str, str]] = []  # rivals and win points
     competitors: list[dict[str, Any]] = []
     total = 0
     seen_domains = {source.domain for source in sources.values()}
@@ -122,8 +141,8 @@ def check_battlecard(
         name = rival.name.strip()
         if not name or len(competitors) >= MAX_RIVALS:
             continue
-        if any(_same_firm(name, ssi) for ssi in SSI_NAMES) or _same_firm(name, prospect):
-            removed.append({"id": name, "reason": "is SSI or the prospect, not a competitor"})
+        if is_ssi(name) or _same_firm(name, prospect):
+            dropped.append({"id": name, "reason": "is SSI or the prospect, not a competitor"})
             continue
         facts: list[dict[str, Any]] = []
         for fact in rival.facts[:MAX_FACTS]:
@@ -142,7 +161,7 @@ def check_battlecard(
                 }
             )
         if not facts:
-            removed.append({"id": name, "reason": "no fact passed the check"})
+            dropped.append({"id": name, "reason": "no fact passed the check"})
             continue
         website = None
         if rival.website:
@@ -165,7 +184,7 @@ def check_battlecard(
         ]
         problem = _win_point_problem(text, basis, rival_names)
         if problem:
-            removed.append({"id": point.id, "reason": problem})
+            dropped.append({"id": point.id, "reason": problem})
             continue
         win_points.append(
             {
@@ -199,5 +218,6 @@ def check_battlecard(
         "verified": sum(len(c["facts"]) for c in competitors),
         "total": total,
         "removed": removed,
+        "dropped": dropped,
     }
     return shown, check, issues

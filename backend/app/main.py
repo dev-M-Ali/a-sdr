@@ -109,7 +109,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             subagent_model(
                 settings.model_competitor_analyst, settings, client=build_client(settings)
             ),
-            searches_per_call=settings.competitor_searches_per_run,
+            searches_per_run=settings.competitor_searches_per_run,
         ),
     )
     limits = Limits(

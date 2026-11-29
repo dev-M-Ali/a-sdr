@@ -2,6 +2,8 @@
 
 **Status:** approved by the owner on 2026-11-29 (the searches-per-day choice deferred). Reviewed (changes at the end). Brainstormed with the owner on 2026-11-29; the design section is the spec (workflow §2), in one file, as in M1–M3. Built **in parallel with M3** (D-060).
 
+**Decision IDs:** this plan's D-060…D-063 were folded into existing decisions when M3 merged (owner: edit in place): D-060 → D-023 and D-003, D-061 and D-062 → D-053, D-063 → D-049.
+
 ## TL;DR
 
 **Goal:** the third subagent. One message such as "Research Gymshark, show who SSI competes with for their software work, and email their rep leading with our edge" runs: the main agent researches and saves the brief, then hands the prospect to the **Competitor Analyst**, which:
@@ -52,7 +54,7 @@ User message (a prospect; optionally rival firms; optionally "and email them")
 | When | Action |
 |---|---|
 | With this plan | Approve D-060…D-063 and the changed starter card (UI) |
-| Later (deferred by the owner, 2026-11-29) | **Searches per day for the merged app.** A run using every agent can reach 11 searches (main 4, Lead Finder 3, analyst 4); at `RUNS_PER_DAY` 25 that is 275, against `SEARCHES_PER_DAY` 120. Options: (a) another Tavily key and `SEARCHES_PER_DAY` ≈ 300; (b) lower `RUNS_PER_DAY` to about 10–15; (c) keep both and accept that late runs' searches are refused (they degrade to "not found", never a crash). Until the owner decides, `SEARCHES_PER_DAY` stays 120 |
+| Later (deferred by the owner, 2026-11-29) | **Searches per day for the merged app.** A run using every agent can reach 11 searches (main 4, Lead Finder 3, analyst 4); at `RUNS_PER_DAY` 15 that is 165, against `SEARCHES_PER_DAY` 120. Options: (a) another Tavily key and `SEARCHES_PER_DAY` ≈ 300; (b) lower `RUNS_PER_DAY` to about 10–15; (c) keep both and accept that late runs' searches are refused (they degrade to "not found", never a crash). Until the owner decides, `SEARCHES_PER_DAY` stays 120 |
 | T5 | Only if Haiku fails the evals: approve the analyst on Sonnet (about 3× its cost per call) |
 | Before T6 | Merge M3 to `main` (D-060) |
 | T8, T11 | Open the PR when asked (O-27) |

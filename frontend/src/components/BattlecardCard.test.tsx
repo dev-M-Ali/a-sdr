@@ -45,7 +45,12 @@ const card = (url: string): Battlecard => ({
     { id: 'W1', text: 'SSI ships IoT and AI together.', basis: ['Smart Pods: an IoT product line'] },
   ],
   gaps: ['No pricing found'],
-  check: { verified: 2, total: 3, removed: [{ id: 'C3', reason: 'quote not in source' }] },
+  check: {
+    verified: 2,
+    total: 3,
+    removed: [{ id: 'C3', reason: 'quote not in source' }],
+    dropped: [{ id: 'W2', reason: 'names a competitor' }],
+  },
 })
 
 describe('BattlecardCard', () => {
@@ -66,7 +71,11 @@ describe('BattlecardCard', () => {
     expect(screen.getByText("Based on SSI's public profile")).toBeTruthy()
     expect(screen.getByText('Smart Pods: an IoT product line')).toBeTruthy()
     expect(screen.getByText('No pricing found')).toBeTruthy()
-    expect(screen.getByText(/2 of 3 facts verified · 1 removed \(quote not in source\)/)).toBeTruthy()
+    expect(
+      screen.getByText(
+        /2 of 3 facts verified · 1 removed \(quote not in source\) · 1 rival or win point dropped/,
+      ),
+    ).toBeTruthy()
   })
 
   it('never links a non-web source', () => {

@@ -44,7 +44,7 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-18 | Confirm the registration email is the one used to submit | action | M9 | todo | Required by the portal |
 | O-22 | Make the GitHub repo public, right before submitting; check it opens in a private window | action | M9 | todo | D-028 |
 | O-23 | Optional: a git `pre-push` hook that runs the secret scan, so "before every push" (D-029) doesn't rely on memory. It is persistent config, so the owner decides and installs it; Claude can write the hook file | decision | nothing | todo | Suggested by the M0 code review |
-| O-40 | Searches per day for the merged app: a run using every agent can reach 11 searches (main 4, Lead Finder 3, Competitor Analyst 4), so 25 runs need ~275 against `SEARCHES_PER_DAY` 120. Options: another Tavily key and ~300; `RUNS_PER_DAY` ~10–15; or accept refused late searches ("not found", never a crash) | decision | nothing hard (refused searches degrade) | todo | Deferred by the owner (2026-11-29); `SEARCHES_PER_DAY` stays 120 meanwhile. [M4 plan](plans/2026-11-29-m4-competitor-analyst.md#owner-actions) |
+| O-40 | Searches per day for the merged app: a run using every agent can reach 11 searches (main 4, Lead Finder 3, Competitor Analyst 4), so 15 runs need ~165 against `SEARCHES_PER_DAY` 120. Options: another Tavily key and ~300; `RUNS_PER_DAY` ~10–15; or accept refused late searches ("not found", never a crash) | decision | nothing hard (refused searches degrade) | todo | Deferred by the owner (2026-11-29); `SEARCHES_PER_DAY` stays 120 meanwhile. [M4 plan](plans/2026-11-29-m4-competitor-analyst.md#owner-actions) |
 
 ## Milestones
 

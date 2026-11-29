@@ -3,7 +3,7 @@
 from typing import Any
 
 from app.agents.battlecard import CompetitorAnalysis
-from app.checks.competitors import check_battlecard, is_own_domain, names_firm
+from app.checks.competitors import check_battlecard, is_own_domain, is_ssi, names_firm
 from app.tools.web_search import Source
 
 
@@ -73,7 +73,7 @@ def check(c: CompetitorAnalysis, named: list[str] | None = None) -> Any:
 def test_a_good_battlecard_passes() -> None:
     shown, result, issues = check(card())
     assert issues == []
-    assert result == {"verified": 1, "total": 1, "removed": []}
+    assert result == {"verified": 1, "total": 1, "removed": [], "dropped": []}
     rival = shown["competitors"][0]
     assert rival["name"] == "Endava" and rival["origin"] == "found"
     assert rival["website"] == "endava.com"
@@ -150,8 +150,8 @@ def test_misquotes_and_unknown_sources_are_removed() -> None:
     assert reasons == {
         "C1": "quote not found in the source",
         "C2": "cites a source this run didn't find",
-        "Endava": "no fact passed the check",
     }
+    assert result["dropped"] == [{"id": "Endava", "reason": "no fact passed the check"}]
     assert issues and "No competitor" in issues[0]
 
 
@@ -169,7 +169,7 @@ def test_ssi_and_the_prospect_are_never_rivals() -> None:
     )
     shown, result, _ = check(c)
     assert [r["name"] for r in shown["competitors"]] == ["Endava"]
-    assert [r["id"] for r in result["removed"]] == [
+    assert [r["id"] for r in result["dropped"]] == [
         "Strategic Systems International",
         "Gymshark Ltd",
     ]
@@ -185,7 +185,7 @@ def test_win_points_must_cite_the_profile_and_pass_the_text_rules() -> None:
         {"id": "W5", "text": "Smart Pods help. They start fast.", "ssi_basis": [P3]},
     ]
     shown, result, _ = check(card(win_points=[*bad, good]))
-    reasons = [r["reason"] for r in result["removed"]]
+    reasons = [r["reason"] for r in result["dropped"]]
     assert reasons == [
         "cites no SSI profile line",
         "names a competitor",
@@ -233,3 +233,20 @@ def test_a_common_word_in_a_rivals_name_doesnt_count_as_naming_it() -> None:
     # A name made only of common words counts only as the whole name.
     assert not names_firm("Our systems are limited to", "Systems Limited")
     assert names_firm("Systems Limited won a deal", "Systems Limited")
+
+
+def test_a_firm_named_with_everyday_words_is_named_only_by_its_name() -> None:
+    # Independent review (M4-T8): first-word matching read "in the future" as naming Future
+    # Processing and "keep in mind" as naming Software Mind, so good emails failed the gate.
+    assert not names_firm("Plan for the future of your platform", "Future Processing")
+    assert names_firm("Unlike Future Processing, SSI ...", "Future Processing")
+    assert not names_firm("Keep in mind that SSI ...", "Software Mind")
+    assert names_firm("Mind and SSI both offer pods", "Software Mind")
+    assert names_firm("Software Mind won a deal", "Software Mind")
+    assert names_firm("endava won a deal", "Endava")
+
+
+def test_only_ssi_itself_is_dropped_as_ssi() -> None:
+    assert is_ssi("SSI")
+    assert is_ssi("Strategic Systems International")
+    assert not is_ssi("Strategic Consulting Group")

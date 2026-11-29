@@ -632,7 +632,7 @@ async def _seed_earlier_battlecard(db: FakeDatabase, chat: UUID) -> None:
         ],
         "named": [],
         "gaps": [],
-        "check": {"verified": 1, "total": 1, "removed": []},
+        "check": {"verified": 1, "total": 1, "removed": [], "dropped": []},
     }
     run = await db.create_run(chat, timeout_s=240)
     earlier: list[tuple[str, dict[str, Any]]] = [
@@ -732,7 +732,7 @@ async def main(case_ids: list[int], max_spend: float, repeat: int = 1) -> int:
     emailer = RecordingEmailer(subagent_model(settings.model_emailer, settings, client=client))
     analyst = CompetitorAnalyst(
         subagent_model(settings.model_competitor_analyst, settings, client=client),
-        searches_per_call=settings.competitor_searches_per_run,
+        searches_per_run=settings.competitor_searches_per_run,
     )
     lead_model = subagent_model(settings.model_lead_finder, settings, client=client)
     real_leads = None

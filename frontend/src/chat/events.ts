@@ -99,7 +99,8 @@ export interface Battlecard {
   competitors: Competitor[]
   win_points: WinPoint[]
   gaps: string[]
-  check: SourceCheck
+  /** `removed` counts facts only; rivals and win points the check left out are `dropped`. */
+  check: SourceCheck & { dropped?: { id: string; reason: string }[] }
 }
 
 export type HandoffStatus = 'working' | 'ok' | 'needs_input' | 'failed'
