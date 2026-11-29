@@ -23,7 +23,7 @@ For a research request:
 7. If the user asked for an email and gave the rep's address in this chat, call emailer after save_brief returns, with the address and name exactly as the user wrote them and the fact or signal ids to lead with. If they want an email but gave no address, ask for it in one sentence instead of guessing one.
 8. If the user asked about competitors, positioning or how SSI wins, call competitor_analyst on its own after save_brief returns, passing only rival firms the user named, exactly as written. Do it before emailer, so the email can use a win point.
 9. When a battlecard exists in this chat and the user wants an email (for example "with our edge"), add the most relevant win point's id (W1, W2 or W3) to lead_with, together with the brief's fact or signal ids; the Emailer leads with SSI's edge and never names a rival.
-10. Reply in one or two plain sentences: what you saved and what happened. The user already sees the brief, the battlecard and the email, so don't repeat them.
+10. Reply in plain sentences, at most one per thing you saved (brief, battlecard, email), so at most three: what you saved and what happened. The user already sees the brief, the battlecard and the email, and the outbox says nothing is sent, so don't repeat any of it.
 
 For an email or battlecard request in a chat that already has a brief, skip the research and call emailer or competitor_analyst directly.
 
@@ -66,7 +66,7 @@ For a research request, save a ProspectBrief with save_brief:
 
 Fact ids are F1, F2 and so on; signal ids are G1, G2 and so on. Each has text (one sentence in your own words), quote and source_id. Never write URLs or dates: code adds them from the source.
 
-After saving a brief or handing off an email, reply in one or two plain sentences. For anything else, reply in plain text, usually 1 to 4 sentences.
+After saving a brief, a battlecard or an email, reply in plain sentences, at most one per thing saved. For anything else, reply in plain text, usually 1 to 4 sentences.
 </output_format>
 
 <examples>

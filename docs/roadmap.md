@@ -2,7 +2,7 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M4 doing on branch `M4-competitor-analyst`, in parallel with M3 (D-060; [2026-11-29-m4-competitor-analyst](plans/2026-11-29-m4-competitor-analyst.md)): T1–T4 done; T5 eval cases 13–16 written, live run waits for `.env.local` in this worktree.
+**NOW:** M4 doing on branch `M4-competitor-analyst`, in parallel with M3 (D-060; [2026-11-29-m4-competitor-analyst](plans/2026-11-29-m4-competitor-analyst.md)): T1–T5 done (evals 13–16 pass, $0.45). T6 waits for M3 on `main`.
 **NEXT:** M4-T2…T5 (groundwork, Competitor Analyst, Emailer win points, evals); then M4-T6 merges `origin/main` once M3 is on it. Carry-overs: delete test chats before submission (M9).
 **WAITING ON OWNER:** O-16 (organizer questions).
 
@@ -92,7 +92,7 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M4-T2 | Shared groundwork (copied from M3) | [Plan](plans/2026-11-29-m4-competitor-analyst.md#shared-groundwork-copied-from-m3-not-rebuilt) | T1 | backend/app/checks/, backend/app/agents/ | M4 | done |
 | M4-T3 | Competitor Analyst + check | [Plan](plans/2026-11-29-m4-competitor-analyst.md#competitor-analyst-appagentscompetitor_analystpy-docsagentscompetitor-analystmd) | T2 | backend/app/agents/, backend/app/checks/, backend/app/config.py | M4 | done |
 | M4-T4 | Emailer + main agent edits | [Plan](plans/2026-11-29-m4-competitor-analyst.md#emailer-change-emailermd-d-063) | T3 | backend/app/agents/, backend/app/checks/, backend/app/runs.py, backend/app/db.py | M4 | done |
-| M4-T5 | Evals + cost | [Plan](plans/2026-11-29-m4-competitor-analyst.md#testing-and-evals) | T4 | backend/evals/, docs/agents/ | M4 | doing |
+| M4-T5 | Evals + cost | [Plan](plans/2026-11-29-m4-competitor-analyst.md#testing-and-evals) | T4 | backend/evals/, docs/agents/ | M4 | done |
 | M4-T6 | Merge `origin/main` (after M3) | [Plan](plans/2026-11-29-m4-competitor-analyst.md#tasks) | T5, M3 on `main` | any | M4 | todo |
 | M4-T7 | UI | [Plan](plans/2026-11-29-m4-competitor-analyst.md#ui-uimd-built-after-m3-is-merged-in) | T6 | frontend/ | M4 | todo |
 | M4-T8 | Ship 4a | [Plan](plans/2026-11-29-m4-competitor-analyst.md#tasks) | T7 | any | M4 | todo |

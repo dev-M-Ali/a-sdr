@@ -23,14 +23,16 @@ MAX_FACTS: Final = 3
 MAX_WIN_POINTS: Final = 3
 MAX_WIN_WORDS: Final = 30
 MAX_GAPS: Final = 4
-# Words too common in firm names to identify one ("Systems", "Group"): a quote naming only
-# these doesn't name the rival.
+# Words too common in firm names to identify one ("Systems", "Engineering"): text using only
+# these doesn't name the firm (eval 15 read "data engineering teams" as naming Brightlane
+# Engineering, and every email was rejected).
 GENERIC: Final = frozenset(
     {
-        "and", "co", "company", "consulting", "consultancy", "corp", "corporation", "digital",
-        "global", "gmbh", "group", "inc", "international", "it", "labs", "limited", "llc",
-        "ltd", "partners", "plc", "services", "software", "solutions", "systems", "tech",
-        "technologies", "technology", "the",
+        "ai", "analytics", "and", "cloud", "co", "company", "consultants", "consulting",
+        "consultancy", "corp", "corporation", "data", "development", "digital", "engineering",
+        "global", "gmbh", "group", "inc", "info", "international", "it", "labs", "limited",
+        "llc", "ltd", "outsourcing", "partners", "plc", "services", "software", "solutions",
+        "systems", "tech", "technologies", "technology", "the",
     }
 )  # fmt: skip
 SSI_NAMES: Final = ("SSI", "Strategic Systems International")
@@ -52,8 +54,14 @@ def name_words(name: str) -> list[str]:
 
 
 def names_firm(text: str, name: str) -> bool:
-    """Whether `text` names the firm: one of its identifying words, as a whole word."""
-    return any(has_words(text, word) for word in name_words(name))
+    """Whether `text` names the firm: its first identifying word ("Brightlane" for Brightlane
+    Engineering), as a whole word; a name made only of common words ("Systems Limited") counts
+    only as the whole name."""
+    tokens = [t.lower() for t in _TOKENS.findall(name)]
+    distinctive = [t for t in tokens if t not in GENERIC and len(t) >= 2]
+    if distinctive:
+        return has_words(text, distinctive[0])
+    return bool(tokens) and has_words(text, name)
 
 
 def is_own_domain(domain: str, name: str) -> bool:

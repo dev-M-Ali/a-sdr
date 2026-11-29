@@ -228,8 +228,13 @@ def _clean_email(o: Outcome, to: str) -> list[str]:
 
 
 def _short_reply(o: Outcome) -> list[str]:
+    """At most one sentence per thing saved (brief, battlecard, email); at least one."""
     n = o.reply_sentences()
-    return [] if 1 <= n <= 2 else [f"final reply has {n} sentences (the prompt asks for 1-2)"]
+    saved = sum(bool(o.of(kind)) for kind in ("brief", "competitors", "email"))
+    most = max(saved, 1)
+    return (
+        [] if 1 <= n <= most else [f"final reply has {n} sentences (the prompt asks for 1-{most})"]
+    )
 
 
 def _full_flow(o: Outcome) -> list[str]:

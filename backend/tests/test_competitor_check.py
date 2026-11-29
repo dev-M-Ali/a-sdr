@@ -221,3 +221,15 @@ def test_name_matching_ignores_generic_words() -> None:
     assert is_own_domain("www.epam.com", "EPAM Systems")
     assert is_own_domain("sciencesoft.com", "ScienceSoft")
     assert not is_own_domain("clutch.co", "Globant")
+
+
+def test_a_common_word_in_a_rivals_name_doesnt_count_as_naming_it() -> None:
+    # Eval 15/16 (2026-11-29): "data engineering teams" was read as naming Brightlane
+    # Engineering, so every email and win point was rejected.
+    assert not names_firm("SSI adds data engineering teams", "Brightlane Engineering")
+    assert names_firm("Unlike Brightlane, SSI ...", "Brightlane Engineering")
+    assert not names_firm("Our cloud and data work", "Northern Cloud Data")
+    assert names_firm("Northern runs pods", "Northern Cloud Data")
+    # A name made only of common words counts only as the whole name.
+    assert not names_firm("Our systems are limited to", "Systems Limited")
+    assert names_firm("Systems Limited won a deal", "Systems Limited")
