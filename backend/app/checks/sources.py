@@ -164,6 +164,13 @@ def check_brief(
     return shown_brief, check
 
 
+def _company_key(company: str) -> str | None:
+    """The word a source about the company must contain: its name's first word ("Gymshark" for
+    Gymshark Ltd, "Dick's" for Dick's Sporting Goods). None for a name too short to test."""
+    words = [w for w in company.split() if w.lower() != "the"]
+    return words[0] if words and len(words[0]) >= 3 else None
+
+
 def _next_number(items: list[dict[str, Any]]) -> int:
     numbers = [int(m.group(1)) for item in items if (m := _ITEM_NUMBER.match(str(item["id"])))]
     return max(numbers, default=0) + 1
@@ -181,6 +188,8 @@ def merge_brief(
     items' ids and notes on what was not added. New items are numbered after the brief's own
     and marked `new`; fit and angle stay as researched. Existing items are never changed."""
     notes: list[str] = []
+    company = str(brief.get("company", ""))
+    key = _company_key(company)
     about = [{k: v for k, v in item.items() if k != "new"} for item in brief.get("about", [])]
     signals = [{k: v for k, v in item.items() if k != "new"} for item in brief.get("signals", [])]
     new_about, removed = check_items(update.about, sources, signals=False)
@@ -194,6 +203,11 @@ def merge_brief(
     ):
         number = _next_number(items)
         for item in new_items:
+            source = sources[item["source"]["id"]]
+            # Only this company's brief: a search on another company must not leak into it.
+            if key and not has_words(f"{source.title}\n{source.text}", key):
+                removed.append({"id": item["id"], "reason": f"its source doesn't name {company}"})
+                continue
             if len(items) >= cap:
                 removed.append({"id": item["id"], "reason": "the brief is full"})
                 continue
@@ -213,7 +227,7 @@ def merge_brief(
                 "website not added: no search result in this run is hosted on "
                 f"{domain_of(update.website) or update.website}"
             )
-        elif not names_company(checked, str(brief.get("company", ""))):
+        elif len(checked.split(".")[0]) < 3 or not names_company(checked, company):
             notes.append(f"website not added: {checked} doesn't match the company's name")
         else:
             website = checked
@@ -242,5 +256,5 @@ def merge_brief(
         "total": prior["total"] + len(update.about) + len(update.signals),
         "removed": [*prior["removed"], *removed],
     }
-    notes += [f"{item['id']} not added: {item['reason']}" for item in removed]
+    notes += [f"your {item['id']} not added: {item['reason']}" for item in removed]
     return merged, check, added, notes

@@ -95,7 +95,8 @@ class MainDeps:
     brief_check: dict[str, Any] | None = None  # that brief's source check
     brief_saved: bool = False
     brief_updated: bool = False  # update_brief added to the chat's brief in this run
-    updates: int = 0
+    updates: int = 0  # update_brief calls that ran (added something or not)
+    website_asked: bool = False  # lead_finder asked for the website to be found first
     battlecard: dict[str, Any] | None = None  # the chat's latest battlecard (this run's, saved)
     leads: list[dict[str, Any]] | None = None  # the chat's latest verified leads (this run's)
     emails: list[dict[str, Any]] = field(default_factory=list)  # the chat's sent emails (M5)
@@ -175,14 +176,15 @@ async def plan_update(ctx: RunContext[MainDeps], steps: list[PlanStep]) -> str:
 
 
 NOT_SAVED: Final = (
-    "Not handed off: save or update this chat's brief first (save_brief for new research, "
-    "update_brief to add to it), on its own,"
+    "Not handed off: add this run's findings to the brief first (update_brief for this chat's "
+    "company, save_brief only to research a different company), on its own,"
 )
 
 
 def _unsaved_research(deps: MainDeps) -> bool:
-    """This run searched, but its findings aren't in the brief yet."""
-    return bool(deps.searches) and not (deps.brief_saved or deps.brief_updated)
+    """This run searched, but hasn't saved a brief or tried to update the chat's brief. A tried
+    update counts: its search may simply have found nothing to add."""
+    return bool(deps.searches) and not (deps.brief_saved or deps.brief_updated or deps.updates)
 
 
 def _sibling(ctx: RunContext[MainDeps], tool_name: str) -> bool:
@@ -369,13 +371,17 @@ async def lead_finder(ctx: RunContext[MainDeps]) -> str:
     ):
         return f"{NOT_SAVED} then call lead_finder on its own."
     if (
-        deps.brief is not None
+        not deps.website_asked
+        and deps.brief is not None
         and (deps.brief.get("fit") or {}).get("verdict") in QUALIFIED_FITS
         and find_domain(deps.brief, [deps.latest_user_text]) is None
         and deps.search is not None
+        and deps.searches < deps.search.max_per_run
         and deps.updates < UPDATES_PER_RUN
     ):
         # Without a website the Lead Finder can't look anyone up: keep its one call for later.
+        # Asked once per run: if search doesn't find the site, the next call asks the user.
+        deps.website_asked = True
         return (
             f"Not handed off: {deps.brief.get('company') or 'the company'}'s brief has no "
             "website. Search for its official site, add it with update_brief, then call "

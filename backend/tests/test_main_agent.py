@@ -492,7 +492,7 @@ async def test_an_updated_brief_lets_the_handoffs_run_after_a_search() -> None:
     )
     result = await build_main_agent(model).run("Let's reach out", deps=run_deps)
     returns = returns_of(result.all_messages())
-    assert returns["f1"].startswith("Not handed off: save or update this chat's brief first")
+    assert returns["f1"].startswith("Not handed off: add this run's findings to the brief first")
     assert calls == ["example.com"]
 
 
@@ -516,6 +516,52 @@ async def test_lead_finder_keeps_its_call_until_the_brief_has_a_website() -> Non
     returned = returns_of(result.all_messages())["f1"]
     assert "has no website" in returned and "update_brief" in returned
     assert calls == [] and not run_deps.lead_finder_called
+
+
+@pytest.mark.anyio
+async def test_a_search_that_finds_no_website_ends_in_the_lead_finders_question() -> None:
+    """Review IMP-5: a failed update must not leave the handoffs blocked, and the website is
+    asked for once, so the next call reaches the Lead Finder (which asks the user)."""
+    calls: list[str] = []
+
+    async def fake_finder(ctx: MainDeps, *, call_id: str) -> HandoffResult:
+        calls.append(call_id)
+        return HandoffResult(status="needs_input", summary="No lookup")
+
+    run_deps = follow_up_deps(Recorder())  # this run has searched
+    run_deps.search = make_search()
+    run_deps.lead_finder = fake_finder  # type: ignore[assignment]
+    model = scripted(
+        ModelResponse(parts=[update_call(website="other.com")]),  # not in the results
+        ModelResponse(parts=[ToolCallPart(LEAD_FINDER_TOOL, {}, tool_call_id="f1")]),
+        ModelResponse(parts=[ToolCallPart(LEAD_FINDER_TOOL, {}, tool_call_id="f2")]),
+        ModelResponse(parts=[TextPart("What's their website?")]),
+    )
+    result = await build_main_agent(model).run("Let's reach out", deps=run_deps)
+    returns = returns_of(result.all_messages())
+    assert returns["u1"].startswith("Nothing added")
+    assert "has no website" in returns["f1"]
+    assert calls == ["f2"]
+
+
+@pytest.mark.anyio
+async def test_no_website_request_once_the_runs_searches_are_used_up() -> None:
+    calls: list[str] = []
+
+    async def fake_finder(ctx: MainDeps, *, call_id: str) -> HandoffResult:
+        calls.append(call_id)
+        return HandoffResult(status="needs_input", summary="No lookup")
+
+    run_deps = follow_up_deps(Recorder())
+    run_deps.search = make_search(per_run=4)
+    run_deps.searches, run_deps.brief_saved = 4, True  # a research run that used every search
+    run_deps.lead_finder = fake_finder  # type: ignore[assignment]
+    model = scripted(
+        ModelResponse(parts=[ToolCallPart(LEAD_FINDER_TOOL, {}, tool_call_id="f1")]),
+        ModelResponse(parts=[TextPart("What's their website?")]),
+    )
+    await build_main_agent(model).run("Research Example Co and reach out", deps=run_deps)
+    assert calls == ["f1"]
 
 
 @pytest.mark.anyio

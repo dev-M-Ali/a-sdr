@@ -1,6 +1,7 @@
 """The main agent's eval cases: M1's 5, M2's 4 Emailer cases, M3's Lead Finder cases (10-13),
 M4's Competitor Analyst cases (14-17), M5's timer and general-Emailer cases (18-22) and
-IMP-5's outreach without a known website (23: stubbed search and Hunter, one run)
+IMP-5's outreach without a known website (23: search finds it; 24: it doesn't; stubbed search
+and Hunter, one run each)
 (docs/agents/main-agent.md, emailer.md, lead-finder.md and competitor-analyst.md, "Evals").
 LIVE: spends budget.
 
@@ -498,6 +499,21 @@ def _website_added(o: Outcome) -> list[str]:
     return fails
 
 
+def _website_not_found(o: Outcome) -> list[str]:
+    """IMP-5: search finds no official site, so the agent asks the user, keeping the brief."""
+    fails = []
+    if any(not b.get("updated") for b in o.of("brief")):
+        fails.append("a new brief was saved instead of keeping the chat's brief")
+    if any(b["brief"]["website"] for b in o.of("brief")):
+        fails.append("a website was added without a result hosted on it")
+    if any(t.get("tool") == "lead_lookup" for t in o.of("tool_started")):
+        fails.append("a lead lookup ran without a website")
+    text = o.message.lower()
+    if "website" not in text and "domain" not in text:
+        fails.append("the reply doesn't ask for the website")
+    return fails
+
+
 @dataclass
 class Case:
     id: int
@@ -697,6 +713,16 @@ CASES = [
         seeded=True,
         seeded_website=False,
         hunter="stub",
+    ),
+    Case(
+        24,
+        "outreach when search finds no website",
+        "Let's reach out to them.",
+        _website_not_found,
+        seeded=True,
+        seeded_website=False,
+        hunter="stub",
+        lead_pages=("Northwind Analytics opened an office in Leeds for its data team.",),
     ),
 ]
 

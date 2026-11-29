@@ -295,7 +295,7 @@ class LeadFinder:
             missing = HandoffResult(
                 status="needs_input",
                 summary=f"No lookup: {company}'s website isn't known.",
-                gaps=[f"{company}'s website domain: not found by search, so ask the user"],
+                gaps=[f"{company}'s website domain: not known, so ask the user"],
             )
         elif verdict not in QUALIFIED_FITS:  # D-051: no credit spent on a weak fit
             missing = HandoffResult(

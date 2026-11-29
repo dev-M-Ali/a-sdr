@@ -287,7 +287,7 @@ def test_merge_removes_unchecked_items_and_counts_them() -> None:
     assert added == [] and merged["about"] == shown["about"]
     assert merged_check["total"] == check["total"] + 1
     assert merged_check["removed"][-1] == {"id": "F1", "reason": "quote not found in the source"}
-    assert notes == ["F1 not added: quote not found in the source"]
+    assert notes == ["your F1 not added: quote not found in the source"]
 
 
 def test_merge_clears_the_earlier_new_marks_and_caps_the_facts() -> None:
@@ -297,7 +297,7 @@ def test_merge_clears_the_earlier_new_marks_and_caps_the_facts() -> None:
     assert len(merged["about"]) == MAX_ABOUT
     assert added == [f"F{n}" for n in range(3, MAX_ABOUT + 1)]
     assert [f.get("new", False) for f in merged["about"][:2]] == [False, False]
-    assert notes[-1] == "F1 not added: the brief is full"
+    assert notes[-1] == "your F1 not added: the brief is full"
 
 
 def test_merge_adds_a_website_only_from_this_runs_results_and_the_companys_name() -> None:
@@ -334,6 +334,37 @@ def test_merge_resolves_and_adds_gaps() -> None:
         LATER,
     )
     assert merged["gaps"] == ["Tech stack", "Headcount not found"]
+
+
+def test_merge_keeps_only_items_whose_source_names_the_company() -> None:
+    other = Source(
+        id="S3",
+        title="Rival Inc results",
+        url="https://news.example.net/rival",
+        domain="news.example.net",
+        published=None,
+        text="Rival Inc reported revenue of 80 million euros in 2025.",
+    )
+    shown, check = saved()
+    merged, _, added, notes = merge_brief(
+        shown, check, update(about=[{**REVENUE, "source_id": "S3"}]), {**LATER, "S3": other}
+    )
+    assert added == [] and merged["about"] == shown["about"]
+    assert notes == ["your F1 not added: its source doesn't name Example Co"]
+
+
+def test_merge_refuses_a_bare_two_letter_label_as_the_website() -> None:
+    uk = Source(
+        id="S1",
+        title="Cooper Co",
+        url="https://news.co.uk/cooper",
+        domain="news.co.uk",
+        published=None,
+        text="Cooper Co opened a store.",
+    )
+    shown, check = saved(company="Cooper Co", website=None)
+    merged, _, _, notes = merge_brief(shown, check, update(website="co.uk"), {"S1": uk})
+    assert merged["website"] is None and "doesn't match" in notes[0]
 
 
 def test_merge_without_a_prior_check_counts_the_brief_as_verified() -> None:

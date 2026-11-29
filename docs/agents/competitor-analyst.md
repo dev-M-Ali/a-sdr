@@ -19,7 +19,7 @@ Generated with `/anthropic-skills:prompt-engineer` in M4-T3: `backend/app/agents
 
 ## Interface
 - **Called by:** the main agent, through its `competitor_analyst(rivals)` tool, via the handoff helper ([README](README.md#handoff-pattern)).
-  - It may be called again in the same run, within the run's subagent caps (owner's call, 2026-11-29); each call saves a new battlecard, and the latest one counts. Refused beside `save_brief`, `update_brief`, a search, `emailer` or `lead_finder` in the same response, and after a search until this run saves or updates the brief (D-056).
+  - It may be called again in the same run, within the run's subagent caps (owner's call, 2026-11-29); each call saves a new battlecard, and the latest one counts. Refused beside `save_brief`, `update_brief`, a search, `emailer` or `lead_finder` in the same response, and after a search until the run saves a brief or calls `update_brief` (D-056).
   - Withdrawn below 90 s left in the run.
 - **Input (job, from the main agent):** `rivals` (optional, ≤ 3): rival firms exactly as the user wrote them. Code keeps a name only if it, or its first word, appears as a whole word in a user message of this chat.
 - **Code checks before running** (a failure is `needs_input`): the chat has a brief; its fit verdict isn't `insufficient_evidence`.
