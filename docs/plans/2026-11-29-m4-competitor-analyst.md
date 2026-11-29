@@ -312,3 +312,8 @@ Roadmap (tasks, owner queue); decisions (D-060…D-063; D-003, D-023 and D-049 a
 
 **Not applied:**
 - **A fourth starter card on a new company:** replacing the Gymshark card avoids vetting a new company against SSI's client list, and keeps three cards.
+
+## Changes after approval (owner, 2026-11-29)
+
+- **`competitor_analyst` may be called again in the same run** (the "one call per run" rule above is dropped). The run's subagent caps still bound it: 6 subagent calls in all, 2 re-calls after `needs_input`. Each call saves a new battlecard; the latest one counts.
+- **`RUN_TIMEOUT_S` default 180 → 300 s**, for longer chains. Tools are still withdrawn below 60 s left (the analyst below 90 s). T6 keeps 300 s unless the owner changes it.

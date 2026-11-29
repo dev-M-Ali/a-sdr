@@ -279,7 +279,7 @@ def responses(
 
 
 @pytest.mark.anyio
-async def test_the_tool_waits_for_the_brief_runs_once_and_lists_win_points() -> None:
+async def test_the_tool_waits_for_the_brief_can_run_again_and_lists_win_points() -> None:
     calls.clear()
     brief: dict[str, Any] = {
         "company": "Example Co",
@@ -293,14 +293,13 @@ async def test_the_tool_waits_for_the_brief_runs_once_and_lists_win_points() -> 
     model = responses(
         [ToolCallPart(BRIEF_TOOL, {"brief": brief}), ToolCallPart(ANALYST_TOOL, {})],  # refused
         [ToolCallPart(ANALYST_TOOL, {"rivals": ["Endava"]})],
-        [ToolCallPart(ANALYST_TOOL, {})],  # a second call this run
+        [ToolCallPart(ANALYST_TOOL, {})],  # a second call this run runs again (owner's call)
     )
     await build_main_agent(model).run("Who competes with Endava for Example Co?", deps=main_deps())
     returned: list[str] = model.returned  # type: ignore[attr-defined]
-    assert calls == [["Endava"]]
+    assert calls == [["Endava"], []]
     assert any("Not handed off" in text for text in returned)
     assert any("win points: W1 Smart Pods add a team." in text for text in returned)
-    assert any(text.startswith("Already done in this run.") for text in returned)
 
 
 @pytest.mark.anyio

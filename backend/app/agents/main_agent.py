@@ -65,7 +65,6 @@ class MainDeps:
     brief: dict[str, Any] | None = None  # the chat's latest checked brief (this run's, once saved)
     brief_saved: bool = False
     battlecard: dict[str, Any] | None = None  # the chat's latest battlecard (this run's, saved)
-    analyst_called: bool = False
     sources: dict[str, Source] = field(default_factory=dict)
     plan: list[dict[str, str]] = field(default_factory=list)  # the last plan shown
     searches: int = 0
@@ -230,8 +229,6 @@ async def competitor_analyst(ctx: RunContext[MainDeps], rivals: list[str] | None
     deps = ctx.deps
     if deps.competitor_analyst is None:  # not offered then, so only a stray call gets here
         return "The Competitor Analyst isn't available right now. Tell the user."
-    if deps.analyst_called:
-        return "Already done in this run." + _win_points_note(deps.battlecard)
     if (
         _sibling(ctx, BRIEF_TOOL)
         or _sibling(ctx, SEARCH_TOOL)
@@ -242,7 +239,6 @@ async def competitor_analyst(ctx: RunContext[MainDeps], rivals: list[str] | None
             "Not handed off: save this run's brief with save_brief first, on its own, then call "
             "competitor_analyst on its own."
         )
-    deps.analyst_called = True
     result = await deps.competitor_analyst(
         deps, rivals or [], call_id=ctx.tool_call_id or ANALYST_TOOL
     )

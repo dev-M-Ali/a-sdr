@@ -429,7 +429,8 @@ async def test_stale_run_shows_as_interrupted_in_the_stream() -> None:
 
 def test_settings_defaults_from_the_m2_t6_measurements() -> None:
     settings = Settings(_env_file=None)
-    assert (settings.run_timeout_s, settings.runs_per_day) == (180.0, 25)
+    # 300 s: the owner's choice for M4's longer chains (main-agent.md, budget math).
+    assert (settings.run_timeout_s, settings.runs_per_day) == (300.0, 25)
     assert settings.searches_per_day == 120  # O-30
 
 

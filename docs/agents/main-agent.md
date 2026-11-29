@@ -71,7 +71,7 @@ Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instr
 | `plan_update(steps)` | States or revises the plan; a deep-dive calls it first, alongside the first searches | none | No extra request |
 | `save_brief(brief)` | Runs the source check, saves the `brief` event, returns how many facts passed. One per run; refused when called in the same response as a search | none | |
 | `emailer(to_email, to_name, lead_with)` | Hands the cold email to the Emailer; offered only when the Emailer is configured; refused beside `competitor_analyst` | `MODEL_EMAILER` | See [emailer.md](emailer.md) |
-| `competitor_analyst(rivals)` | Hands the battlecard to the Competitor Analyst; offered when web search is configured, withdrawn below 90 s left; one per run, refused beside `save_brief`, a search or `emailer`, and before this run's brief is saved | `MODEL_COMPETITOR_ANALYST`, `COMPETITOR_SEARCHES_PER_RUN` | See [competitor-analyst.md](competitor-analyst.md) |
+| `competitor_analyst(rivals)` | Hands the battlecard to the Competitor Analyst; offered when web search is configured, withdrawn below 90 s left; may be called again (the run's subagent caps apply); refused beside `save_brief`, a search or `emailer`, and before this run's brief is saved | `MODEL_COMPETITOR_ANALYST`, `COMPETITOR_SEARCHES_PER_RUN` | See [competitor-analyst.md](competitor-analyst.md) |
 | `web_search(query, recent_only)` (shared, `app/tools/web_search.py`) | Tavily search, 5 results, wrapped as untrusted (D-043, D-044) | `TAVILY_API_KEY` | 1 credit each; 1,000 free a month per account (the owner can swap in another account's key); ≤ 4 per run (`MAX_SEARCHES_PER_RUN`), ≤ 120 a day (`SEARCHES_PER_DAY`, O-30) |
 
 **`web_search` in detail** (checked against Tavily's API reference and two live calls, 2026-11-28):
@@ -102,7 +102,7 @@ The result is shown on every brief, even on a full pass.
 | Tokens per run | 150,000 | |
 | Searches | 4 per run, 120 per day | `MAX_SEARCHES_PER_RUN`, `SEARCHES_PER_DAY` |
 | Consecutive failed tool calls | 3, then the tools are withdrawn | |
-| Run timeout | 180 s (budget math below) | `RUN_TIMEOUT_S` |
+| Run timeout | 300 s (budget math below) | `RUN_TIMEOUT_S` |
 | Deadline guard | Tools are withdrawn on the last allowed request or when < 60 s remain (a live Haiku check confirmed the gateway accepts a request whose history holds calls to a withdrawn tool); each request's read timeout is min(90 s, remaining − 15 s), and the run timeout is the hard bound | |
 | Input | ≤ 1,000 characters | |
 | Runs per browser / per IP / for everyone | 5 / 15 per 24 h (D-045) / 25 per 24 h (budget math below) | `RUNS_PER_VISITOR_PER_DAY`, `RUNS_PER_IP_PER_DAY`, `RUNS_PER_DAY` (0 = off) |
@@ -140,7 +140,7 @@ The checks are strict on purpose: case 1 fails on an unfinished plan or ids in t
 - **Search figure:** `SEARCHES_PER_DAY` 120 (the owner's choice, O-30: more Tavily accounts are available) ÷ 2 searches per run (measured) = 60 runs a day.
 - **`RUNS_PER_DAY` = 25**, the smaller figure (the LLM figure). M9 re-derives every cap once later flows share the reserve.
 - **Retuning:** every limit is an env var. Keep `SEARCHES_PER_DAY` ≥ `MAX_SEARCHES_PER_RUN` × `RUNS_PER_DAY` (now 120 ≥ 4 × 25), so the daily search cap never binds before the run cap: a run that starts after the searches run out writes an empty "not enough evidence" brief. If a limit proves too strict during judging, the owner changes it in Render's Environment settings, with no code change (Render redeploys the service, which interrupts running runs and resets the per-browser and per-IP counts).
-- **`RUN_TIMEOUT_S` = 180 s:** the slowest measured run, a full flow, took 20 s on Sonnet (M2-T6). The tools, the Emailer included, are withdrawn below 60 s left, so 180 s keeps them for the first 120 s: about 6× the full flow, for a slow or rate-limited gateway. 120 s would leave only 60 s of tool time.
+- **`RUN_TIMEOUT_S` = 300 s** (the owner's choice, 2026-11-29, for M4's longer chains: research, battlecard and email in one run). The slowest measured M2 run, a full flow, took 20 s on Sonnet (M2-T6). The tools are withdrawn below 60 s left (the Competitor Analyst below 90 s), so 300 s keeps them for the first 240 s, room for a slow or rate-limited gateway. Runs stream over SSE with a heartbeat every 10 s, so no host request timeout applies. If `RUN_TIMEOUT_S` is set in Render, that value wins over this default.
 - **`REQUEST_LIMIT` = 10:** a full flow used about 4 main-agent requests (5 in all with the Emailer's); 10 leaves room for a narrower search and a refused call.
 - **Token cap:** a deep-dive uses about 14k tokens in total. Even 8 requests at the largest context (about 16k) stay under the 150,000 cap, so it only stops a runaway run.
 
@@ -180,6 +180,7 @@ Offline tests cover each failure path; the live-only checks run with the M1 clos
 On the live URL in a private window: click a starter card. The plan, the search nodes, "Writing the brief" and then a brief with a source-check badge must appear, and every source link must open the cited page. Then ask a follow-up question; it must use the brief.
 
 ## Changelog
+- 2026-11-29: owner's call: run timeout 180 → 300 s; `competitor_analyst` may be called again in the same run (only the per-run subagent caps apply).
 - 2026-11-29: M4-T3/T4: the `competitor_analyst` tool, the `competitors` event, `agent` on tool events, battlecards in the compact history and context; `lead_with` takes win point ids.
 - 2026-11-29: M2-T6: evals re-run with the Emailer, 9 of 9 pass; a one-line reply example after a brief and an email; `RUNS_PER_DAY` 30 → 25 from the full flow's cost; timeout 180 s and 10 requests confirmed.
 - 2026-11-29: M2-T2: the brief is saved by the `save_brief` tool and the output is text only (D-048); the `emailer` tool and the handoff events; 10 requests and a 180 s timeout per run; emails in the compact history.

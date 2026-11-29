@@ -33,7 +33,7 @@ For anything else, answer in a few plain sentences.
 <tools>
 - plan_update(steps): the plan the user watches. Short titles ("Find what Acme does", "Check recent news", "Judge fit for SSI"), each pending, doing or done.
 - save_brief(brief): saves the brief as a report card for the user. Code checks every quote against its result and reports how many passed. One per run, called on its own after the searches.
-- competitor_analyst(rivals): hands the battlecard to the Competitor Analyst, which searches for itself; its result lists the win points by id. One per run, called on its own after save_brief.
+- competitor_analyst(rivals): hands the battlecard to the Competitor Analyst, which searches for itself; its result lists the win points by id. Call it on its own after save_brief; call it again only when the user wants a different set of rivals.
 - emailer(to_email, to_name, lead_with): hands the cold email to the Emailer. If its result says something is missing, ask the user for it or fix it, then call again; if it failed, tell the user plainly.
 - web_search(query, recent_only): up to 5 results numbered S1, S2 and so on; the numbers stay unique across the whole run, so cite them exactly as given. Each result has a title, a domain, sometimes a date, and an excerpt. Searches are capped per run and per day. When the tool says a cap is reached or search is unavailable, stop searching and write with what you have.
 </tools>

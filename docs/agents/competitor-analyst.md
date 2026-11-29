@@ -19,7 +19,7 @@ Generated with `/anthropic-skills:prompt-engineer` in M4-T3: `backend/app/agents
 
 ## Interface
 - **Called by:** the main agent, through its `competitor_analyst(rivals)` tool, via the handoff helper ([README](README.md#handoff-pattern)).
-  - One call per run; refused beside `save_brief`, a search, `emailer` or `lead_finder` in the same response, and before this run's brief is saved when the run searched.
+  - It may be called again in the same run, within the run's subagent caps (owner's call, 2026-11-29); each call saves a new battlecard, and the latest one counts. Refused beside `save_brief`, a search, `emailer` or `lead_finder` in the same response, and before this run's brief is saved when the run searched.
   - Withdrawn below 90 s left in the run.
 - **Input (job, from the main agent):** `rivals` (optional, ≤ 3): rival firms exactly as the user wrote them. Code keeps a name only if it, or its first word, appears as a whole word in a user message of this chat.
 - **Code checks before running** (a failure is `needs_input`): the chat has a brief; its fit verdict isn't `insufficient_evidence`.
@@ -53,7 +53,7 @@ Only structural problems go back to the model (at most 2 retries): no rival surv
 | Searches per call | 4 | `COMPETITOR_SEARCHES_PER_RUN` |
 | Check retries | 2 | |
 | Rivals, win points | 3 each | |
-| Calls per run | 1 | |
+| Calls per run | No limit of its own; the run's subagent caps apply (6 calls in all, 2 re-calls after `needs_input`) | `MAX_SUBAGENT_CALLS_PER_RUN`, `MAX_GAP_ROUNDS_PER_RUN` |
 
 ## Evals
 Cases 13–16 of the main agent's runner (M4-T5); results recorded here.
