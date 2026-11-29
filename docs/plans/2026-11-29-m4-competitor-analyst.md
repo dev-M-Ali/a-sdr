@@ -14,7 +14,7 @@
 A code check removes every fact whose quote isn't in its page or doesn't name that rival. The main agent then passes a win point's id to the Emailer (`lead_with: ["W1"]`), so the email leads with SSI's edge and names no rival.
 
 **Rubric criteria served:**
-- **Business value:** a battlecard SSI's own sales team would use, and the base for M5's campaign plan.
+- **Business value:** a battlecard SSI's own sales team would use, and the base for M8's campaign plan.
 - **Creativity:** competitor intel feeds the email in the same run, from one click (D-037's "one brief into a full go-to-market").
 - **Completeness:** a third subagent with its own model-chosen searches, a typed handoff and a code check; three agents in one run.
 - **Technical:** every claim about a real company is source-checked in code; only checked items, by id, reach the Emailer.
@@ -162,7 +162,7 @@ M3 already built these on `M3-lead-finder` (commits 5b53157, 4ee9b71). M4 copies
 
 ### Data
 
-- No migration. The battlecard is the `competitors` event in `run_history`, an artifact by reference (engineering.md Orchestration 7). M5 reads it by reference.
+- No migration. The battlecard is the `competitors` event in `run_history`, an artifact by reference (engineering.md Orchestration 7). M8 reads it by reference.
 - No shared knowledge (D-019 unchanged).
 - `PUBLIC_KINDS` in `runs.py` gains `competitors`, so a refresh replays the card.
 
