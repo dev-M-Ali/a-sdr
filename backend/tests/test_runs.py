@@ -427,9 +427,9 @@ async def test_stale_run_shows_as_interrupted_in_the_stream() -> None:
     assert event["type"] == "run_finished" and event["error_kind"] == "interrupted"
 
 
-def test_settings_defaults_from_the_m2_t6_measurements() -> None:
+def test_settings_defaults_from_the_m3_t6_measurements() -> None:
     settings = Settings(_env_file=None)
-    assert (settings.run_timeout_s, settings.runs_per_day) == (180.0, 25)
+    assert (settings.run_timeout_s, settings.runs_per_day) == (180.0, 15)
     assert settings.searches_per_day == 120  # O-30
 
 

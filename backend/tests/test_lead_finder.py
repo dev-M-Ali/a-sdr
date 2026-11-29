@@ -157,7 +157,7 @@ async def test_the_model_never_sees_an_address() -> None:
 
 @pytest.mark.anyio
 async def test_an_unconfirmed_candidate_is_replaced_by_the_next() -> None:
-    fake = FakeHunter(found(person()), found(person("Sam", "Lee", "Chief Operating Officer")))
+    fake = FakeHunter(found(person(), person("Sam", "Lee", "Chief Operating Officer")))
     tavily = FakeTavily(
         results(result(1, content="Formlabs makes 3D printers.")), results(SAM_PAGE)
     )
@@ -174,18 +174,20 @@ async def test_an_unconfirmed_candidate_is_replaced_by_the_next() -> None:
     leads = ctx.of("leads")[0]
     assert [c["name"] for c in leads["contacts"]] == ["Sam Lee"]
     assert leads["check"] == {"candidates": 2, "verified": 1}
-    assert dict(fake.requests[1].url.params)["offset"] == "1"
+    assert len(fake.requests) == 1  # both candidates came in one call (one credit)
 
 
 @pytest.mark.anyio
 async def test_lookups_stop_at_the_retry_cap() -> None:
-    fake = FakeHunter(found(person()), found(person("Sam", "Lee")), found(person("Ana", "Ruiz")))
+    fake = FakeHunter(found(person(), person("Sam", "Lee"), person("Ana", "Ruiz")))
     ctx = Ctx(search=make_search())
     model = script(LOOKUP, LOOKUP, LOOKUP, NONE)
     leads = make_leads(FakeDatabase(), fake, retries=1)
     outcome = await LeadFinder(model, leads)(ctx, call_id="h1")
     assert outcome.status == "needs_input"
-    assert len(fake.requests) == 2  # 1 + LEAD_RETRIES
+    assert len(fake.requests) == 1
+    summaries = [t["summary"] for t in ctx.of("tool_finished")]
+    assert summaries == ["1 contact found", "1 contact found (cached)"]  # 1 + LEAD_RETRIES
     assert "leads" not in ctx.kinds()
 
 

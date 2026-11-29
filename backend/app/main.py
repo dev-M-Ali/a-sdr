@@ -81,6 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             per_company=settings.leads_per_company,
             retries=settings.lead_retries,
             per_day=settings.lead_lookups_per_day,
+            departments=settings.lead_departments,
             show_full_emails=settings.show_full_emails,
         )
     lead_finder_factory = None

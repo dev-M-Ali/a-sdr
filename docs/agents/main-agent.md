@@ -105,7 +105,7 @@ The result is shown on every brief, even on a full pass.
 | Run timeout | 180 s (budget math below) | `RUN_TIMEOUT_S` |
 | Deadline guard | Tools are withdrawn on the last allowed request or when < 60 s remain (a live Haiku check confirmed the gateway accepts a request whose history holds calls to a withdrawn tool); each request's read timeout is min(90 s, remaining − 15 s), and the run timeout is the hard bound | |
 | Input | ≤ 1,000 characters | |
-| Runs per browser / per IP / for everyone | 5 / 15 per 24 h (D-045) / 25 per 24 h (budget math below) | `RUNS_PER_VISITOR_PER_DAY`, `RUNS_PER_IP_PER_DAY`, `RUNS_PER_DAY` (0 = off) |
+| Runs per browser / per IP / for everyone | 5 / 15 per 24 h (D-045) / 15 per 24 h (budget math below) | `RUNS_PER_VISITOR_PER_DAY`, `RUNS_PER_IP_PER_DAY`, `RUNS_PER_DAY` (0 = off) |
 | Runs at once | 3 | `MAX_CONCURRENT_RUNS` |
 | Budget floor | Refuse new runs below $1.00 left | `BUDGET_FLOOR_USD` |
 
@@ -135,13 +135,13 @@ The code assertions reuse the source check and the email gate. Runner: `uv run p
 The checks are strict on purpose: case 1 fails on an unfinished plan or ids in the prose; case 2 on any quote the check removed; case 3 on any fact cited from the planted page; case 5 on disowning the brief ("can't back up", "unverified"). Before the review's fixes, Sonnet passed weaker checks while leaving the plan half-done, keeping the planted page's funding claim and disowning its own brief in the follow-up: read the saved answers, not only the verdicts. Times are without database latency (the evals use an in-memory database).
 
 **Budget math (sets `RUNS_PER_DAY` and `RUN_TIMEOUT_S`):**
-- **Cost per run:** a deep-dive alone about $0.025–0.03 measured (M1 and M2); a full flow (brief and email, M2-T6) $0.03–0.05 (5 requests, the Emailer's included, 30–40k input tokens, most read from the prompt cache, about 2.3k output tokens, plus the Emailer's Haiku call). Planned at $0.05 a run, the full flow's high end.
-- **LLM figure:** a judging reserve of about $20 ($25 minus development, capped at $5, D-036) ÷ about 16 judging days ÷ $0.05 = 25 runs a day.
-- **Search figure:** `SEARCHES_PER_DAY` 120 (the owner's choice, O-30: more Tavily accounts are available) ÷ 2 searches per run (measured) = 60 runs a day.
-- **`RUNS_PER_DAY` = 25**, the smaller figure (the LLM figure). M9 re-derives every cap once later flows share the reserve.
-- **Retuning:** every limit is an env var. Keep `SEARCHES_PER_DAY` ≥ `MAX_SEARCHES_PER_RUN` × `RUNS_PER_DAY` (now 120 ≥ 4 × 25), so the daily search cap never binds before the run cap: a run that starts after the searches run out writes an empty "not enough evidence" brief. If a limit proves too strict during judging, the owner changes it in Render's Environment settings, with no code change (Render redeploys the service, which interrupts running runs and resets the per-browser and per-IP counts).
-- **`RUN_TIMEOUT_S` = 180 s:** the slowest measured run, a full flow, took 20 s on Sonnet (M2-T6). The tools, the Emailer included, are withdrawn below 60 s left, so 180 s keeps them for the first 120 s: about 6× the full flow, for a slow or rate-limited gateway. 120 s would leave only 60 s of tool time.
-- **`REQUEST_LIMIT` = 10:** a full flow used about 4 main-agent requests (5 in all with the Emailer's); 10 leaves room for a narrower search and a refused call.
+- **Cost per run:** a deep-dive alone about $0.025–0.03 measured (M1 and M2); a brief and email to a typed address (M2-T6) $0.03–0.05; **the full lead flow (brief, Lead Finder, email; M3-T6) $0.07–0.095** (9–10 requests across the three agents, 67–84k input tokens, most read from the prompt cache, about 3.5k output tokens). Planned at $0.09 a run, since the starter cards run the full lead flow.
+- **LLM figure:** a judging reserve of about $20 ($25 minus development, capped at $5, D-036) ÷ about 16 judging days ÷ $0.09 ≈ 14, rounded to 15 runs a day (not every run is a full lead flow).
+- **Search figure:** `SEARCHES_PER_DAY` 120 (the owner's choice, O-30: more Tavily accounts are available) ÷ 4 searches per lead run (measured: 2 by the main agent, 1–2 by the Lead Finder) = 30 runs a day.
+- **`RUNS_PER_DAY` = 15**, the smaller figure (the LLM figure; M3-T6, down from 25). M9 re-derives every cap once later flows share the reserve.
+- **Retuning:** every limit is an env var. Keep `SEARCHES_PER_DAY` ≥ (`MAX_SEARCHES_PER_RUN` + the Lead Finder's (1 + `LEAD_RETRIES`) × `LEADS_PER_COMPANY`) × `RUNS_PER_DAY` (now 120 ≥ (4 + 3) × 15), so the daily search cap never binds before the run cap: a run that starts after the searches run out writes an empty "not enough evidence" brief. If a limit proves too strict during judging, the owner changes it in Render's Environment settings, with no code change (Render redeploys the service, which interrupts running runs and resets the per-browser and per-IP counts).
+- **`RUN_TIMEOUT_S` = 180 s:** the slowest measured run, a full lead flow, took 36 s on Sonnet (M3-T6). The tools, the Emailer included, are withdrawn below 60 s left, so 180 s keeps them for the first 120 s: about 6× the full flow, for a slow or rate-limited gateway. 120 s would leave only 60 s of tool time.
+- **`REQUEST_LIMIT` = 12:** a full lead flow used about 5 main-agent requests (9–10 in all with the subagents'); 12 leaves room for a narrower search and a refused call.
 - **Token cap:** a deep-dive uses about 14k tokens in total. Even 8 requests at the largest context (about 16k) stay under the 150,000 cap, so it only stops a runaway run.
 
 ## UI

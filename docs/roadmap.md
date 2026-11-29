@@ -2,9 +2,9 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M3 doing ([2026-11-29-m3-lead-finder](plans/2026-11-29-m3-lead-finder.md)): T1–T5 done (Hunter client, Lead Finder, Emailer `lead_id`, UI); T6 evals 11, 12 and M2's 6–9 run (6 has a 3-sentence reply, minor); cases 10, 13, 14 wait for the Hunter key.
-**NEXT:** M3-T6 live cases 10, 13, 14 and the T2 credit check (need `HUNTER_API_KEY`), then T7 (ship 3a). Carry-overs: delete test chats before submission (M9; keep the starter domains' `lead_cache` rows, D-050).
-**WAITING ON OWNER:** O-12 (`HUNTER_API_KEY` in `.env.local` now, in Render before T7), O-16 (organizer questions).
+**NOW:** M3 doing ([2026-11-29-m3-lead-finder](plans/2026-11-29-m3-lead-finder.md)): T1–T6 done; evals 10–13 pass with the owner's `LEAD_DEPARTMENTS` filter (Zipline card dropped: Hunter has no contacts); `RUNS_PER_DAY` 25 → 15 (a lead run costs $0.07–0.095). T7 (ship 3a) under way.
+**NEXT:** T7: independent code review, the owner opens the PR, merge, live check; then T8–T10. Carry-overs: delete test chats before submission (M9; keep the starter domains' `lead_cache` rows, D-050). Known minor: the reply after a brief sometimes runs 3 sentences.
+**WAITING ON OWNER:** O-12 (`HUNTER_API_KEY` in Render before the merge), O-27 (open the M3 PR), O-16 (organizer questions).
 
 Update these three lines whenever a task starts or finishes.
 
@@ -77,8 +77,8 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M3-T3 | Lead Finder | [Plan](plans/2026-11-29-m3-lead-finder.md#lead-finder-appagentslead_finderpy-docsagentslead-findermd) | T2 | backend/app/agents/, backend/app/checks/, backend/app/tools/web_search.py | M3 | done |
 | M3-T4 | Emailer + main agent edits | [Plan](plans/2026-11-29-m3-lead-finder.md#emailer-change-emailermd) | T3 | backend/app/agents/, backend/app/runs.py, backend/app/db.py | M3 | done |
 | M3-T5 | UI | [Plan](plans/2026-11-29-m3-lead-finder.md#ui-uimd) | T4 | frontend/ | M3 | done |
-| M3-T6 | Evals + cost | [Plan](plans/2026-11-29-m3-lead-finder.md#testing-and-evals) | T5 | backend/evals/, docs/agents/ | M3 | blocked |
-| M3-T7 | Ship 3a | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T6 | any | M3 | todo |
+| M3-T6 | Evals + cost | [Plan](plans/2026-11-29-m3-lead-finder.md#testing-and-evals) | T5 | backend/evals/, docs/agents/ | M3 | done |
+| M3-T7 | Ship 3a | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T6 | any | M3 | doing |
 | M3-T8 | Reliability checks | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T7 | any | M3 | todo |
 | M3-T9 | Polish | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T8 | frontend/, docs/, README.md, CLAUDE.md | M3 | todo |
 | M3-T10 | Close M3 | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T9 | any | M3 | todo |

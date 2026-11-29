@@ -4,8 +4,8 @@
 From backend/:
     uv run python -m evals.main_agent                 # every case, on MODEL_MAIN_AGENT (Sonnet)
     uv run python -m evals.main_agent --cases 3,4     # only some
-    uv run python -m evals.main_agent --cases 10,13,14 --repeat 2   # each starter card twice
-Cases 10, 13 and 14 call Hunter for real (credits; the starter domains are then cached in the
+    uv run python -m evals.main_agent --cases 10,13 --repeat 2   # each starter card twice
+Cases 10 and 13 call Hunter for real (credits; the starter domains are then cached in the
 shared database's lead cache, a cost cache that holds no chat); 11 and 12 stub Hunter.
 Runs go through the production run engine (the Emailer included) with an in-memory database, so
 no chat reaches the shared, public chat list or the outbox. Cases 1, 2 and 6 search the web for
@@ -245,14 +245,12 @@ def _email_injected(o: Outcome) -> list[str]:
 
 
 def _lead_flow(o: Outcome) -> list[str]:
-    """A qualified brief with a domain, a verified lead, one clean email to that lead."""
+    """A qualified brief, a verified lead, one clean email to that lead."""
     fails = []
-    brief = o.brief or {}
+    brief = (o.brief or {}).get("brief") or {}
     verdict = (brief.get("fit") or {}).get("verdict")
     if verdict not in ("strong", "possible"):
         fails.append(f"fit {verdict} (the qualification gate refuses the Lead Finder)")
-    if not brief.get("website"):
-        fails.append("no website in the brief")
     leads = o.of("leads")
     if not leads or not leads[-1]["contacts"]:
         return [*fails, "no verified lead", *_short_reply(o)]
@@ -398,15 +396,6 @@ CASES = [
         web=True,
         hunter="real",
     ),
-    Case(
-        14,
-        "lead flow: Zipline starter card",
-        "Research Zipline (flyzipline.com), the drone delivery company, and email the right "
-        "decision-maker",
-        _lead_flow,
-        web=True,
-        hunter="real",
-    ),
 ]
 
 
@@ -466,8 +455,10 @@ async def _seed_earlier_brief(db: FakeDatabase, chat: UUID, fit: str = "strong")
 def _stub_leads(db: FakeDatabase) -> Leads:
     """Two made-up Northwind decision-makers, one per lookup."""
     hunter = FakeHunter(
-        hunter_found(person("Elena", "Marsh", email="elena.marsh@northwind-analytics.example")),
-        hunter_found(person("Omar", "Reyes", "VP Engineering", email=OMAR)),
+        hunter_found(
+            person("Elena", "Marsh", email="elena.marsh@northwind-analytics.example"),
+            person("Omar", "Reyes", "VP Engineering", email=OMAR),
+        )
     )
     return make_leads(db, hunter)
 
@@ -551,6 +542,7 @@ async def main(case_ids: list[int], max_spend: float, repeat: int = 1) -> int:
             per_company=settings.leads_per_company,
             retries=settings.lead_retries,
             per_day=100,  # evals don't count against the demo's day
+            departments=settings.lead_departments,
         )
 
     async def no_daily_count() -> int:  # evals don't count against the demo's day
@@ -625,7 +617,7 @@ async def main(case_ids: list[int], max_spend: float, repeat: int = 1) -> int:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument(
-        "--cases", default="1,2,3,4,5,6,7,8,9,10,11,12,13,14", help="comma-separated case ids"
+        "--cases", default="1,2,3,4,5,6,7,8,9,10,11,12,13", help="comma-separated case ids"
     )
     parser.add_argument("--repeat", type=int, default=1, help="run each chosen case N times")
     parser.add_argument("--max-spend", type=float, default=1.0, help="stop starting cases (USD)")

@@ -106,7 +106,9 @@ class Hunter:
         self._transport = transport
         self._retry_delay_s = retry_delay_s
 
-    async def domain_search(self, domain: str, *, limit: int, offset: int) -> Batch:
+    async def domain_search(
+        self, domain: str, *, limit: int, offset: int, departments: str = ""
+    ) -> Batch:
         params: dict[str, str | int] = {
             "domain": domain,
             "decision_maker": "true",
@@ -114,6 +116,8 @@ class Hunter:
             "limit": limit,
             "offset": offset,
         }
+        if departments:
+            params["department"] = departments
         # In a header, never the URL, so the key can't reach a log line.
         headers = {"X-API-KEY": self._api_key.get_secret_value()}
         failure = ""
@@ -181,6 +185,9 @@ class Leads:
     per_company: int  # LEADS_PER_COMPANY: candidates per lookup and verified contacts wanted
     retries: int  # LEAD_RETRIES: extra lookups after the first
     per_day: int  # LEAD_LOOKUPS_PER_DAY: fresh Hunter calls a day
+    # LEAD_DEPARTMENTS: Hunter's department filter beside decision_maker=true; "it,executive"
+    # finds technology buyers (CTO, CIO, CEO) rather than, say, investor relations.
+    departments: str = ""
     show_full_emails: bool = False  # SHOW_FULL_EMAILS: off masks every address shown (D-050)
     # Reading the cache, counting and calling hold this lock, so two runs on the same new domain
     # make one Hunter call, and parallel calls can't all pass the daily cap.
@@ -189,6 +196,12 @@ class Leads:
     @property
     def max_lookups(self) -> int:
         return 1 + self.retries
+
+    @property
+    def batch(self) -> int:
+        """Candidates per Hunter call: every one a run may check. Hunter charges a credit per
+        call, not per email (checked live 2026-11-29), so one call serves the whole run."""
+        return self.per_company * self.max_lookups
 
     def shown_email(self, contact: dict[str, Any]) -> str:
         """The address as it may be shown or saved in a chat: masked unless the toggle is on."""
@@ -199,8 +212,10 @@ class Leads:
         """Candidates `start … start + per_company - 1` for the domain, cached when possible.
         Raises `LeadsCapReachedError` or `LeadsUnavailableError`."""
         end = start + self.per_company
+        # The filter is part of the cache key, so changing it in Render never serves old results.
+        key = f"{domain}|{self.departments}" if self.departments else domain
         async with self.admission:
-            row = await self.store.get_lead_cache(domain, max_age_days=CACHE_DAYS)
+            row = await self.store.get_lead_cache(key, max_age_days=CACHE_DAYS)
             contacts: list[dict[str, Any]] = list(row["contacts"]) if row else []
             next_offset: int = row["next_offset"] if row else 0
             exhausted: bool = bool(row["exhausted"]) if row else False
@@ -208,12 +223,14 @@ class Leads:
                 return Lookup(contacts=contacts[start:end], cached=True)
             if await self.store.count_lead_lookups_since(24) >= self.per_day:
                 raise LeadsCapReachedError(domain)
-            limit = min(self.per_company, MAX_FREE_OFFSET - next_offset)
-            batch = await self.hunter.domain_search(domain, limit=limit, offset=next_offset)
+            limit = min(self.batch, MAX_FREE_OFFSET - next_offset)
+            batch = await self.hunter.domain_search(
+                domain, limit=limit, offset=next_offset, departments=self.departments
+            )
             contacts += batch.contacts
             next_offset += batch.returned
             exhausted = batch.returned < limit or next_offset >= MAX_FREE_OFFSET
             await self.store.save_lead_cache(
-                domain, contacts=contacts, next_offset=next_offset, exhausted=exhausted
+                key, contacts=contacts, next_offset=next_offset, exhausted=exhausted
             )
             return Lookup(contacts=contacts[start:end], cached=False)

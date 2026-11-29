@@ -36,12 +36,14 @@ async def test_lookup_sends_decision_maker_query_with_header_auth() -> None:
     leads = make_leads(FakeDatabase(), fake)
     lookup = await leads.lookup("formlabs.com", start=0)
     request = fake.requests[0]
+    # One call fetches every candidate the run may check (1 + LEAD_RETRIES): one credit.
     assert dict(request.url.params) == {
         "domain": "formlabs.com",
         "decision_maker": "true",
         "type": "personal",
-        "limit": "1",
+        "limit": "3",
         "offset": "0",
+        "department": "it,executive",
     }
     assert request.headers["X-API-KEY"] == FAKE_HUNTER_KEY
     assert FAKE_HUNTER_KEY not in str(request.url)
@@ -84,7 +86,7 @@ async def test_extra_personal_fields_are_dropped_and_no_address_is_logged(
 async def test_candidates_without_name_or_position_are_skipped_but_paging_counts_them() -> None:
     db = FakeDatabase()
     fake = FakeHunter(found(person(position="")), found(person("Sam", "Lee")))
-    leads = make_leads(db, fake)
+    leads = make_leads(db, fake, retries=0)  # one candidate per call, to show the paging
     assert (await leads.lookup("formlabs.com", start=0)).contacts == []
     second = await leads.lookup("formlabs.com", start=0)
     assert [c["first_name"] for c in second.contacts] == ["Sam"]
@@ -95,7 +97,7 @@ async def test_candidates_without_name_or_position_are_skipped_but_paging_counts
 async def test_cache_serves_repeat_lookups_and_pages_past_them() -> None:
     db = FakeDatabase()
     fake = FakeHunter(found(person()), found(person("Sam", "Lee")))
-    leads = make_leads(db, fake)
+    leads = make_leads(db, fake, retries=0)
     await leads.lookup("formlabs.com", start=0)
     again = await leads.lookup("formlabs.com", start=0)
     assert again.cached and len(fake.requests) == 1
@@ -120,7 +122,7 @@ async def test_cache_expires() -> None:
     fake = FakeHunter()
     leads = make_leads(db, fake)
     await leads.lookup("formlabs.com", start=0)
-    db.lead_cache["formlabs.com"]["fetched_at"] -= 31 * 86400
+    db.lead_cache["formlabs.com|it,executive"]["fetched_at"] -= 31 * 86400
     assert not (await leads.lookup("formlabs.com", start=0)).cached
     assert len(fake.requests) == 2
 
@@ -128,7 +130,8 @@ async def test_cache_expires() -> None:
 @pytest.mark.anyio
 async def test_paging_stops_at_the_free_plan_limit() -> None:
     db = FakeDatabase()
-    await db.save_lead_cache("formlabs.com", contacts=[], next_offset=10, exhausted=False)
+    key = "formlabs.com|it,executive"
+    await db.save_lead_cache(key, contacts=[], next_offset=10, exhausted=False)
     fake = FakeHunter()
     lookup = await make_leads(db, fake).lookup("formlabs.com", start=0)
     assert lookup.cached and lookup.contacts == [] and not fake.requests
@@ -176,7 +179,7 @@ async def test_rate_limit_or_outage_retries_once() -> None:
 @pytest.mark.anyio
 async def test_withheld_person_is_skipped_and_paging_moves_on() -> None:
     fake = FakeHunter(httpx2.Response(451), found(person("Sam", "Lee")))
-    leads = make_leads(FakeDatabase(), fake)
+    leads = make_leads(FakeDatabase(), fake, retries=0)
     assert (await leads.lookup("formlabs.com", start=0)).contacts == []
     second = await leads.lookup("formlabs.com", start=0)
     assert second.contacts[0]["first_name"] == "Sam"

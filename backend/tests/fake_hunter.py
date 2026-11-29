@@ -68,6 +68,7 @@ def make_leads(
     retries: int = 2,
     per_day: int = 3,
     show_full_emails: bool = False,
+    departments: str = "it,executive",
 ) -> Leads:
     return Leads(
         hunter=Hunter(
@@ -80,4 +81,5 @@ def make_leads(
         retries=retries,
         per_day=per_day,
         show_full_emails=show_full_emails,
+        departments=departments,
     )

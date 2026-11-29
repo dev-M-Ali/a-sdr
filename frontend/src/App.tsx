@@ -18,7 +18,6 @@ const WIDE = '(min-width: 900px)'
 const STARTERS = [
   'Research Formlabs (formlabs.com), the 3D printer maker, and email the right decision-maker',
   'Research Gymshark (gymshark.com), the fitness apparel brand, and email the right decision-maker',
-  'Research Zipline (flyzipline.com), the drone delivery company, and email the right decision-maker',
 ]
 
 const isWide = () => (typeof window.matchMedia === 'function' ? window.matchMedia(WIDE).matches : true)

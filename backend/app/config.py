@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     run_timeout_s: float = 180.0
     runs_per_visitor_per_day: int = 5
     runs_per_ip_per_day: int = 15
-    runs_per_day: int = 25
+    runs_per_day: int = 15
     max_concurrent_runs: int = 3
     budget_floor_usd: float = 1.0
     searches_per_day: int = 120
@@ -70,6 +70,7 @@ class Settings(BaseSettings):
     leads_per_company: int = Field(default=1, ge=1, le=5)
     lead_retries: int = Field(default=2, ge=0, le=5)
     lead_lookups_per_day: int = 3
+    lead_departments: str = "it,executive"  # Hunter's department filter (owner, 2026-11-29)
     # Off (the default) masks every lead's address shown or saved in a chat (D-050).
     show_full_emails: bool = False
 
