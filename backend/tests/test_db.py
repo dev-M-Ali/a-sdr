@@ -367,3 +367,49 @@ async def test_recorded_chats_list_first_refuse_busy_pins_and_unpin(test_url: st
     ]
     assert await db.set_recorded(recording, None) == "ok"
     assert await db.session_recorded(recording) is False
+
+
+@pytest.mark.anyio
+async def test_reset_keeps_recorded_chats_and_starter_cache(test_url: str) -> None:
+    """scripts/reset_db.py (M9, D-057): a dry run deletes nothing; a live run blocks the reset."""
+    db = Database(test_url)
+    recording = await db.create_session("recording")
+    ran_in = await db.create_session("where the recording's timer ran")
+    dev = await db.create_session("dev")
+    timer = await db.create_timer(
+        recording,
+        run_id=None,
+        label="t",
+        prompt="p",
+        due_at=datetime.now(UTC) + timedelta(minutes=1),
+        new_chat=True,
+    )
+    assert await db.claim_timer(timer, ran_in)
+    assert await db.set_recorded(recording, "Demo") == "ok"
+    run = await db.create_run(dev, timeout_s=60)
+    await db.append_event(dev, run_id=run, agent="main", kind="user_message", data={"text": "x"})
+    await db.create_timer(
+        dev, run_id=run, label="t", prompt="p", due_at=datetime.now(UTC), new_chat=False
+    )
+    for domain in ("formlabs.com", "example.com"):
+        await db.save_lead_cache(domain, contacts=[], next_offset=0, exhausted=True)
+
+    assert await db.reset_dev_rows(["formlabs.com"], apply=True) is None  # the dev run is live
+    assert await db.finish_run(run, status="done", usage={})
+    expected = {
+        "sessions": 1,
+        "runs": 1,
+        "run_history": 1,
+        "timers": 1,
+        "lead_cache": 1,
+        "lead_lookups": 2,
+    }
+    assert await db.reset_dev_rows(["formlabs.com"], apply=False) == expected
+    assert await db.session_exists(dev)
+    assert await db.reset_dev_rows(["formlabs.com"], apply=True) == expected
+
+    assert {s["id"] for s in await db.list_sessions()} == {recording, ran_in}
+    assert await db.get_timer(timer) is not None
+    assert await db.get_lead_cache("formlabs.com", max_age_days=30) is not None
+    assert await db.get_lead_cache("example.com", max_age_days=30) is None
+    assert await db.count_lead_lookups_since(24) == 0
