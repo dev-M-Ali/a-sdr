@@ -6,6 +6,8 @@ interface Props {
   timer: TimerInfo
   /** This timer in the timers list; missing when it expired or ran over a day ago. */
   listed: Timer | undefined
+  /** Its run is in this chat: "Ran" even once the timers list has forgotten it (D-057). */
+  ranHere?: boolean
   canRun: boolean
   runningId: string | null
   now: number
@@ -14,7 +16,16 @@ interface Props {
 }
 
 /** A timer the main agent set in this chat (ui.md, D-054). */
-export function TimerCard({ timer, listed, canRun, runningId, now, onRun, onOpenChat }: Props) {
+export function TimerCard({
+  timer,
+  listed,
+  ranHere = false,
+  canRun,
+  runningId,
+  now,
+  onRun,
+  onOpenChat,
+}: Props) {
   const due = new Date(timer.dueAt).getTime() <= now
   return (
     <article className={styles.card} aria-label={`Timer: ${timer.label}`}>
@@ -52,6 +63,7 @@ export function TimerCard({ timer, listed, canRun, runningId, now, onRun, onOpen
             </button>
           </>
         )}
+        {listed === undefined && ranHere && <span className={styles.meta}>Ran in this chat</span>}
       </div>
     </article>
   )

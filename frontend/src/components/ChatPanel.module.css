@@ -76,6 +76,114 @@
   opacity: 0.6;
 }
 
+/* The recorded run (D-057): set apart from the live starters by a dashed accent border and tint. */
+.recorded {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 400px;
+  margin-top: 4px;
+  padding: 10px 14px;
+  border: 1.5px dashed var(--accent);
+  border-radius: var(--radius-card);
+  background: var(--accent-soft);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.recorded:hover:not(:disabled) {
+  border-style: solid;
+}
+
+.recorded:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--card);
+  font-size: 12px;
+}
+
+.recordedText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.recordedTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.recordedHint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tag {
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--card);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.banner {
+  align-self: stretch;
+  padding: 8px 12px;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-small);
+  background: var(--accent-soft);
+  color: var(--body);
+  font-size: 13.5px;
+}
+
+.recordedBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-card);
+  background: var(--accent-soft);
+  color: var(--body);
+  font-size: 13.5px;
+}
+
+.recordedBar .send {
+  flex: none;
+  white-space: nowrap;
+}
+
+.watchLink {
+  display: block;
+  margin-top: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .user,
 .assistant,
 .notice,

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import type { Timer } from '../chat/client'
 import { chatReducer, initialChatState, relativeTime } from '../chat/events'
+import { TimerCard } from './TimerCard'
 
 const MINE = '0b6f2c1e-1111-4222-8333-944455556666'
 const OTHER = '0b6f2c1e-2222-4222-8333-944455556666'
@@ -203,5 +204,24 @@ describe('timer events', () => {
     expect(relativeTime(new Date(NOW - 5 * 60_000).toISOString(), NOW)).toBe('5 min ago')
     expect(relativeTime(new Date(NOW + 10_000).toISOString(), NOW)).toBe('in under a minute')
     expect(relativeTime(new Date(NOW - 10_000).toISOString(), NOW)).toBe('just now')
+  })
+})
+
+describe('TimerCard in a replay', () => {
+  it('says the timer ran in this chat once the timers list has forgotten it (D-057)', () => {
+    const info = {
+      timerId: 't1',
+      label: 'Follow-up to Gymshark',
+      prompt: 'Send L1 a follow-up',
+      dueAt: new Date(NOW - 3 * 86_400_000).toISOString(),
+      newChat: false,
+    }
+    const props = { timer: info, listed: undefined, canRun: true, runningId: null, now: NOW }
+    const noop = () => {}
+    const { rerender } = render(<TimerCard {...props} onRun={noop} onOpenChat={noop} />)
+    expect(screen.queryByText('Ran in this chat')).toBeNull()
+    rerender(<TimerCard {...props} ranHere onRun={noop} onOpenChat={noop} />)
+    expect(screen.getByText('Ran in this chat')).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
   })
 })

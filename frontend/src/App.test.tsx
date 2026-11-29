@@ -28,7 +28,16 @@ class FakeEventSource {
 const json = (body: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(body), { status }))
 
-function backend(overrides: { post?: () => Promise<Response>; search?: boolean } = {}) {
+const RECORDED = {
+  id: CHAT,
+  title: 'Research Gymshark',
+  created_at: '2026-11-30T08:00:00Z',
+  recorded: 'Gymshark: research to follow-up',
+}
+
+function backend(
+  overrides: { post?: () => Promise<Response>; search?: boolean; chats?: unknown[] } = {},
+) {
   return vi.fn((url: string, init?: RequestInit) => {
     if (url.endsWith('/health')) {
       return json({ status: 'ok', search: overrides.search ? 'configured' : 'missing' })
@@ -36,7 +45,8 @@ function backend(overrides: { post?: () => Promise<Response>; search?: boolean }
     if (url.endsWith('/api/chats') && init?.method === 'POST') {
       return overrides.post ? overrides.post() : json({ chat_id: CHAT, run_id: 'r1' }, 202)
     }
-    if (url.endsWith('/api/chats')) return json([])
+    if (url.endsWith('/api/chats')) return json(overrides.chats ?? [])
+    if (url.endsWith('/api/timers')) return json([])
     return Promise.reject(new TypeError('unexpected request'))
   })
 }
@@ -206,6 +216,131 @@ describe('App', () => {
       'value',
       'Research Example Co',
     )
+  })
+
+  it('offers the recorded run under the starters and opens it read-only, every turn summed', async () => {
+    vi.stubGlobal('fetch', backend({ chats: [RECORDED] })) // search off: no starters, still offered
+    renderApp()
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: /^Research / })).toBeNull()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Watch a recorded run/ }))
+    })
+    expect(window.location.hash).toBe(`#/chat/${CHAT}`)
+    const source = FakeEventSource.instances.at(-1)!
+    await act(async () => {
+      source.emit({ id: 1, run_id: 'r1', type: 'user_message', text: 'Research Gymshark' })
+      source.emit({
+        id: 2,
+        run_id: 'r1',
+        type: 'handoff_started',
+        call_id: 'h1',
+        agent: 'competitor_analyst',
+        summary: 'Rivals for Gymshark',
+      })
+      source.emit({
+        id: 3,
+        run_id: 'r1',
+        type: 'handoff_finished',
+        call_id: 'h1',
+        agent: 'competitor_analyst',
+        status: 'ok',
+        summary: 'ok',
+      })
+      source.emit({ id: 4, run_id: 'r1', type: 'run_finished', status: 'done' })
+      source.emit({ id: 5, run_id: 'r2', type: 'user_message', text: 'Which rival worries you?' })
+      source.emit({ id: 6, run_id: 'r2', type: 'run_finished', status: 'done' })
+    })
+    expect(screen.getByText(/replayed without spending budget/)).toBeTruthy()
+    expect(screen.queryByRole('textbox', { name: 'Message A-SDR' })).toBeNull()
+    expect(screen.getByText(/This recorded run is read-only/)).toBeTruthy()
+    // The first turn's handoff still shows after the second turn.
+    const analyst = screen.getByRole('group', { name: 'Competitor Analyst' })
+    expect(analyst.textContent).toContain('done')
+  })
+
+  it('hides the recorded-run button when there is none, and waits for the chat list', async () => {
+    vi.stubGlobal('fetch', backend())
+    renderApp()
+    expect(
+      (screen.getByRole('button', { name: /Watch a recorded run/ }) as HTMLButtonElement).disabled,
+    ).toBe(true)
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: /Watch a recorded run/ })).toBeNull()
+  })
+
+  it('offers the recorded run when a live run is refused for capacity, not for a busy chat', async () => {
+    let body = { error_kind: 'daily_limit', message: "Today's live demo runs are used up." }
+    vi.stubGlobal(
+      'fetch',
+      backend({ chats: [RECORDED], post: () => json(body, 429) }),
+    )
+    renderApp()
+    await act(async () => {})
+    const send = async () => {
+      fireEvent.change(screen.getByRole('textbox', { name: 'Message A-SDR' }), {
+        target: { value: 'Research Example Co' },
+      })
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+      })
+    }
+    await send()
+    expect(screen.getByRole('alert').textContent).toContain("Today's live demo runs are used up.")
+    expect(screen.getByRole('button', { name: 'Watch a recorded run instead' })).toBeTruthy()
+
+    body = { error_kind: 'input_too_long', message: 'Please keep your message short.' }
+    await send()
+    expect(screen.getByRole('alert').textContent).toBe('Please keep your message short.')
+    expect(screen.queryByRole('button', { name: 'Watch a recorded run instead' })).toBeNull()
+  })
+
+  it('offers the recorded run under a live run that failed on budget, and opens it', async () => {
+    const other = '7c1d2e3f-aaaa-4bbb-8ccc-dddddddddddd'
+    vi.stubGlobal(
+      'fetch',
+      backend({ chats: [RECORDED], post: () => json({ chat_id: other, run_id: 'r1' }, 202) }),
+    )
+    renderApp()
+    await act(async () => {})
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message A-SDR' }), {
+      target: { value: 'Research Example Co' },
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    })
+    const source = FakeEventSource.instances.at(-1)!
+    await act(async () => {
+      source.emit({ id: 1, run_id: 'r1', type: 'user_message', text: 'Research Example Co' })
+      source.emit({
+        id: 2,
+        run_id: 'r1',
+        type: 'run_finished',
+        status: 'failed',
+        error_kind: 'budget',
+        message: "The demo's AI budget is used up.",
+      })
+    })
+    expect(screen.getByText("The demo's AI budget is used up.")).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Watch a recorded run instead' }))
+    })
+    expect(window.location.hash).toBe(`#/chat/${CHAT}`)
+  })
+
+  it('hides the recorded-run button when the chat list fails to load', async () => {
+    const base = backend()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        url.endsWith('/api/chats') && init?.method !== 'POST'
+          ? json({ error_kind: 'unavailable', message: 'Down.' }, 503)
+          : base(url, init),
+      ),
+    )
+    renderApp()
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: /Watch a recorded run/ })).toBeNull()
   })
 
   it('toggles the chats sidebar', async () => {

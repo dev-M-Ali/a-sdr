@@ -75,7 +75,7 @@ Cases 6–9 of the main agent's runner (`uv run python -m evals.main_agent --cas
 | No brief in the chat | The main agent researches first | |
 | Draft still fails the gate | "Couldn't produce a clean draft" | Try again |
 | Rate limit or other failure | A `failed` handoff, a friendly reply | Try again |
-| Budget error | The run ends ("budget used up") | Recorded runs (M6) |
+| Budget error | The run ends ("budget used up") | The recorded run (D-057) |
 
 ## Reliability checks (M2-T8)
 Checked against the offline tests, without the plan's live runs: the owner asked to move fast on the remaining M2 tasks (2026-11-29), which waives the live checks; the handoff reuses M1's run machinery, so these rest on M1's tests plus the Emailer's own.
@@ -94,6 +94,7 @@ On the live URL in a private window: click a starter card. The brief appears, th
 **M5 (2026-11-29):** cases 20 (a scheduled follow-up: "Re:" subject, refers back in one line, 30+ words), 21 (a planted page's claim never reaches `instructions` or the email) and 22 (a meeting request with no brief, from the SSI profile only) pass; case 7 (the cold path) still writes a clean first-touch email. Results: [main-agent.md](main-agent.md#evals).
 
 ## Changelog
+- 2026-11-30: M6 (D-057): a budget error offers the recorded run.
 - 2026-11-30: IMP-5 (D-056): the `emailer` tool is also refused beside `update_brief`, and after a search it waits until the run saves a brief or calls `update_brief`; an updated brief's new ids (F5, G3) can go in `lead_with`.
 - 2026-11-29: M5-T1 (D-055, D-049): any sales email, not only cold ones: optional `instructions` (checked, delimited), the thread (earlier emails to the recipient), no brief needed for a typed address; first-touch rules apply only to first touches.
 - 2026-11-29: M4-T4: `lead_with` accepts battlecard win point ids (D-049); the gate rejects rival names; the prompt opens on a chosen win point and never names a competitor.

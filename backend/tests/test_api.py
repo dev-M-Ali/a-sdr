@@ -163,6 +163,28 @@ def test_not_configured_gateway_is_refused_without_writes() -> None:
     assert s.db.sessions == {}
 
 
+@pytest.mark.anyio
+async def test_the_recorded_run_lists_first_and_refuses_messages_before_limits() -> None:
+    """D-057: read-only, so no visitor can change the demo, and a refusal costs no run."""
+    s = Setup(runs_per_visitor_per_day=1, runs_per_ip_per_day=0)
+    recording = await s.db.create_session("Research Gymshark")
+    s.db.recorded[recording] = "Gymshark: research to follow-up"
+    other = await s.db.create_session("Research Example Co")
+
+    listed = s.client.get("/api/chats").json()
+    assert [(c["id"], c["recorded"]) for c in listed] == [
+        (str(recording), "Gymshark: research to follow-up"),
+        (str(other), None),
+    ]
+    body = {"text": "Shorter please", "visitor_id": VISITOR}
+    for _ in range(2):  # refused before the limit counts, so the second is refused the same way
+        response = s.client.post(f"/api/chats/{recording}/messages", json=body)
+        assert response.status_code == 409
+        assert response.json()["error_kind"] == "recorded_chat"
+    assert s.engine.started == []
+    assert s.client.post(f"/api/chats/{other}/messages", json=body).status_code == 202
+
+
 def test_visitor_limit_counts_per_browser() -> None:
     s = Setup(runs_per_visitor_per_day=1, runs_per_ip_per_day=0)
     assert s.send().status_code == 202
