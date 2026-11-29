@@ -9,7 +9,7 @@
 - checks with a quick web search that the person plausibly holds that role there;
 - if they don't, asks Hunter for the next candidate, up to `LEAD_RETRIES` times.
 
-The main agent then hands the verified contact to the Emailer, as in M2. Scraped emails are masked whenever shown (`j•••@formlabs.com`) unless the owner turns on `SHOW_FULL_EMAILS`, and no email leaves the app (D-034).
+The main agent then hands the verified contact to the Emailer, as in M2. Scraped emails are stored true and masked by the backend in every response (`j•••@formlabs.com`) unless the owner turns on `SHOW_FULL_EMAILS`, and no email leaves the app (D-034).
 
 **Rubric criteria served:**
 - **Completeness:** two subagents in one run; a real lead-data API plus the shared web search; a qualification gate in code.
@@ -74,7 +74,7 @@ Approving this plan also approves:
   - The free plan caps `limit + offset` at 10, so code stops paging there.
 - **Each email is reduced in code** to `{first_name, last_name, position, seniority, department, confidence, verification_status, email}`.
   - Everything else is dropped right there: phone, LinkedIn and Hunter's source URLs.
-  - **`SHOW_FULL_EMAILS` (default off, added at the owner's request after approval):** the address stays server-side (the cache) and is masked whenever shown or saved in a chat (`Leads.shown_email`) unless the toggle is on. It is never logged and never reaches a model.
+  - **`SHOW_FULL_EMAILS` (default off, added at the owner's request after approval):** true addresses are stored and `for_public` masks them in every response (stream, replay, outbox API) unless the toggle is on, so it applies to old chats too. They are never logged and never reach a model.
   - A candidate without a first name, last name or position is skipped.
 - **Credits:** Hunter's pricing FAQ says 1 credit per email found and none when nothing is found; its API reference says a query counts when it returns ≥ 1 result. **T2 verifies which, with the `X-Credits-Used` header** (logged on each fresh call).
   - If the charge is per request, one call fetches `min(10, LEADS_PER_COMPANY × (1 + LEAD_RETRIES))` candidates.
@@ -251,7 +251,7 @@ Each task: acceptance check · depends on · touches. Built in order, in this se
 | Free credits run out during judging | Cache plus the daily cap; Hunter's 429 → `needs_input` (no crash); the owner swaps in another account's key in Render (an env var, no deploy) |
 | Sonnet calls `lead_finder` or `emailer` in parallel with another step | Refused with a reason (sibling rules); the prompt asks for the order |
 | A run gets long (research + lookups + checks + email) | T6 measures it; tools are withdrawn below 60 s left; `RUN_TIMEOUT_S` set from the measurement |
-| An address shown unmasked by mistake | `Leads.shown_email` is the one way an address leaves the server; tests assert masked addresses in the `leads` and `email` events and none in the logs or the model's input while the toggle is off |
+| An address shown unmasked by mistake | `for_public` masks every response (the live stream, the replay, the outbox API); tests assert masked addresses there, and none in the logs or the model's input, while the toggle is off |
 
 ## Verification (end to end, on the live URL)
 
