@@ -107,8 +107,9 @@ backend/app/         FastAPI app: main (health, CORS, errors), config, llm (gate
                      runs (run engine, event hub), limits (visitor limits), run_errors
 backend/app/agents/  main agent (prompt, SSI profile, brief schema), handoff (the subagent pattern),
                      emailer (the Emailer subagent), lead_finder (the Lead Finder subagent),
-                     prompts/ (each agent's system prompt)
-backend/app/checks/  code checks (source check, email gate)
+                     competitor_analyst (the Competitor Analyst subagent), battlecard (its
+                     schema), profile (SSI's numbered profile lines), prompts/ (system prompts)
+backend/app/checks/  code checks (source check, email gate, competitor check)
 backend/app/tools/   shared tools (web_search: Tavily, source registry, search caps;
                      leads: Hunter.io lookups, lead cache, email masking)
 backend/migrations/  SQL migrations, applied at start-up; additive only (D-024)

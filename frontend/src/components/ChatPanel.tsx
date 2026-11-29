@@ -92,7 +92,8 @@ export function ChatPanel({
         ) : empty ? (
           <div className={styles.empty}>
             <p className={styles.emptyTitle}>
-              Research a prospect, find the right person and write the first email
+              Research a prospect, size up the competition, find the right person and write the
+              first email
             </p>
             <p className={styles.emptyText}>
               Name a company. A-SDR plans the research, searches the web and writes a brief on
