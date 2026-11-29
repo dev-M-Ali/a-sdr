@@ -4,7 +4,7 @@
 
 ## TL;DR
 
-**Goal:** a judge sees the whole sales team at work, over several turns, **without spending budget and without waiting for a live run**. One real, multi-turn chat is the **recorded run**: one differently styled **"Watch a recorded run"** button right below the starter cards opens it, it is pinned at the top of the chat list, labelled **Recorded**, and replays at once (D-040, D-020); its agent graph adds up every turn, so the whole team shows as having worked. It is also the **fallback**: whenever a live run is refused or fails on our side (budget, daily caps, busy gateway, search down), the message offers the same button. Replays need the backend awake like any page load; the keep-alive pinger (O-21, M9) covers judging.
+**Goal:** a judge sees the whole sales team at work, over several turns, **without spending budget and without waiting for a live run**. One real, multi-turn chat is the **recorded run**: one differently styled **"Watch a recorded run"** button right below the starter cards opens it, it is pinned at the top of the chat list, labelled **Recorded**, and replays at once (D-040, D-020; *now plays back in about a minute, [M6-T8](2026-11-30-m6-paced-playback.md)*); its agent graph adds up every turn, so the whole team shows as having worked. It is also the **fallback**: whenever a live run is refused or fails on our side (budget, daily caps, busy gateway, search down), the message offers the same button. Replays need the backend awake like any page load; the keep-alive pinger (O-21, M9) covers judging.
 
 **Rubric criteria served:**
 - **Presentation:** the first screen is presentable whatever earlier visitors did; the full team at work is one click away. A shorter intro leaves room for it.
@@ -42,7 +42,7 @@ About 5 runs, ≈ $0.25–0.30; with retakes ≤ $0.60. Turns 2–4 get one dry 
 | D-057 (new) | **The recorded run is an ordinary chat flagged as recorded** (a nullable `recorded_label` on `sessions`, additive, D-024). Recorded chats are listed first under their label, and **read-only**: the backend refuses new messages in them (new error kind `recorded_chat`, 409), so no visitor can change the demo. Made only by a pin script (owner or Claude, reading `DATABASE_URL` by name); no admin UI (D-046). In a recorded chat the graph sums every turn. **Fallback:** "Watch a recorded run" shows on every refusal or failed run except input and state errors (`input_too_long`, `other` on empty input, `chat_busy`, `not_found`, `recorded_chat`, `timer_*`). M9's database clean-up keeps recorded chats; `SHOW_FULL_EMAILS` stays off. |
 | D-040 (edit in place) | "The first view" becomes **"one click from the first view"**: the empty state keeps the live starter cards, with the recorded-run button right below them (owner, 2026-11-30). The roadmap's M6 row says the same. |
 
-**No stretch** (owner, 2026-11-30): no sped-up replay; the summed graph shows the team.
+**No stretch** (owner, 2026-11-30): no sped-up replay; the summed graph shows the team. *Reversed later the same day by the owner: the recording plays back in about a minute ([M6-T8 plan](2026-11-30-m6-paced-playback.md)).*
 
 ## Design
 

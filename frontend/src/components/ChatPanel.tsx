@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { offersRecording, type Timer } from '../chat/client'
 import type { ChatState } from '../chat/events'
 import { BattlecardCard } from './BattlecardCard'
@@ -53,6 +53,7 @@ export interface TimerActions {
 const WORKING: Record<string, string> = {
   lead_finder: 'The Lead Finder is finding and checking a decision-maker…',
   emailer: 'The Emailer is writing the email…',
+  competitor_analyst: 'The Competitor Analyst is mapping the rivals…',
 }
 
 function workingLine(state: ChatState): string {
@@ -93,9 +94,25 @@ export function ChatPanel({
       </button>
     ) : null
 
-  useEffect(() => {
+  // The log follows new content unless the reader has scrolled up to read something.
+  const following = useRef(true)
+  const lastTop = useRef(0)
+  const onLogScroll = () => {
     const log = logRef.current
-    if (log) log.scrollTop = log.scrollHeight
+    if (!log) return
+    const fromEnd = log.scrollHeight - log.scrollTop - log.clientHeight
+    if (log.scrollTop < lastTop.current) following.current = false
+    // Generous, since content keeps landing while a reader scrolls back down.
+    else if (fromEnd < log.clientHeight / 3) following.current = true
+    lastTop.current = log.scrollTop
+  }
+  // Before paint, so a shrinking log's clamped scroll position never reads as a scroll up.
+  useLayoutEffect(() => {
+    const log = logRef.current
+    if (!log) return
+    if (state.items.length === 0 || pendingText !== null) following.current = true
+    if (following.current) log.scrollTop = log.scrollHeight
+    lastTop.current = log.scrollTop
   }, [state.items.length, state.streaming, state.running, pendingText])
 
   const disabled = !ready || busy
@@ -122,7 +139,13 @@ export function ChatPanel({
         Conversation
       </h2>
 
-      <div ref={logRef} className={styles.log} role="log" aria-live="polite">
+      <div
+        ref={logRef}
+        className={styles.log}
+        role="log"
+        aria-live="polite"
+        onScroll={onLogScroll}
+      >
         {replaying ? (
           <p className={styles.working} role="status">
             <span className={styles.dot} aria-hidden="true" />

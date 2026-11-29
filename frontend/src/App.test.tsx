@@ -218,7 +218,8 @@ describe('App', () => {
     )
   })
 
-  it('offers the recorded run under the starters and opens it read-only, every turn summed', async () => {
+  it('offers the recorded run under the starters and plays it back read-only, every turn summed', async () => {
+    vi.useFakeTimers()
     vi.stubGlobal('fetch', backend({ chats: [RECORDED] })) // search off: no starters, still offered
     renderApp()
     await act(async () => {})
@@ -251,12 +252,48 @@ describe('App', () => {
       source.emit({ id: 5, run_id: 'r2', type: 'user_message', text: 'Which rival worries you?' })
       source.emit({ id: 6, run_id: 'r2', type: 'run_finished', status: 'done' })
     })
+    // It plays back: only the first turn shows at first.
+    expect(screen.getByText('Research Gymshark')).toBeTruthy()
+    expect(screen.queryByText('Which rival worries you?')).toBeNull()
+    await act(() => vi.advanceTimersByTimeAsync(10_000))
+    expect(screen.getByText('Which rival worries you?')).toBeTruthy()
     expect(screen.getByText(/replayed without spending budget/)).toBeTruthy()
     expect(screen.queryByRole('textbox', { name: 'Message A-SDR' })).toBeNull()
     expect(screen.getByText(/This recorded run is read-only/)).toBeTruthy()
     // The first turn's handoff still shows after the second turn.
     const analyst = screen.getByRole('group', { name: 'Competitor Analyst' })
     expect(analyst.textContent).toContain('done')
+  })
+
+  it('opens a chat link only once the chat list answers, so the recorded run plays from the top', async () => {
+    vi.useFakeTimers()
+    window.location.hash = `#/chat/${CHAT}`
+    let release = () => {}
+    const listed = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const base = backend({ chats: [RECORDED] })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        url.endsWith('/api/chats') && init?.method !== 'POST'
+          ? listed.then(() => base(url, init))
+          : base(url, init),
+      ),
+    )
+    renderApp()
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(FakeEventSource.instances).toHaveLength(0)
+
+    await act(async () => release())
+    const source = FakeEventSource.instances.at(-1)!
+    act(() => {
+      source.emit({ id: 1, run_id: 'r1', type: 'user_message', text: 'Research Gymshark' })
+      source.emit({ id: 2, run_id: 'r1', type: 'run_finished', status: 'done' })
+      source.emit({ id: 3, run_id: 'r2', type: 'user_message', text: 'Which rival worries you?' })
+    })
+    expect(screen.getByText('Research Gymshark')).toBeTruthy()
+    expect(screen.queryByText('Which rival worries you?')).toBeNull()
   })
 
   it('hides the recorded-run button when there is none, and waits for the chat list', async () => {
