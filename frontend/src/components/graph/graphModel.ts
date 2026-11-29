@@ -3,7 +3,8 @@ import { ORCHESTRATOR_TOOLS, SUBAGENTS, TIMERS_TOOL, agentName, type SubagentDef
 
 /**
  * What the graph shows, built from the chat state (pure). The reducer clears `tools` and
- * `handoffs` on each new message, so every counter is per run, and a replay gives the same graph.
+ * `handoffs` on each new message, so every counter is per run (in the recorded run it sums every
+ * turn instead, D-057), and a replay gives the same graph.
  */
 
 export interface GraphInput {

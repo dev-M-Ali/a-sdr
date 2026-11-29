@@ -7,6 +7,8 @@ interface Options {
   retryMs?: number
   /** False until the backend is awake, so a cold start doesn't push the retries out to 60 s. */
   enabled?: boolean
+  /** The recorded run (D-057): the graph sums every turn. */
+  sumTurns?: boolean
 }
 
 /**
@@ -15,12 +17,17 @@ interface Options {
  */
 export function useChatStream(
   chatId: string | null,
-  { EventSourceImpl = globalThis.EventSource, retryMs = 2_000, enabled = true }: Options = {},
+  {
+    EventSourceImpl = globalThis.EventSource,
+    retryMs = 2_000,
+    enabled = true,
+    sumTurns = false,
+  }: Options = {},
 ) {
   const [state, dispatch] = useReducer(chatReducer, initialChatState)
 
   useEffect(() => {
-    dispatch({ type: 'reset' })
+    dispatch({ type: 'reset', sumTurns })
     if (!chatId || !enabled || !EventSourceImpl) return
     let source: EventSource | null = null
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -56,7 +63,7 @@ export function useChatStream(
       source?.close()
       clearTimeout(timer)
     }
-  }, [chatId, enabled, EventSourceImpl, retryMs])
+  }, [chatId, enabled, EventSourceImpl, retryMs, sumTurns])
 
   return state
 }

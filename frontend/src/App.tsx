@@ -44,12 +44,20 @@ export default function App({ EventSourceImpl }: Props = {}) {
   const ready = status === 'ready'
   const { route, openChat, openOutbox } = useChatRoute()
   const chatId = route.page === 'chat' ? route.chatId : null
-  const chat = useChatStream(chatId, { EventSourceImpl, enabled: ready })
   const [chats, setChats] = useState<ChatSummary[] | null>(null)
+  // The recorded run (D-057): the backend lists recorded chats first.
+  const recordedChat = chats?.find((c) => c.recorded) ?? null
+  const openRecorded = chatId !== null && recordedChat?.id === chatId ? recordedChat : null
+  const chat = useChatStream(chatId, {
+    EventSourceImpl,
+    enabled: ready,
+    sumTurns: openRecorded !== null,
+  })
   const [sidebarOpen, setSidebarOpen] = useState(isWide)
   // A sent message, echoed until its run reports back; `runId` is null while the POST is out.
   const [pendingRun, setPendingRun] = useState<{ runId: string | null; text: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [errorKind, setErrorKind] = useState<string | undefined>(undefined)
   const timers = useTimers({ enabled: ready, openChatId: chatId })
   const [timerRunId, setTimerRunId] = useState<string | null>(null)
   const [timerError, setTimerError] = useState<string | null>(null)
@@ -126,7 +134,10 @@ export default function App({ EventSourceImpl }: Props = {}) {
         // clicked); "already ran" opens the chat it ran in instead.
         setTimerError(result.message)
         if (result.kind === 'timer_ran' && result.chatId) openChat(result.chatId)
-        else setError(result.message)
+        else {
+          setError(result.message)
+          setErrorKind(result.kind)
+        }
         return
       }
       setPendingRun(null)
@@ -158,6 +169,7 @@ export default function App({ EventSourceImpl }: Props = {}) {
     if (!result.ok) {
       setPendingRun(null)
       setError(result.message)
+      setErrorKind(result.kind)
       return false
     }
     setPendingRun({ runId: result.data.run_id, text })
@@ -237,6 +249,17 @@ export default function App({ EventSourceImpl }: Props = {}) {
               loading={chatId !== null && chat.lastId === 0}
               pendingText={awaitingRun && pendingRun ? pendingRun.text : null}
               timers={timerActions}
+              errorKind={errorKind}
+              recording={{
+                status: chats === null ? 'loading' : recordedChat ? 'ready' : 'none',
+                onWatch: () => recordedChat && select(recordedChat.id),
+              }}
+              recordedChat={
+                openRecorded && {
+                  createdAt: openRecorded.created_at,
+                  onNewChat: () => select(null),
+                }
+              }
             />
             <GraphPanel
               running={chat.running || awaitingRun}

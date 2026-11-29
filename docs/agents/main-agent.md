@@ -170,15 +170,18 @@ The checks are strict on purpose: case 1 fails on an unfinished plan or ids in t
 | Failure | User sees | Fallback |
 |---|---|---|
 | Gateway 429 after retries, or too many runs at once | "A-SDR is busy…" | Try again in a minute |
-| Budget error or budget floor | "The demo's AI budget is used up…" | Recorded runs (M6) |
+| Budget error or budget floor | "The demo's AI budget is used up…" | The recorded run (D-057) |
 | Search quota or auth error | "Web search is unavailable right now…" | Run ends early, no empty brief |
 | A search fails after its retry | Its tool node shows "Search failed" | The agent writes with what it has; 3 failures in a row withdraw the tools |
 | `max_tokens`, refusal, timeout | A short "couldn't finish" line; partial text kept | Retry |
 | Server restart mid-run | "This run was interrupted…" (after its deadline) | Send again |
 | Browser, network or daily limit | The limit message, with the configured number | Later |
 | Database or gateway down | "A-SDR's services didn't respond…" | Try again in a moment |
+| A message to the recorded run | "This is a recorded demo run, so it can't continue…" | New chat |
 
-Every refusal and failed run carries one `error_kind` from `app/run_errors.py`, with its friendly message. The API refuses with a status code: 413 `input_too_long`, 422 empty input (`other`), 404 `not_found`, 409 `chat_busy`, 429 `visitor_limit`, `ip_limit` or `daily_limit`, and 503 `busy`, `budget_floor`, `not_configured` or `unavailable`. The limit checks and the run's start hold one lock, so parallel requests can't all pass a limit before any is counted.
+Every row except input and state errors also offers **Watch a recorded run instead** under its message ([ui.md](../ui.md#layout), D-057).
+
+Every refusal and failed run carries one `error_kind` from `app/run_errors.py`, with its friendly message. The API refuses with a status code: 413 `input_too_long`, 422 empty input (`other`), 404 `not_found`, 409 `chat_busy` or `recorded_chat` (refused before any limit counts, D-057), 429 `visitor_limit`, `ip_limit` or `daily_limit`, and 503 `busy`, `budget_floor`, `not_configured` or `unavailable`. The limit checks and the run's start hold one lock, so parallel requests can't all pass a limit before any is counted.
 
 ## Reliability checks (M1-T12)
 Offline tests cover each failure path; the live-only checks run with the M1 close-out.
@@ -215,6 +218,7 @@ Offline tests (models stubbed, nothing spent); the live path was checked in M5-T
 On the live URL in a private window: click a starter card. The plan, the search nodes, "Writing the brief" and then a brief with a source-check badge must appear, and every source link must open the cited page. Then ask a follow-up question; it must use the brief.
 
 ## Changelog
+- 2026-11-30: M6-T1/T2 (D-057): the recorded run; a message to it is refused with `recorded_chat` (409); refusals and failed runs offer it as the fallback.
 - 2026-11-29: M5-T9: the chat's timer card and "Scheduled task" message mask addresses like the bell does (`for_public`).
 - 2026-11-29: M5-T8: timer reliability checks recorded; tests added for two clicks at once, concurrent claims, a skipped DST time and the bell waiting for the backend.
 - 2026-11-29: M5-T1: `schedule_timer`, the `timer` event, scheduled messages, `<now>` and `tz`, `instructions` on `emailer`, the scope rule widened (D-054, D-055).

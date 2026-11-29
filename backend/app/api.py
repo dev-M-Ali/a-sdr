@@ -90,7 +90,15 @@ async def list_chats(request: Request) -> Any:
         rows = await db.list_sessions(limit=CHAT_LIST_SIZE)
     except DatabaseUnavailableError:
         return refuse("unavailable", 503)
-    return [{"id": str(r["id"]), "title": r["title"], "created_at": r["created_at"]} for r in rows]
+    return [
+        {
+            "id": str(r["id"]),
+            "title": r["title"],
+            "created_at": r["created_at"],
+            "recorded": r.get("recorded_label"),  # the recorded run's label (D-057), else null
+        }
+        for r in rows
+    ]
 
 
 @router.get("/outbox")
@@ -137,8 +145,11 @@ async def post_message(chat_id: UUID, body: MessageIn, request: Request) -> Any:
         return text
     try:
         engine.agent()
-        if not await db.session_exists(chat_id):
+        recorded = await db.session_recorded(chat_id)
+        if recorded is None:
             return refuse("not_found", 404)
+        if recorded:  # the recorded run is read-only (D-057), refused before any limit counts
+            return refuse("recorded_chat", 409)
         return await _admit(request, text, body.visitor_id, chat_id=chat_id, tz=body.tz)
     except LLMNotConfiguredError:
         return refuse("not_configured", 503)

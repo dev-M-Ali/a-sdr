@@ -151,11 +151,59 @@ class Database:
         return await self._run(op)
 
     async def list_sessions(self, limit: int = 50) -> list[dict[str, Any]]:
+        """Recorded chats first (D-057), then the `limit` newest others; recorded ones never
+        fall off the list."""
+
         def op(conn: psycopg.Connection[DictRow]) -> list[dict[str, Any]]:
             return conn.execute(
-                "SELECT id, title, created_at FROM sessions ORDER BY created_at DESC LIMIT %s",
+                "(SELECT id, title, created_at, recorded_label FROM sessions"
+                "  WHERE recorded_label IS NOT NULL ORDER BY created_at)"
+                " UNION ALL"
+                " (SELECT id, title, created_at, recorded_label FROM sessions"
+                "  WHERE recorded_label IS NULL ORDER BY created_at DESC LIMIT %s)",
                 (limit,),
             ).fetchall()
+
+        return await self._run(op)
+
+    async def session_recorded(self, session_id: UUID) -> bool | None:
+        """None when the chat doesn't exist; otherwise whether it is a recorded run (D-057)."""
+
+        def op(conn: psycopg.Connection[DictRow]) -> bool | None:
+            row = conn.execute(
+                "SELECT recorded_label FROM sessions WHERE id = %s", (session_id,)
+            ).fetchone()
+            return None if row is None else row["recorded_label"] is not None
+
+        return await self._run(op)
+
+    async def set_recorded(self, session_id: UUID, label: str | None) -> str:
+        """Pins (a label) or unpins (None) a chat as the recorded run, for scripts/pin_recorded.py.
+        Returns "ok", "not_found" or "busy" (a running run or a pending timer: still changing)."""
+
+        def op(conn: psycopg.Connection[DictRow]) -> str:
+            with conn.transaction():
+                if (
+                    conn.execute(
+                        "SELECT 1 FROM sessions WHERE id = %s FOR UPDATE", (session_id,)
+                    ).fetchone()
+                    is None
+                ):
+                    return "not_found"
+                if (
+                    label is not None
+                    and conn.execute(
+                        "SELECT 1 FROM runs WHERE session_id = %s AND status = 'running'"
+                        " UNION ALL SELECT 1 FROM timers WHERE session_id = %s"
+                        "  AND status = 'pending' AND due_at > now() - make_interval(hours => %s)",
+                        (session_id, session_id, TIMER_EXPIRY_H),
+                    ).fetchone()
+                ):
+                    return "busy"
+                conn.execute(
+                    "UPDATE sessions SET recorded_label = %s WHERE id = %s", (label, session_id)
+                )
+                return "ok"
 
         return await self._run(op)
 

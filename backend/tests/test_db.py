@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import psycopg
 import pytest
@@ -103,7 +103,13 @@ async def test_migrations_are_idempotent(test_url: str) -> None:
     await again.ensure_schema()  # nothing pending: must not fail or re-apply
     with psycopg.connect(test_url) as conn:
         rows = conn.execute("SELECT version FROM schema_migrations").fetchall()
-    assert sorted(rows) == [("001_init",), ("002_runs",), ("003_leads",), ("004_timers",)]
+    assert sorted(rows) == [
+        ("001_init",),
+        ("002_runs",),
+        ("003_leads",),
+        ("004_timers",),
+        ("005_recorded",),
+    ]
 
 
 @pytest.mark.anyio
@@ -111,7 +117,7 @@ async def test_concurrent_migrations_are_serialised(test_url: str) -> None:
     await asyncio.gather(*(Database(test_url).ensure_schema() for _ in range(3)))
     with psycopg.connect(test_url) as conn:
         count = conn.execute("SELECT count(*) FROM schema_migrations").fetchone()
-    assert count == (4,)
+    assert count == (5,)
 
 
 @pytest.mark.anyio
@@ -326,3 +332,35 @@ async def test_timers_list_claim_release_and_expiry(test_url: str) -> None:
     assert await db.count_live_timers(due_after=now + timedelta(hours=1)) == 1  # "later"
     assert await db.claim_timer(later, chat) is True  # run early with "Run now"
     assert await db.count_live_timers(due_after=now + timedelta(hours=1)) == 0
+
+
+@pytest.mark.anyio
+async def test_recorded_chats_list_first_refuse_busy_pins_and_unpin(test_url: str) -> None:
+    """The real SQL behind the FakeDatabase's recorded run (M6, D-057)."""
+    db = Database(test_url)
+    recording = await db.create_session("recording")
+    newer = await db.create_session("newer")
+    assert await db.session_recorded(recording) is False
+    assert await db.session_recorded(uuid4()) is None
+
+    assert await db.set_recorded(uuid4(), "x") == "not_found"
+    timer = await db.create_timer(
+        recording,
+        run_id=None,
+        label="t",
+        prompt="p",
+        due_at=datetime.now(UTC) + timedelta(days=1),
+        new_chat=False,
+    )
+    assert await db.set_recorded(recording, "Demo") == "busy"  # a pending timer
+    assert await db.claim_timer(timer, recording)
+    assert await db.set_recorded(recording, "Demo") == "ok"
+    assert await db.session_recorded(recording) is True
+
+    listed = await db.list_sessions(limit=1)  # the limit counts only unrecorded chats
+    assert [(r["id"], r["recorded_label"]) for r in listed] == [
+        (recording, "Demo"),
+        (newer, None),
+    ]
+    assert await db.set_recorded(recording, None) == "ok"
+    assert await db.session_recorded(recording) is False

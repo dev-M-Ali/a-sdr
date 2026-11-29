@@ -23,6 +23,7 @@ ErrorKind = Literal[
     "input_too_long",
     "not_configured",
     "not_found",
+    "recorded_chat",
     "timer_ran",
     "timer_not_found",
     "other",
@@ -53,6 +54,9 @@ MESSAGES: Final[dict[ErrorKind, str]] = {
     "input_too_long": "Please keep your message under {n} characters.",
     "not_configured": "Live runs aren't available right now.",
     "not_found": "This chat doesn't exist. Start a new chat instead.",
+    "recorded_chat": (
+        "This is a recorded demo run, so it can't continue. Start a new chat to try it live."
+    ),
     "timer_ran": "This timer has already run. Open its chat to see the result.",
     "timer_not_found": "This timer has expired or no longer exists.",
     "other": "Something went wrong during this run. Please try again.",

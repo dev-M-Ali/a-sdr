@@ -1,6 +1,6 @@
 # M6 Recorded demo run: plan
 
-**Status:** draft for the owner's approval. Brief by the owner's request (2026-11-29); the owner's answers (2026-11-30) folded in; independently reviewed twice (changes at the end).
+**Status:** approved by the owner on 2026-11-30, without the stretch. Brief by the owner's request (2026-11-29); the owner's answers (2026-11-30) folded in; independently reviewed twice (changes at the end).
 
 ## TL;DR
 
@@ -39,10 +39,10 @@ About 5 runs, ≈ $0.25–0.30; with retakes ≤ $0.60. Turns 2–4 get one dry 
 
 | ID | Decision |
 |---|---|
-| D-056 (new) | **The recorded run is an ordinary chat flagged as recorded** (a nullable `recorded_label` on `sessions`, additive, D-024). Recorded chats are listed first under their label, and **read-only**: the backend refuses new messages in them (new error kind `recorded_chat`, 409), so no visitor can change the demo. Made only by a pin script (owner or Claude, reading `DATABASE_URL` by name); no admin UI (D-046). In a recorded chat the graph sums every turn. **Fallback:** "Watch a recorded run" shows on every refusal or failed run except input and state errors (`input_too_long`, `other` on empty input, `chat_busy`, `not_found`, `recorded_chat`, `timer_*`). M9's database clean-up keeps recorded chats; `SHOW_FULL_EMAILS` stays off. |
+| D-057 (new) | **The recorded run is an ordinary chat flagged as recorded** (a nullable `recorded_label` on `sessions`, additive, D-024). Recorded chats are listed first under their label, and **read-only**: the backend refuses new messages in them (new error kind `recorded_chat`, 409), so no visitor can change the demo. Made only by a pin script (owner or Claude, reading `DATABASE_URL` by name); no admin UI (D-046). In a recorded chat the graph sums every turn. **Fallback:** "Watch a recorded run" shows on every refusal or failed run except input and state errors (`input_too_long`, `other` on empty input, `chat_busy`, `not_found`, `recorded_chat`, `timer_*`). M9's database clean-up keeps recorded chats; `SHOW_FULL_EMAILS` stays off. |
 | D-040 (edit in place) | "The first view" becomes **"one click from the first view"**: the empty state keeps the live starter cards, with the recorded-run button right below them (owner, 2026-11-30). The roadmap's M6 row says the same. |
 
-**Stretch, only after T5 ships (working core first):** a **[▶ Replay · sped up]** button that re-plays the recording's stored events at an even pace (~10 s per turn), so the graph lights up agent by agent with the new glow. Frontend only; labelled as sped up, never live. Built only if you say so and time allows after the core.
+**No stretch** (owner, 2026-11-30): no sped-up replay; the summed graph shows the team.
 
 ## Design
 
@@ -54,16 +54,16 @@ About 5 runs, ≈ $0.25–0.30; with retakes ≤ $0.60. Turns 2–4 get one dry 
 - `scripts/smoke.py`: skips the recording check when none exists; with `--expect-recorded` (after T5) it requires a recorded chat and reads its events until `run_finished`, with a timeout (the stream never closes on its own).
 - Masking (D-050) is unchanged: the replay already goes through `for_public`.
 
-### Frontend (T3), per [ui.md](../ui.md); core first, in this order
+### Frontend (T3), per [ui.md](../ui.md)
 1. **Recorded-run button** below the starter cards: "▶ Watch a recorded run" with a "Recorded" tag and a one-line hint ("a full multi-turn run, replayed without spending budget"), styled apart from the starters (outlined or tinted, play icon), theme tokens only. Rendered outside the `search` gate; shown disabled ("Waking…") until the chat list loads, then enabled, or hidden if no recording exists. Opens the first recorded chat.
 2. **Sidebar:** the recording on top under its label, with a "Recorded" badge.
 3. **Recording view:** a banner ("Recorded demo run · a real run from {date}, replayed without spending budget"); the composer is replaced by **[New chat]**; the graph sums every turn (the reducer keeps handoffs and tool counts across `user_message` events in a recorded chat, where today it resets them each turn).
 4. **Timer cards in a replay** show "Ran" when a later `user_message` carries that timer's id. Code change: the user item keeps `scheduled.timer_id` (today it keeps only a boolean); `GET /timers` lists a ran timer for only 24 h.
 5. **Fallback button** on both paths. Code changes: App's `error` keeps its kind (today a plain string), and the `notice` item for a failed `run_finished` keeps `error_kind` (today text only). Old public chats that failed on budget show it too; that is fine.
-6. Works at 375 px; keyboard reachable. Then the stretch, if approved.
+6. Works at 375 px; keyboard reachable.
 
 ### Docs (T1)
-D-056 and the D-040 edit in decisions.md; ui.md (empty state, sidebar, recording view, fallback); main-agent.md's error table and status list (`409 recorded_chat`, its "Recorded runs (M6)" rows made real) and emailer.md's row; README Features (the recorded run, D-035); roadmap (tasks, NOW/NEXT, the M6 row, IMP-2 marked done: PR #18 merged); M9's clean-up line keeps recorded chats; CLAUDE.md repo layout names `pin_recorded`.
+D-057 and the D-040 edit in decisions.md; ui.md (empty state, sidebar, recording view, fallback); main-agent.md's error table and status list (`409 recorded_chat`, its "Recorded runs (M6)" rows made real) and emailer.md's row; README Features (the recorded run, D-035); roadmap (tasks, NOW/NEXT, the M6 row, IMP-2 marked done: PR #18 merged); M9's clean-up line keeps recorded chats; CLAUDE.md repo layout names `pin_recorded`.
 
 ### Misc, done on this branch (owner's requests)
 - **IMP-3 (2026-11-29):** the working agent's glow is more dramatic: the `glow` token (theme.ts) is a dark ring, a strong inner glow and two widening blooms; the breathe is deeper and faster (opacity 0.35↔1, scale 1↔1.05, 1.8 s); the working card sits above its neighbours; the floor gutter is 30 px in both places (`.scroller` padding and `FLOOR_PADDING`) so the halo isn't clipped. Reduced motion keeps a steady glow. ui.md updated. Checked in the browser with a simulated working card (no budget).
@@ -73,7 +73,6 @@ D-056 and the D-040 edit in decisions.md; ui.md (empty state, sidebar, recording
 
 | Item | Blocks |
 |---|---|
-| Approve the plan; say whether the stretch is wanted | T1 |
 | Copy `.env.local` into the worktree (or run the pin script yourself), so the local recording backend and the pin script read their values by name | T5 |
 | Open the PR (O-27) | T4 |
 | O-41: Render's `RUNS_PER_DAY`; the recording's ~5 runs count against the daily total | T5 |
@@ -88,7 +87,7 @@ D-056 and the D-040 edit in decisions.md; ui.md (empty state, sidebar, recording
 | M6-T4 | Ship (independent code review first; the owner opens the PR) | any | Smoke test passes on the live URL (the recording check skips) |
 | M6-T5 | Dry run, then record the scripted chat and pin it | live data | Every turn shows its chain (above), the follow-up in the same chat; replays fully on the live URL with the whole team on the graph, leads masked; `smoke.py --expect-recorded` passes; **the owner reads the outputs** ("output a salesperson would actually send") |
 | M6-T6 | Reliability checks | any | Refresh during the replay; the replay while the backend wakes; a live run refused locally (`MAX_CONCURRENT_RUNS=0` → `busy`) shows the fallback and it opens; posting to the recording is refused; two visitors open it at once |
-| M6-T7 | Polish, close, owner's live sign-off (then the stretch if approved) | frontend/, docs/ | [Definition of done](../workflow.md#5-definition-of-done) |
+| M6-T7 | Polish, close, owner's live sign-off | frontend/, docs/ | [Definition of done](../workflow.md#5-definition-of-done) |
 
 **Budget:** T5 ≈ $0.25–0.30, dry run and retakes included ≤ $0.60; everything else uses tests or no LLM at all.
 
@@ -98,6 +97,6 @@ D-056 and the D-040 edit in decisions.md; ui.md (empty state, sidebar, recording
 
 ## Review changes
 
-**First review** (fresh reviewer, 2026-11-29). **Applied:** the T6 refusal uses `MAX_CONCURRENT_RUNS=0` (`RUNS_PER_DAY=0` turns that cap off); timer cards in replays show "Ran" from the replay, since ran timers leave `GET /timers` after 24 h; the first-view change edits D-040 in place; the button is rendered outside the search gate and checked at 375 px; the fallback also shows on failed runs; T5 lists the chain and budgets for retakes; the fallback rule became "every refusal except input and state errors"; a second decision row was folded into D-056; the dead timer-run refusal was dropped; docs targets corrected; owner actions added; a smoke check for the recording; the paced replay is labelled "sped up"; the TL;DR names its reliance on the backend being awake. On the glow, ui.md's "no neon" still holds: the halo is the theme's green, made stronger by the owner's request. (A starter-matching key it asked for became moot when the owner chose a single recording.)
+**First review** (fresh reviewer, 2026-11-29). **Applied:** the T6 refusal uses `MAX_CONCURRENT_RUNS=0` (`RUNS_PER_DAY=0` turns that cap off); timer cards in replays show "Ran" from the replay, since ran timers leave `GET /timers` after 24 h; the first-view change edits D-040 in place; the button is rendered outside the search gate and checked at 375 px; the fallback also shows on failed runs; T5 lists the chain and budgets for retakes; the fallback rule became "every refusal except input and state errors"; a second decision row was folded into D-057; the dead timer-run refusal was dropped; docs targets corrected; owner actions added; a smoke check for the recording; the paced replay is labelled "sped up"; the TL;DR names its reliance on the backend being awake. On the glow, ui.md's "no neon" still holds: the halo is the theme's green, made stronger by the owner's request. (A starter-matching key it asked for became moot when the owner chose a single recording.)
 
 **Second review** (fresh reviewer, after the owner's answers, 2026-11-30). **Applied:** turn 3 was an email "revision", which the Emailer can't do (a second email to the same lead becomes a follow-up, so Sandbox mail would show three emails); it now runs the Competitor Analyst again on the named rival, a supported path; the graph sums every turn in a recorded chat, because the reducer resets it on each `user_message` and an instant replay would show only the last run; T5 records from a local backend with the visitor and IP caps off, after a dry run, since the script alone uses the default 5 runs per visitor; the smoke check skips until T5 and reads until `run_finished` with a timeout; T3 now names the three code changes the plan had described as existing (the notice's `error_kind`, the user item's `timer_id`, App's error kind); turn 2 no longer assumes a "strong" fit; the button shows disabled until the chat list loads; turn 1 is the Gymshark starter on purpose; the follow-up is set "in 3 days" and run early with Run now, for realism; the sidebar shows the label; the T3 order and the stretch follow "working core first"; budget lowered to the measured cost. **Not applied:** none rejected.

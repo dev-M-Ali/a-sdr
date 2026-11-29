@@ -88,7 +88,7 @@ backend/:  uv run ruff check .    uv run ruff format --check .    uv run mypy ap
 frontend/: npm run lint    npm run typecheck    npm test    npm run build
 ```
 - **Run locally:** `uv run uvicorn app.main:app --port 8000` in `backend/`; `npm run dev` in `frontend/`.
-- **Smoke test** (after each deploy): `uv run python scripts/smoke.py --frontend <url> --backend <url>`.
+- **Smoke test** (after each deploy): `uv run python scripts/smoke.py --frontend <url> --backend <url>` (add `--expect-recorded` once the recorded run is pinned).
 - **Live gateway check** (spends budget; only when the gateway's behaviour is in question): `uv run python scripts/gateway_check.py`.
 - Database tests need `TEST_DATABASE_URL` (a local Postgres 18 database) and are skipped without it.
 
@@ -113,7 +113,7 @@ backend/app/checks/  code checks (source check, email gate, competitor check)
 backend/app/tools/   shared tools (web_search: Tavily, source registry, search caps;
                      leads: Hunter.io lookups, lead cache, email masking)
 backend/migrations/  SQL migrations, applied at start-up; additive only (D-024)
-backend/scripts/     gateway_check, secret_scan, smoke
+backend/scripts/     gateway_check, secret_scan, smoke, pin_recorded (the recorded run, D-057)
 backend/evals/       live eval cases per agent (spend budget; results gitignored)
 backend/tests/
 frontend/src/        React app; theme.ts is the single tokens file (ui.md); chat/ holds the
