@@ -42,7 +42,7 @@ class CompetitorAnalysis(BaseModel):
     competitors: list[Competitor] = Field(description="Up to 3 likely competitors.")
     win_points: list[WinPoint] = Field(description="Up to 3 points on how SSI wins.")
     gaps: list[str] = Field(
-        description="Up to 4 short items a salesperson would want that you couldn't find."
+        description="Up to 4 short items on the rivals or win points that you couldn't find."
     )
 
 

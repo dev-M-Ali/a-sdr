@@ -75,9 +75,11 @@ Runner: `uv run python -m evals.main_agent --cases 14,15,16,17` from `backend/` 
 
 **What the evals caught:**
 - **Common words in a rival's name** (fixed, tested): "data engineering teams" counted as naming "Brightlane Engineering", so the gate rejected every email in cases 15 and 16, and win points were dropped. A firm now counts as named only by its first distinctive word, and common industry words ("engineering", "data", "cloud"…) are generic.
-- **Reply length:** with a brief, a battlecard and an email, Sonnet wrote 3 sentences against the prompt's 1–2. The prompt now allows one sentence per thing saved (at most 3) and drops "nothing was sent" (the outbox says it); case 13 then passed. M2's case 6 failed the same check (3 sentences) before this edit and wasn't re-run.
+- **Reply length:** with a brief, a battlecard and an email, Sonnet wrote 3 sentences against the prompt's 1–2. The prompt now allows one sentence per thing saved (brief, battlecard, leads, email: at most 4) and drops "nothing was sent" (the outbox says it); case 13 then passed. M2's case 6 failed the same check (3 sentences) before this edit and wasn't re-run.
 
-**For the merged caps (M4-T6):** a full chain costs about $0.06 (planned $0.05), takes 35–40 s, and uses 4 searches (up to 8) and 8 requests in all (6 of them the main agent's, within `REQUEST_LIMIT` 10).
+**Merged code (M4-T6, after M3 and Sandbox mail):** cases 6 (M2), 10 (M3), 14 and 17 pass ($0.22). Case 10 first failed its "address masked" check: the check read the stored address, which has been unmasked since M3 moved masking to every response (D-050); it now checks what leaves the backend, and the saved run passes it.
+
+**Caps (M4-T6):** a battlecard chain costs about $0.05–0.06, takes 35–42 s, and uses 4–5 searches and 8–9 requests in all. **Every agent in one run** (the Gymshark starter card, T7, local): brief, battlecard (3 rivals, 4 of 4 facts), Lead Finder (1 verified) and an email that opened on SSI's edge and named no rival: $0.10, about 80–90 s locally (each database call is a slow round trip from here), 12 requests in all (the main agent's own about 6, within `REQUEST_LIMIT` 12), 6 searches.
 
 ## UI
 - **Graph:** a Competitor Analyst node beside the orchestrator; its searches hang off it.
@@ -94,4 +96,5 @@ Runner: `uv run python -m evals.main_agent --cases 14,15,16,17` from `backend/` 
 On the live URL in a private window: click the Gymshark starter card. The brief, then the Competitor Analyst node with its searches, then a battlecard whose source links open the cited pages, then an email that opens on a win point and names no rival.
 
 ## Changelog
+- 2026-11-29: M4-T7: battlecard card and graph node; the Gymshark starter card runs the full chain; gaps are limited to rivals and win points (a live run listed "no email was drafted" while the Emailer was still to run).
 - 2026-11-29: created (M4-T1).

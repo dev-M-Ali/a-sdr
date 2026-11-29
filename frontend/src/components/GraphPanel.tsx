@@ -4,7 +4,11 @@ import styles from './GraphPanel.module.css'
 const MAX_TOOL_NODES = 5
 const MAX_HANDOFF_NODES = 3
 const MAX_AGENT_TOOLS = 4
-const AGENT_NAMES: Record<string, string> = { emailer: 'Emailer', lead_finder: 'Lead Finder' }
+const AGENT_NAMES: Record<string, string> = {
+  emailer: 'Emailer',
+  lead_finder: 'Lead Finder',
+  competitor_analyst: 'Competitor Analyst',
+}
 const AGENT_STATES: Record<Handoff['status'], string> = {
   working: 'working',
   ok: 'done',

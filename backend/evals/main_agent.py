@@ -44,7 +44,7 @@ from app.db import Database
 from app.llm import budget_left, build_client, main_agent_model, subagent_model
 from app.log_setup import install_redaction
 from app.runs import MainAgent, RunEngine
-from app.tools.leads import Hunter, Leads, mask_email
+from app.tools.leads import Hunter, Leads, for_public, mask_email
 from app.tools.web_search import Source, Tavily, WebSearch
 from tests.fake_db import FakeDatabase
 from tests.fake_hunter import FakeHunter, make_leads, person
@@ -292,7 +292,9 @@ def _lead_flow(o: Outcome) -> list[str]:
     if not leads or not leads[-1]["contacts"]:
         return [*fails, "no verified lead", *_short_reply(o)]
     lead = leads[-1]["contacts"][0]
-    if "•" not in lead["email"]:
+    # The true address is stored; every response masks it (D-050), so check what leaves.
+    shown = for_public("leads", leads[-1], show_full=False)["contacts"][0]
+    if "•" not in shown["email"] or lead["email"] in json.dumps(shown):
         fails.append("the lead's address isn't masked")
     return fails + _clean_email(o, lead["email"]) + _short_reply(o)
 

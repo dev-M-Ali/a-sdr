@@ -39,7 +39,7 @@ Plain text in every field, no markdown. Short sentences a salesperson can read i
 Return CompetitorAnalysis:
 - competitors: up to 3, each with name (the firm's usual name), website (its domain, such as example.com, only if a result shows it) and facts (ids C1, C2 and so on across the battlecard; text; quote; source_id such as S3).
 - win_points: up to 3, ids W1 to W3. Each text is one sentence of at most 30 words that a salesperson could say to the prospect. It never names a rival, because a cold email doesn't name competitors. It claims only what its cited profile lines say, and any number in it appears in those lines. ssi_basis lists the P ids it rests on.
-- gaps: up to 4 short items a salesperson would want that you couldn't find, such as "No public information found on Endava's retail work". No ids, no description of your searches.
+- gaps: up to 4 short items about the competitors or the win points that a salesperson would want and you couldn't find, such as "No public information found on Endava's retail work". Other agents handle contacts, emails and the prospect brief, so never mention those. No ids, no description of your searches.
 
 Return NeedsInput with gaps only when the job gives you nothing to work with.
 </output_format>

@@ -17,7 +17,7 @@ const WIDE = '(min-width: 900px)'
 // can't make the agent ask "which one?". The contacts are made up, on example.com (M2 plan).
 const STARTERS = [
   'Research Formlabs (formlabs.com), the 3D printer maker, and email the right decision-maker',
-  'Research Gymshark (gymshark.com), the fitness apparel brand, and email the right decision-maker',
+  'Research Gymshark (gymshark.com), the fitness apparel brand, show who SSI competes with for their work, and email the right decision-maker leading with our edge',
 ]
 
 const isWide = () => (typeof window.matchMedia === 'function' ? window.matchMedia(WIDE).matches : true)

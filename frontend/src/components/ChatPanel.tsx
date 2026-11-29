@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { ChatState } from '../chat/events'
+import { BattlecardCard } from './BattlecardCard'
 import { BriefCard } from './BriefCard'
 import { EmailCard } from './EmailCard'
 import { LeadsCard } from './LeadsCard'
@@ -96,8 +97,9 @@ export function ChatPanel({
             <p className={styles.emptyText}>
               Name a company. A-SDR plans the research, searches the web and writes a brief on
               whether SSI's software services fit, with a source behind every fact. When the fit
-              is there, its Lead Finder finds a decision-maker and checks them on the web, and its
-              Emailer writes the cold email and sends it to Sandbox mail, never to a real inbox.
+              is there, its Competitor Analyst shows who SSI competes with and how SSI wins, its
+              Lead Finder finds a decision-maker and checks them on the web, and its Emailer
+              writes the cold email and sends it to Sandbox mail, never to a real inbox.
             </p>
             {starters.length > 0 && (
               <div className={styles.starters}>
@@ -134,6 +136,8 @@ export function ChatPanel({
                   )
                 case 'brief':
                   return <BriefCard key={item.id} brief={item.brief} check={item.check} />
+                case 'battlecard':
+                  return <BattlecardCard key={item.id} battlecard={item.battlecard} />
                 case 'leads':
                   return <LeadsCard key={item.id} leads={item.leads} />
                 case 'email':
