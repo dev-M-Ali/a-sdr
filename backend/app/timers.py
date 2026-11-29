@@ -15,6 +15,10 @@ MIN_DELAY: Final = timedelta(minutes=1)
 MAX_DELAY: Final = timedelta(days=14)
 EXPIRY_HOURS: Final = 24  # a timer left unrun this long past due expires
 TIMERS_PER_RUN: Final = 3
+# Timers due within this long skip the global cap: they expire within a day anyway, so the run
+# limits bound them, and the starter card's 2-minute follow-up can never be refused.
+UNCAPPED_WITHIN: Final = timedelta(hours=1)
+MAX_IN_MINUTES: Final = int(MAX_DELAY.total_seconds() // 60)
 MAX_PROMPT_CHARS: Final = 500
 MAX_LABEL_CHARS: Final = 60
 TZ_MAX_CHARS: Final = 64
@@ -27,6 +31,8 @@ def resolve_tz(name: str | None) -> ZoneInfo:
             return ZoneInfo(name)
         except ZoneInfoNotFoundError, ValueError:
             logger.warning("Unknown time zone %r; using UTC", name[:TZ_MAX_CHARS])
+    else:
+        logger.info("No time zone sent; using UTC")
     return ZoneInfo("UTC")
 
 
@@ -61,14 +67,19 @@ def due_time(
     if (in_minutes is None) == (at_local is None):
         return "Give exactly one of in_minutes or at_local."
     if in_minutes is not None:
+        # Checked before building a timedelta, so an absurd value can't overflow.
+        if in_minutes < 1:
+            return "That time is in the past or less than a minute away; pick a later time."
+        if in_minutes > MAX_IN_MINUTES:
+            return "Timers can be at most 14 days ahead; pick an earlier time."
         due = now + timedelta(minutes=in_minutes)
     else:
         assert at_local is not None
         try:
             naive = datetime.strptime(at_local.strip(), "%Y-%m-%dT%H:%M")
-        except ValueError:
+            due = naive.replace(tzinfo=tz).astimezone(UTC)
+        except ValueError, OverflowError:
             return "at_local must be a local time written as YYYY-MM-DDTHH:MM."
-        due = naive.replace(tzinfo=tz).astimezone(UTC)
     if due - now < MIN_DELAY - timedelta(seconds=1):
         return "That time is in the past or less than a minute away; pick a later time."
     if due - now > MAX_DELAY:

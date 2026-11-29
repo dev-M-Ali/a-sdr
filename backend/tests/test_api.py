@@ -371,6 +371,21 @@ async def test_timer_refusals_leave_it_pending() -> None:
     assert _run(s, timer_id).status_code == 202
 
 
+@pytest.mark.anyio
+async def test_the_bell_masks_addresses_in_timer_prompts() -> None:
+    s = Setup()
+    chat = await s.db.create_session("t")
+    await s.db.create_timer(
+        chat,
+        run_id=None,
+        label="Follow-up",
+        prompt="Email dana.cole@example.com again",
+        due_at=datetime.now(UTC) + timedelta(hours=1),
+        new_chat=False,
+    )
+    assert s.client.get("/api/timers").json()[0]["prompt"] == "Email d•••@example.com again"
+
+
 def test_a_message_carries_the_browsers_time_zone() -> None:
     s = Setup()
     response = s.client.post(

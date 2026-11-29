@@ -131,7 +131,8 @@ def rival_names(battlecard: dict[str, Any] | None) -> list[str]:
 
 def thread_with(emails: list[dict[str, Any]], address: str) -> list[dict[str, Any]]:
     """The chat's last emails to this address (the thread a follow-up refers to)."""
-    return [e for e in emails if (e.get("to_email") or "").lower() == address][-THREAD_SIZE:]
+    wanted = address.strip().lower()
+    return [e for e in emails if (e.get("to_email") or "").lower() == wanted][-THREAD_SIZE:]
 
 
 def instruction_issues(text: str, rivals: list[str]) -> list[str]:

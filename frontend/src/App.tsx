@@ -110,6 +110,8 @@ export default function App({ EventSourceImpl }: Props = {}) {
     closeOnNarrow()
   }
 
+  const { dismissToast, toast } = timers
+  const toastId = toast?.id
   const onRunTimer = useCallback(
     async (timer: Timer) => {
       setTimerError(null)
@@ -117,9 +119,11 @@ export default function App({ EventSourceImpl }: Props = {}) {
       setTimerRunId(timer.id)
       const result = await runTimer(timer.id, visitorId())
       setTimerRunId(null)
-      timers.dismissToast()
+      if (toastId === timer.id) dismissToast()
       refreshTimers()
       if (!result.ok) {
+        // Shown in the bell's panel and the chat's error line (where a card or toast was
+        // clicked); "already ran" opens the chat it ran in instead.
         setTimerError(result.message)
         if (result.kind === 'timer_ran' && result.chatId) openChat(result.chatId)
         else setError(result.message)
@@ -129,7 +133,7 @@ export default function App({ EventSourceImpl }: Props = {}) {
       openChat(result.data.chat_id)
       refreshChats()
     },
-    [openChat, refreshTimers, timers],
+    [openChat, refreshTimers, dismissToast, toastId],
   )
 
   const timerActions = useMemo(
@@ -196,6 +200,7 @@ export default function App({ EventSourceImpl }: Props = {}) {
               error={timerError}
               onRun={timerActions.onRun}
               onOpenChat={timerActions.onOpenChat}
+              onOpen={() => setTimerError(null)}
             />
             <span className={styles.live}>Connected</span>
           </div>

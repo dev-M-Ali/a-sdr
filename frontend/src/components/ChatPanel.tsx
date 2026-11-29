@@ -170,7 +170,7 @@ export function ChatPanel({
                       key={item.id}
                       timer={item.timer}
                       listed={timers?.byId.get(item.timer.timerId)}
-                      canRun={timers?.canRun ?? false}
+                      canRun={(timers?.canRun ?? false) && !busy}
                       runningId={timers?.runningId ?? null}
                       now={timers?.now ?? 0}
                       onRun={(timer) => timers?.onRun(timer)}

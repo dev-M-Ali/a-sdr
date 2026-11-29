@@ -134,6 +134,30 @@ describe('timers (M5)', () => {
     expect(screen.queryByText(/Timer due/)).toBeNull()
   })
 
+  it('says so with a Retry when the timers list fails, instead of loading forever', async () => {
+    let fail = true
+    const ok = backend([timer({})]).fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        fail && url.endsWith('/api/timers')
+          ? json({ error_kind: 'unavailable', message: 'Try again.' }, 503)
+          : ok(url, init),
+      ),
+    )
+    renderApp()
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    fireEvent.click(screen.getByRole('button', { name: 'Timers' }))
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    expect(screen.getByText(/Couldn't load the timers/)).toBeTruthy()
+    fail = false
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+      await vi.advanceTimersByTimeAsync(10)
+    })
+    expect(screen.getByText('Follow-up to Formlabs')).toBeTruthy()
+  })
+
   it('shows no toast for timers already due when the page opens', async () => {
     vi.stubGlobal('fetch', backend([timer({})]).fetch)
     renderApp()

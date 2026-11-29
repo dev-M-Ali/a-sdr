@@ -10,6 +10,7 @@ instead of failing after spending; and it turns a `max_tokens` or refusal stop i
 
 import time
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final, Literal
 from uuid import UUID
@@ -34,6 +35,7 @@ from app.timers import (
     MAX_LABEL_CHARS,
     MAX_PROMPT_CHARS,
     TIMERS_PER_RUN,
+    UNCAPPED_WITHIN,
     due_time,
     local_text,
 )
@@ -102,7 +104,7 @@ class MainDeps:
     chat_id: UUID | None = None
     run_id: UUID | None = None
     tz: ZoneInfo = field(default_factory=lambda: ZoneInfo("UTC"))
-    max_pending_timers: int = 30
+    max_pending_timers: int = 100
     timers_set: int = 0
 
     def remaining(self) -> float:
@@ -400,8 +402,14 @@ async def schedule_timer(
     if isinstance(due, str):
         return f"Not scheduled: {due}"
     deps.timers_set += 1  # reserved before any await: a response's tool calls run in parallel
+    soon = datetime.now(UTC) + UNCAPPED_WITHIN
     try:
-        if await deps.db.count_live_timers() >= deps.max_pending_timers:
+        # Count, then insert: two runs at once can overshoot the cap by a timer or two, which
+        # is harmless (it bounds the list, not spend: each run is a click under the limits).
+        if (
+            due > soon
+            and await deps.db.count_live_timers(due_after=soon) >= deps.max_pending_timers
+        ):
             deps.timers_set -= 1
             return "Not scheduled: the app's timer list is full right now. Tell the user."
         timer_id = await deps.db.create_timer(

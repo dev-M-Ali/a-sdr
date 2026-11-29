@@ -87,7 +87,7 @@ def check_draft(
     subject = subject.strip()
     longest = MAX_SUBJECT + (len(REPLY_PREFIX) if subject.lower().startswith(REPLY_PREFIX) else 0)
     if not MIN_SUBJECT <= len(subject) <= longest:
-        issues.append(f"The subject must be {MIN_SUBJECT} to {MAX_SUBJECT} characters.")
+        issues.append(f"The subject must be {MIN_SUBJECT} to {longest} characters.")
     words = len(body.split())
     fewest = MIN_WORDS_IN_THREAD if thread else MIN_WORDS
     if not fewest <= words <= MAX_WORDS:
