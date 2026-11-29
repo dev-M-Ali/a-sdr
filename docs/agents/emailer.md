@@ -1,9 +1,9 @@
 # Emailer
 
-**Status:** building  ·  **Last updated:** 2026-11-29  ·  **Plan:** [2026-11-29-m2-emailer](../plans/2026-11-29-m2-emailer.md)
+**Status:** building  ·  **Last updated:** 2026-11-29  ·  **Plans:** [M2](../plans/2026-11-29-m2-emailer.md), [M5](../plans/2026-11-29-m5-timers.md)
 
 ## Purpose
-Writes one personalized B2B cold email for SSI from the chat's checked prospect brief. Code checks the draft and sends it to Sandbox mail, the in-app sandbox email client; no email leaves the app (D-034).
+Writes one B2B sales email for SSI (D-055): by default a personalised first-touch cold email from the chat's checked prospect brief; on the main agent's `instructions`, any other sales email (a follow-up, a meeting request, a reply), using the chat's earlier emails to the same recipient. Code checks the draft and sends it to Sandbox mail, the in-app sandbox email client; no email leaves the app (D-034).
 
 ## Rubric value
 - **Completeness:** the first handoff from the main agent to a subagent, with a typed job and result, visible as a node in the graph with the code check's results.
@@ -15,13 +15,13 @@ Writes one personalized B2B cold email for SSI from the chat's checked prospect 
 - Effort `low`, `max_tokens` 4,000; its own `UsageLimits` (≤ 4 requests).
 
 ## Persona and system prompt
-Generated with `/anthropic-skills:prompt-engineer` in M2-T3: `backend/app/agents/prompts/emailer.md`, passed as `instructions=`. Code: `backend/app/agents/emailer.py`. Persona: SSI's SDR writing a short, specific cold email in plain text, with one clear low-friction ask and no hype.
+Generated with `/anthropic-skills:prompt-engineer` in M2-T3: `backend/app/agents/prompts/emailer.md`, passed as `instructions=`. Code: `backend/app/agents/emailer.py`. Persona: SSI's SDR writing a short, specific sales email in plain text (a cold email by default), with one clear low-friction ask and no hype. M5 makes the first-touch rules conditional and adds a section on other emails; the cold-email text is not regenerated.
 
 ## Interface
 - **Called by:** the main agent, through its `emailer(job)` tool, via the handoff helper ([README](README.md)).
-- **Input (job, from the main agent):** either `lead_id` (a lead the [Lead Finder](lead-finder.md) verified in this chat: code takes its name, position and true address, stored with `from_lead: true` and masked in every response unless `SHOW_FULL_EMAILS`) or `to_email` plus an optional `to_name` (an address the user typed, the M2 path); `lead_with` (optional fact or signal ids to open with, plus a battlecard win point's id, `W1…`, D-049).
-- **Code checks before running** (a failure is `needs_input`): a `lead_id` is one of the chat's latest verified leads and works at the current brief's company; otherwise the address, and any name, appear in a user message of this chat (a name that doesn't is dropped); the chat has a brief.
-- **What the Emailer sees** (code-built): the recipient, `lead_with`, the latest brief's company, fit services and checked facts and signals (id, text, quote, source domain), the SSI profile and the user's latest message. A chosen win point comes with its text and the SSI profile lines it cites, only from the chat's latest battlecard on the brief's company (never a rival's facts).
+- **Input (job, from the main agent):** either `lead_id` (a lead the [Lead Finder](lead-finder.md) verified in this chat: code takes its name, position and true address, stored with `from_lead: true` and masked in every response unless `SHOW_FULL_EMAILS`) or `to_email` plus an optional `to_name` (an address the user typed, the M2 path); `lead_with` (optional fact or signal ids to open with, plus a battlecard win point's id, `W1…`, D-049); `instructions` (optional, ≤ 300 characters: the email's purpose and ask; longer is refused; must pass the gate's text rules and the rival check before the handoff, D-049).
+- **Code checks before running** (a failure is `needs_input`): a `lead_id` is one of the chat's latest verified leads and works at the current brief's company; otherwise the address, and any name, appear in a user message of this chat (a name that doesn't is dropped; scheduled messages don't count, D-054). A brief is needed for a `lead_id`; a typed address needs none (M5).
+- **What the Emailer sees** (code-built): the recipient, `lead_with`, the latest brief's company, fit services and checked facts and signals (id, text, quote, source domain), the SSI profile and the user's latest message (none in a scheduled run); `instructions` in a `<purpose_and_ask>` block; the thread: the chat's last 2 emails to the same recipient (subject and body) in `<earlier_emails>`. Without a brief, the company is the recipient address's domain, or left out. A chosen win point comes with its text and the SSI profile lines it cites, only from the chat's latest battlecard on the brief's company (never a rival's facts).
 - **Output:** `EmailDraft{subject, body, uses: [fact/signal ids]}` or `NeedsInput{gaps}`. Code appends the sign-off ("Best regards,\nThe SSI team"); the email shows "From: A-SDR for SSI".
 - **Result to the main agent:** `status: done | needs_input | failed`, `ref` (the `email` event's row id), `summary`, `gaps`.
 - **Hands off to:** nobody. The saved `email` event is the email in Sandbox mail (the outbox).
@@ -33,7 +33,7 @@ None (D-049).
 Reads the chat's latest brief from `run_history`; writes one `email` event. No shared knowledge.
 
 ## Quality check
-The code gate (`app/checks/email_gate.py`) runs as the output validator: subject 3–90 characters; body 50–180 words; no URL or email address in the subject or body; no placeholders; no banned hype phrase; every id in `uses` exists in the brief or is a chosen win point, and at least one is a brief fact; no rival named on the chat's battlecard, or named by the user for it (D-049); every number appears in a cited fact (its text, quote or date) or chosen win point (with its profile lines) or the SSI profile, a meeting length ("20-minute call") excepted. `lead_with` keeps only ids the brief holds, and a name is used only if it is a whole word the user wrote. A failing draft goes back with the issues (Pydantic AI's retry, at most 2); still failing, nothing is saved. The rules passed are shown in the handoff summary, even on a pass.
+The code gate (`app/checks/email_gate.py`) runs as the output validator: subject 3–90 characters; body 50–180 words (30–180 with a thread); no URL or email address in the subject or body; no placeholders; no banned hype phrase; every id in `uses` exists in the brief or is a chosen win point, and, for a first touch with a brief (no thread), at least one is a brief fact; a "Re: " subject gets 4 more characters; no rival named on the chat's battlecard, or named by the user for it (D-049); every number appears in a cited fact (its text, quote or date) or chosen win point (with its profile lines) or the SSI profile or the thread, a meeting length ("20-minute call") excepted. `lead_with` keeps only ids the brief holds, and a name is used only if it is a whole word the user wrote. A failing draft goes back with the issues (Pydantic AI's retry, at most 2); still failing, nothing is saved. The rules passed are shown in the handoff summary, even on a pass.
 
 ## Guardrails
 | Cap | Value | Env var |
@@ -92,6 +92,7 @@ Checked against the offline tests, without the plan's live runs: the owner asked
 On the live URL in a private window: click a starter card. The brief appears, then the Emailer node works, then an email card; the email is listed on the Sandbox mail page.
 
 ## Changelog
+- 2026-11-29: M5-T1 (D-055, D-049): any sales email, not only cold ones: optional `instructions` (checked, delimited), the thread (earlier emails to the recipient), no brief needed for a typed address; first-touch rules apply only to first touches.
 - 2026-11-29: M4-T4: `lead_with` accepts battlecard win point ids (D-049); the gate rejects rival names; the prompt opens on a chosen win point and never names a competitor.
 - 2026-11-29: Sandbox mail (D-034): the success summary says "Sent to Sandbox mail", the prompt says code sends the email to Sandbox mail, and the cards and page say so.
 - 2026-11-29: `lead_id` (M3-T4): writes to a lead the Lead Finder verified; the recipient's position is in its input.
