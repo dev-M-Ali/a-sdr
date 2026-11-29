@@ -142,6 +142,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "db": db_state,
             "llm": "configured" if llm_configured else "missing",
             "search": "configured" if settings.tavily_api_key is not None else "missing",
+            "leads": "configured" if settings.hunter_api_key is not None else "missing",
         }
 
     return app

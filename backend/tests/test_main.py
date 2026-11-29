@@ -24,6 +24,7 @@ def test_health_ok(settings: Settings) -> None:
         "db": "pending",
         "llm": "configured",
         "search": "missing",
+        "leads": "missing",
     }
 
 

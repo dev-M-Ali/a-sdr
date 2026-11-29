@@ -15,7 +15,15 @@ from app.db import Database, DatabaseUnavailableError
 from app.main import create_app
 
 UNREACHABLE = "postgresql://nobody:nothing@db.example.test/none"
-TABLES = ("knowledge", "run_history", "runs", "sessions", "schema_migrations")
+TABLES = (
+    "knowledge",
+    "run_history",
+    "runs",
+    "sessions",
+    "lead_cache",
+    "lead_lookups",
+    "schema_migrations",
+)
 
 
 @pytest.fixture
@@ -92,7 +100,7 @@ async def test_migrations_are_idempotent(test_url: str) -> None:
     await again.ensure_schema()  # nothing pending: must not fail or re-apply
     with psycopg.connect(test_url) as conn:
         rows = conn.execute("SELECT version FROM schema_migrations").fetchall()
-    assert sorted(rows) == [("001_init",), ("002_runs",)]
+    assert sorted(rows) == [("001_init",), ("002_runs",), ("003_leads",)]
 
 
 @pytest.mark.anyio
@@ -100,7 +108,7 @@ async def test_concurrent_migrations_are_serialised(test_url: str) -> None:
     await asyncio.gather(*(Database(test_url).ensure_schema() for _ in range(3)))
     with psycopg.connect(test_url) as conn:
         count = conn.execute("SELECT count(*) FROM schema_migrations").fetchone()
-    assert count == (2,)
+    assert count == (3,)
 
 
 @pytest.mark.anyio
@@ -255,3 +263,20 @@ async def test_recent_turns_keep_only_finished_runs(test_url: str) -> None:
     ]
     last = await db.recent_turns(chat, turns=1)
     assert [r["data"]["text"] for r in last] == ["three", "re three"]
+
+
+@pytest.mark.anyio
+async def test_lead_cache_round_trip_counts_fresh_calls_and_expires(test_url: str) -> None:
+    db = Database(test_url)
+    assert await db.get_lead_cache("formlabs.com", max_age_days=30) is None
+    contact = {"first_name": "Jane", "email_masked": "j•••@formlabs.com"}
+    await db.save_lead_cache("formlabs.com", contacts=[contact], next_offset=1, exhausted=False)
+    await db.save_lead_cache(
+        "formlabs.com", contacts=[contact, contact], next_offset=2, exhausted=True
+    )
+    row = await db.get_lead_cache("formlabs.com", max_age_days=30)
+    assert row == {"contacts": [contact, contact], "next_offset": 2, "exhausted": True}
+    assert await db.count_lead_lookups_since(24) == 2
+    with psycopg.connect(test_url, autocommit=True) as conn:
+        conn.execute("UPDATE lead_cache SET fetched_at = now() - interval '31 days'")
+    assert await db.get_lead_cache("formlabs.com", max_age_days=30) is None

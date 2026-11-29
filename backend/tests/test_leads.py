@@ -1,0 +1,174 @@
+"""Hunter lead lookups (D-050): Hunter stubbed, no live calls, no raw email kept anywhere."""
+
+import asyncio
+import json
+import logging
+
+import httpx2
+import pytest
+
+from app.tools.leads import (
+    LeadsCapReachedError,
+    LeadsUnavailableError,
+    clean_domain,
+    mask_email,
+)
+from tests.fake_db import FakeDatabase
+from tests.fake_hunter import FAKE_HUNTER_KEY, FakeHunter, found, make_leads, person
+
+
+def test_mask_email() -> None:
+    assert mask_email("Jane.Doe@FormLabs.com") == "j•••@formlabs.com"
+    assert mask_email("not-an-email") == ""
+    assert mask_email("@formlabs.com") == ""
+
+
+def test_clean_domain() -> None:
+    assert clean_domain("https://www.Formlabs.com/about") == "formlabs.com"
+    assert clean_domain("formlabs.com") == "formlabs.com"
+    assert clean_domain("not a domain") is None
+    assert clean_domain("localhost") is None
+
+
+@pytest.mark.anyio
+async def test_lookup_sends_decision_maker_query_with_header_auth() -> None:
+    fake = FakeHunter()
+    leads = make_leads(FakeDatabase(), fake)
+    lookup = await leads.lookup("formlabs.com", start=0)
+    request = fake.requests[0]
+    assert dict(request.url.params) == {
+        "domain": "formlabs.com",
+        "decision_maker": "true",
+        "type": "personal",
+        "limit": "1",
+        "offset": "0",
+    }
+    assert request.headers["X-API-KEY"] == FAKE_HUNTER_KEY
+    assert FAKE_HUNTER_KEY not in str(request.url)
+    assert lookup.cached is False
+    assert lookup.contacts == [
+        {
+            "first_name": "Jane",
+            "last_name": "Doe",
+            "position": "Chief Technology Officer",
+            "seniority": "executive",
+            "department": "executive",
+            "confidence": 94,
+            "verification_status": "valid",
+            "email_masked": "j•••@formlabs.com",
+        }
+    ]
+
+
+@pytest.mark.anyio
+async def test_no_raw_email_in_results_cache_or_logs(caplog: pytest.LogCaptureFixture) -> None:
+    db = FakeDatabase()
+    caplog.set_level(logging.DEBUG)
+    lookup = await make_leads(db, FakeHunter()).lookup("formlabs.com", start=0)
+    for text in (json.dumps(lookup.contacts), json.dumps(db.lead_cache), caplog.text):
+        assert "jane.doe@" not in text
+        assert "linkedin" not in text
+        assert "555" not in text
+
+
+@pytest.mark.anyio
+async def test_candidates_without_name_or_position_are_skipped_but_paging_counts_them() -> None:
+    db = FakeDatabase()
+    fake = FakeHunter(found(person(position="")), found(person("Sam", "Lee")))
+    leads = make_leads(db, fake)
+    assert (await leads.lookup("formlabs.com", start=0)).contacts == []
+    second = await leads.lookup("formlabs.com", start=0)
+    assert [c["first_name"] for c in second.contacts] == ["Sam"]
+    assert dict(fake.requests[1].url.params)["offset"] == "1"
+
+
+@pytest.mark.anyio
+async def test_cache_serves_repeat_lookups_and_pages_past_them() -> None:
+    db = FakeDatabase()
+    fake = FakeHunter(found(person()), found(person("Sam", "Lee")))
+    leads = make_leads(db, fake)
+    await leads.lookup("formlabs.com", start=0)
+    again = await leads.lookup("formlabs.com", start=0)
+    assert again.cached and len(fake.requests) == 1
+    second = await leads.lookup("formlabs.com", start=1)
+    assert not second.cached and second.contacts[0]["first_name"] == "Sam"
+    assert dict(fake.requests[1].url.params)["offset"] == "1"
+    assert len(db.lead_lookups) == 2  # only fresh calls are counted
+
+
+@pytest.mark.anyio
+async def test_empty_result_is_cached_so_the_domain_is_not_called_again() -> None:
+    fake = FakeHunter(found())
+    leads = make_leads(FakeDatabase(), fake)
+    assert (await leads.lookup("nobody.example", start=0)).contacts == []
+    assert (await leads.lookup("nobody.example", start=0)).cached
+    assert len(fake.requests) == 1
+
+
+@pytest.mark.anyio
+async def test_cache_expires() -> None:
+    db = FakeDatabase()
+    fake = FakeHunter()
+    leads = make_leads(db, fake)
+    await leads.lookup("formlabs.com", start=0)
+    db.lead_cache["formlabs.com"]["fetched_at"] -= 31 * 86400
+    assert not (await leads.lookup("formlabs.com", start=0)).cached
+    assert len(fake.requests) == 2
+
+
+@pytest.mark.anyio
+async def test_paging_stops_at_the_free_plan_limit() -> None:
+    db = FakeDatabase()
+    await db.save_lead_cache("formlabs.com", contacts=[], next_offset=10, exhausted=False)
+    fake = FakeHunter()
+    lookup = await make_leads(db, fake).lookup("formlabs.com", start=0)
+    assert lookup.cached and lookup.contacts == [] and not fake.requests
+
+
+@pytest.mark.anyio
+async def test_daily_cap_counts_fresh_calls_only() -> None:
+    leads = make_leads(FakeDatabase(), FakeHunter(), per_day=1)
+    await leads.lookup("formlabs.com", start=0)
+    assert (await leads.lookup("formlabs.com", start=0)).cached  # cache hits stay free
+    with pytest.raises(LeadsCapReachedError):
+        await leads.lookup("gymshark.com", start=0)
+
+
+@pytest.mark.anyio
+async def test_parallel_lookups_on_one_new_domain_make_one_call() -> None:
+    fake = FakeHunter()
+    leads = make_leads(FakeDatabase(), fake)
+    results = await asyncio.gather(*(leads.lookup("formlabs.com", start=0) for _ in range(3)))
+    assert len(fake.requests) == 1
+    assert sum(not r.cached for r in results) == 1
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("status", [400, 401, 429])
+async def test_auth_credit_and_param_errors_make_leads_unavailable(status: int) -> None:
+    fake = FakeHunter(httpx2.Response(status, json={"errors": [{"id": "x"}]}))
+    with pytest.raises(LeadsUnavailableError):
+        await make_leads(FakeDatabase(), fake).lookup("formlabs.com", start=0)
+    assert len(fake.requests) == 1  # no retry
+
+
+@pytest.mark.anyio
+async def test_rate_limit_or_outage_retries_once() -> None:
+    fake = FakeHunter(httpx2.Response(403), found(person()))
+    lookup = await make_leads(FakeDatabase(), fake).lookup("formlabs.com", start=0)
+    assert len(fake.requests) == 2 and lookup.contacts
+
+    down = FakeHunter(httpx2.ConnectError("down"))
+    with pytest.raises(LeadsUnavailableError):
+        await make_leads(FakeDatabase(), down).lookup("formlabs.com", start=0)
+    assert len(down.requests) == 2
+
+
+@pytest.mark.anyio
+async def test_withheld_person_is_skipped_and_paging_moves_on() -> None:
+    fake = FakeHunter(httpx2.Response(451), found(person("Sam", "Lee")))
+    leads = make_leads(FakeDatabase(), fake)
+    assert (await leads.lookup("formlabs.com", start=0)).contacts == []
+    second = await leads.lookup("formlabs.com", start=0)
+    assert second.contacts[0]["first_name"] == "Sam"
+    assert dict(fake.requests[1].url.params)["offset"] == "1"
