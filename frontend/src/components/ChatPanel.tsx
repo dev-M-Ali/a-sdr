@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import type { Timer } from '../chat/client'
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { offersRecording, type Timer } from '../chat/client'
 import type { ChatState } from '../chat/events'
 import { BattlecardCard } from './BattlecardCard'
 import { BriefCard } from './BriefCard'
@@ -27,6 +27,18 @@ interface Props {
   pendingText: string | null
   /** For the timer cards (M5): the timers list and how to run one. */
   timers?: TimerActions
+  /** The kind behind `error`, so a capacity refusal can offer the recorded run (D-057). */
+  errorKind?: string
+  /** The recorded run (D-057): loading until the chat list arrives; 'none' hides the button. */
+  recording?: { status: 'loading' | 'ready' | 'none'; onWatch: () => void }
+  /** Set when this chat is the recorded run: a banner, and no composer (it is read-only). */
+  recordedChat?: { createdAt: string | null; onNewChat: () => void } | null
+}
+
+function recordedDate(createdAt: string | null): string {
+  const date = createdAt ? new Date(createdAt) : null
+  if (!date || Number.isNaN(date.getTime())) return ''
+  return ` from ${date.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}`
 }
 
 export interface TimerActions {
@@ -41,6 +53,7 @@ export interface TimerActions {
 const WORKING: Record<string, string> = {
   lead_finder: 'The Lead Finder is finding and checking a decision-maker…',
   emailer: 'The Emailer is writing the email…',
+  competitor_analyst: 'The Competitor Analyst is mapping the rivals…',
 }
 
 function workingLine(state: ChatState): string {
@@ -62,15 +75,44 @@ export function ChatPanel({
   loading,
   pendingText,
   timers,
+  errorKind,
+  recording,
+  recordedChat,
 }: Props) {
   const [text, setText] = useState('')
   const logRef = useRef<HTMLDivElement>(null)
   const replaying = loading && pendingText === null
   const empty = !replaying && state.items.length === 0 && !state.running && pendingText === null
+  // Timers whose run is in this chat: "Ran" even after the timers list forgets them (24 h).
+  const ranHere = new Set(
+    state.items.flatMap((item) => (item.kind === 'user' && item.timerId ? [item.timerId] : [])),
+  )
+  const watchRecorded = (kind: string | undefined) =>
+    offersRecording(kind) && recording?.status === 'ready' && !recordedChat ? (
+      <button type="button" className={styles.watchLink} onClick={recording.onWatch}>
+        Watch a recorded run instead
+      </button>
+    ) : null
 
-  useEffect(() => {
+  // The log follows new content unless the reader has scrolled up to read something.
+  const following = useRef(true)
+  const lastTop = useRef(0)
+  const onLogScroll = () => {
     const log = logRef.current
-    if (log) log.scrollTop = log.scrollHeight
+    if (!log) return
+    const fromEnd = log.scrollHeight - log.scrollTop - log.clientHeight
+    if (log.scrollTop < lastTop.current) following.current = false
+    // Generous, since content keeps landing while a reader scrolls back down.
+    else if (fromEnd < log.clientHeight / 3) following.current = true
+    lastTop.current = log.scrollTop
+  }
+  // Before paint, so a shrinking log's clamped scroll position never reads as a scroll up.
+  useLayoutEffect(() => {
+    const log = logRef.current
+    if (!log) return
+    if (state.items.length === 0 || pendingText !== null) following.current = true
+    if (following.current) log.scrollTop = log.scrollHeight
+    lastTop.current = log.scrollTop
   }, [state.items.length, state.streaming, state.running, pendingText])
 
   const disabled = !ready || busy
@@ -97,7 +139,13 @@ export function ChatPanel({
         Conversation
       </h2>
 
-      <div ref={logRef} className={styles.log} role="log" aria-live="polite">
+      <div
+        ref={logRef}
+        className={styles.log}
+        role="log"
+        aria-live="polite"
+        onScroll={onLogScroll}
+      >
         {replaying ? (
           <p className={styles.working} role="status">
             <span className={styles.dot} aria-hidden="true" />
@@ -105,18 +153,10 @@ export function ChatPanel({
           </p>
         ) : empty ? (
           <div className={styles.empty}>
-            <p className={styles.emptyTitle}>
-              Research a prospect, size up the competition, find the right person, write the first
-              email and follow up
-            </p>
+            <p className={styles.emptyTitle}>Your AI sales team</p>
             <p className={styles.emptyText}>
-              Name a company. A-SDR plans the research, searches the web and writes a brief on
-              whether SSI's software services fit, with a source behind every fact. Ask who SSI
-              competes with and its Competitor Analyst shows the likely rivals and how SSI wins.
-              When the fit is there, its Lead Finder finds a decision-maker and checks them on the
-              web, and its Emailer writes the cold email and sends it to Sandbox mail, never to a
-              real inbox. Ask for a follow-up later and A-SDR sets a timer: when it's due, the bell
-              by Connected lets you run it.
+              Name a company: the agents check its fit, size up rivals, find the decision-maker,
+              email them and follow up.
             </p>
             {starters.length > 0 && (
               <div className={styles.starters}>
@@ -133,9 +173,37 @@ export function ChatPanel({
                 ))}
               </div>
             )}
+            {recording && recording.status !== 'none' && (
+              <button
+                type="button"
+                className={styles.recorded}
+                disabled={recording.status === 'loading'}
+                onClick={recording.onWatch}
+              >
+                <span className={styles.play} aria-hidden="true">
+                  ▶
+                </span>
+                <span className={styles.recordedText}>
+                  <span className={styles.recordedTitle}>
+                    Watch a recorded run <span className={styles.tag}>Recorded</span>
+                  </span>
+                  <span className={styles.recordedHint}>
+                    {recording.status === 'loading'
+                      ? 'Waking the agents…'
+                      : 'A full multi-turn run, replayed without spending budget'}
+                  </span>
+                </span>
+              </button>
+            )}
           </div>
         ) : (
           <>
+            {recordedChat && (
+              <p className={styles.banner}>
+                <span className={styles.tag}>Recorded</span> A real run
+                {recordedDate(recordedChat.createdAt)}, replayed without spending budget.
+              </p>
+            )}
             {state.items.map((item) => {
               switch (item.kind) {
                 case 'user':
@@ -158,7 +226,14 @@ export function ChatPanel({
                     </p>
                   )
                 case 'brief':
-                  return <BriefCard key={item.id} brief={item.brief} check={item.check} />
+                  return (
+                    <BriefCard
+                      key={item.id}
+                      brief={item.brief}
+                      check={item.check}
+                      updated={item.updated}
+                    />
+                  )
                 case 'battlecard':
                   return <BattlecardCard key={item.id} battlecard={item.battlecard} />
                 case 'leads':
@@ -171,6 +246,7 @@ export function ChatPanel({
                       key={item.id}
                       timer={item.timer}
                       listed={timers?.byId.get(item.timer.timerId)}
+                      ranHere={ranHere.has(item.timer.timerId)}
                       canRun={(timers?.canRun ?? false) && !busy}
                       runningId={timers?.runningId ?? null}
                       now={timers?.now ?? 0}
@@ -180,9 +256,10 @@ export function ChatPanel({
                   )
                 case 'notice':
                   return (
-                    <p key={item.id} className={styles.notice}>
+                    <div key={item.id} className={styles.notice}>
                       {item.text}
-                    </p>
+                      {watchRecorded(item.errorKind)}
+                    </div>
                   )
               }
             })}
@@ -209,35 +286,45 @@ export function ChatPanel({
       </div>
 
       {error && (
-        <p className={styles.error} role="alert">
+        <div className={styles.error} role="alert">
           {error}
-        </p>
+          {watchRecorded(errorKind)}
+        </div>
       )}
 
-      <form className={styles.composer} onSubmit={onSubmit}>
-        <textarea
-          className={styles.input}
-          aria-label="Message A-SDR"
-          placeholder={
-            ready
-              ? 'e.g. "Research Acme Corp (acme.com) and email the right decision-maker"'
-              : 'Waiting for the agents to wake up…'
-          }
-          value={text}
-          maxLength={MAX_INPUT_CHARS}
-          rows={2}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={onKeyDown}
-        />
-        <div className={styles.composerRow}>
-          <span className={styles.counter}>
-            {text.length}/{MAX_INPUT_CHARS}
-          </span>
-          <button type="submit" className={styles.send} disabled={disabled || !text.trim()}>
-            Send
+      {recordedChat ? (
+        <div className={styles.recordedBar}>
+          <span>This recorded run is read-only. Start your own to try it live.</span>
+          <button type="button" className={styles.send} onClick={recordedChat.onNewChat}>
+            New chat
           </button>
         </div>
-      </form>
+      ) : (
+        <form className={styles.composer} onSubmit={onSubmit}>
+          <textarea
+            className={styles.input}
+            aria-label="Message A-SDR"
+            placeholder={
+              ready
+                ? 'e.g. "Research Acme Corp (acme.com) and email the right decision-maker"'
+                : 'Waiting for the agents to wake up…'
+            }
+            value={text}
+            maxLength={MAX_INPUT_CHARS}
+            rows={2}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={onKeyDown}
+          />
+          <div className={styles.composerRow}>
+            <span className={styles.counter}>
+              {text.length}/{MAX_INPUT_CHARS}
+            </span>
+            <button type="submit" className={styles.send} disabled={disabled || !text.trim()}>
+              Send
+            </button>
+          </div>
+        </form>
+      )}
       <p className={styles.privacy}>
         Chats, leads and Sandbox mail are visible to every visitor: don't enter personal data; use
         made-up addresses.

@@ -66,6 +66,28 @@ describe('chatReducer', () => {
     })
   })
 
+  it('adds an updated brief as a new card that says it was updated', () => {
+    const brief = {
+      company: 'Acme',
+      website: 'acme.example',
+      about: [],
+      signals: [],
+      fit: { explanation: 'x', based_on: [], verdict: 'possible' as const, ssi_services: [] },
+      angle: '',
+      gaps: [],
+    }
+    const check = { verified: 0, total: 0, removed: [] }
+    const state = apply([
+      ...textRun,
+      { id: 5, run_id: run, type: 'brief', brief, check },
+      { id: 6, run_id: run, type: 'brief', brief, check, updated: true },
+    ])
+    expect(state.items.slice(-2)).toEqual([
+      { kind: 'brief', id: 5, brief, check },
+      { kind: 'brief', id: 6, brief, check, updated: true },
+    ])
+  })
+
   it('adds a battlecard from a competitors event, without the named list', () => {
     const fact = {
       id: 'C1',
@@ -119,7 +141,12 @@ describe('chatReducer', () => {
         message: 'A-SDR is busy.',
       },
     ])
-    expect(state.items.at(-1)).toEqual({ kind: 'notice', id: 6, text: 'A-SDR is busy.' })
+    expect(state.items.at(-1)).toEqual({
+      kind: 'notice',
+      id: 6,
+      text: 'A-SDR is busy.',
+      errorKind: 'rate_limit',
+    })
     expect(state.items.at(-2)).toMatchObject({ kind: 'assistant', partial: true })
     expect(state.tools[0].status).toBe('failed')
   })
@@ -198,6 +225,32 @@ describe('chatReducer', () => {
       { id: 6, run_id: run, type: 'run_finished', status: 'failed', message: 'Try again.' },
     ])
     expect(state.handoffs[0].status).toBe('failed')
+  })
+
+  it('sums every turn of the recorded run, keeps a timer run id and a failure kind (D-057)', () => {
+    const events: PublicEvent[] = [
+      { id: 1, run_id: 'r1', type: 'user_message', text: 'Research Gymshark' },
+      { id: 2, run_id: 'r1', type: 'handoff_started', call_id: 'h1', agent: 'competitor_analyst', summary: 'x' },
+      { id: 3, run_id: 'r1', type: 'handoff_finished', call_id: 'h1', agent: 'competitor_analyst', status: 'ok', summary: 'ok' },
+      { id: 4, run_id: 'r1', type: 'run_finished', status: 'done' },
+      {
+        id: 5,
+        run_id: 'r2',
+        type: 'user_message',
+        text: 'Follow up',
+        scheduled: { timer_id: 't1', label: 'Follow-up', set_at: null },
+      },
+      { id: 6, run_id: 'r2', type: 'run_finished', status: 'failed', error_kind: 'budget', message: 'Used up.' },
+    ]
+    const summed = events.reduce(
+      (state, event) => chatReducer(state, { type: 'event', event }),
+      chatReducer(initialChatState, { type: 'reset', sumTurns: true }),
+    )
+    expect(summed.handoffs.map((h) => h.agent)).toEqual(['competitor_analyst'])
+    expect(summed.items[1]).toMatchObject({ kind: 'user', scheduled: true, timerId: 't1' })
+    expect(summed.items.at(-1)).toMatchObject({ kind: 'notice', errorKind: 'budget' })
+    // Any other chat still shows only the latest run.
+    expect(apply(events).handoffs).toEqual([])
   })
 
   it('skips an event type it does not know', () => {

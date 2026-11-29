@@ -18,6 +18,7 @@ class FakeDatabase:
 
     def __init__(self) -> None:
         self.sessions: dict[UUID, str] = {}
+        self.recorded: dict[UUID, str] = {}  # chat id → recorded label (D-057)
         self.runs: dict[UUID, dict[str, Any]] = {}
         self.events: list[dict[str, Any]] = []
         self.read_gate: asyncio.Event | None = None  # delays read_events *after* its snapshot
@@ -38,9 +39,15 @@ class FakeDatabase:
         return session_id in self.sessions
 
     async def list_sessions(self, limit: int = 50) -> list[dict[str, Any]]:
-        return [{"id": k, "title": v, "created_at": None} for k, v in self.sessions.items()][::-1][
-            :limit
+        rows = [
+            {"id": k, "title": v, "created_at": None, "recorded_label": self.recorded.get(k)}
+            for k, v in self.sessions.items()
         ]
+        pinned = [r for r in rows if r["recorded_label"] is not None]
+        return pinned + [r for r in rows if r["recorded_label"] is None][::-1][:limit]
+
+    async def session_recorded(self, session_id: UUID) -> bool | None:
+        return None if session_id not in self.sessions else session_id in self.recorded
 
     async def list_emails(self, limit: int = 50) -> list[dict[str, Any]]:
         rows = [

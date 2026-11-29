@@ -18,7 +18,7 @@ Finds the decision-maker to write to at a company the brief rates as a fit: it a
 Generated with `/anthropic-skills:prompt-engineer` in M3-T3: `backend/app/agents/prompts/lead_finder.md`. Code: `backend/app/agents/lead_finder.py`. Persona: a careful SDR researcher who confirms one claim ("X is <title> at <company>"), moves to the next candidate when the web doesn't confirm it, and never guesses.
 
 ## Interface
-- **Called by:** the main agent, through its `lead_finder()` tool (no parameters), via the handoff helper ([README](README.md#handoff-pattern)). One call per run; refused beside `save_brief`, a search or `emailer` in the same response, or before this run's brief is saved when the run searched.
+- **Called by:** the main agent, through its `lead_finder()` tool (no parameters), via the handoff helper ([README](README.md#handoff-pattern)). One call per run; refused beside `save_brief`, `update_brief`, a search, `emailer` or `competitor_analyst` in the same response, or after a search until the run saves a brief or calls `update_brief`. When a strong or possible brief has no website and the run has a search and an update left, the tool refuses once per run without using up the call and asks the main agent to find the site and add it with `update_brief` first (D-056).
 - **Code checks before running** (a failure is `needs_input`, no credit spent):
   - the domain: the brief's `website`, else a domain in the user's latest message that goes with the company's name (`flyzipline.com` for Zipline), else ask for the website;
   - the qualification gate (D-051): the brief's fit is `strong` or `possible`.
@@ -82,7 +82,7 @@ Eval 10's second run per starter card was dropped (the plan's "drop first" item 
 | Failure | User sees | Fallback |
 |---|---|---|
 | Fit `weak` or `insufficient_evidence` | The main agent says the fit looks weak | Give an address (the M2 path) |
-| No domain | The main agent asks for the website | Send it |
+| No domain | The main agent searches for the official site and adds it with `update_brief` (D-056); only if search can't find it does it ask for the website (the precheck's gap: "website domain: not known, so ask the user") | Send it |
 | Hunter finds nobody, fails or is out of credits; daily cap reached | The main agent asks for an address | The M2 path |
 | No candidate verified | The main agent asks for a contact | The M2 path |
 
@@ -101,6 +101,7 @@ Checked against the offline tests (Hunter and the models stubbed, no credits spe
 On the live URL in a private window: click a starter card. The brief appears, then the Lead Finder node works, then a leads card, then the Emailer node and an email to that contact, listed on the Sandbox mail page.
 
 ## Changelog
+- 2026-11-30: IMP-5 (D-056): with no website, the main agent finds it and adds it with `update_brief` before calling; the tool keeps its call until then; the precheck's missing-domain gap says to ask the user; `names_company` moved to `app/checks/sources.py`.
 - 2026-11-29: case 10's masking check reads the address as it leaves the backend (`for_public`), not the stored one (M4-T6).
 - 2026-11-29: the leads card's note says emails go to Sandbox mail only (D-034).
 - 2026-11-29: reliability checks recorded (M3-T8).

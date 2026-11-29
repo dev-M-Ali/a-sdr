@@ -49,8 +49,20 @@ export function Sidebar({ id, chats, selected, outboxOpen, onSelect, onNew, onOu
                 aria-current={chat.id === selected && !outboxOpen ? 'true' : undefined}
                 onClick={() => onSelect(chat.id)}
               >
-                <span className={styles.title}>{chat.title}</span>
-                <span className={styles.time}>{when(chat.created_at)}</span>
+                {chat.recorded ? (
+                  // The recorded run (D-057), listed first by the backend.
+                  <>
+                    <span className={styles.title}>{chat.recorded}</span>
+                    <span className={styles.time}>
+                      <span className={styles.badge}>Recorded</span> plays back in a minute
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className={styles.title}>{chat.title}</span>
+                    <span className={styles.time}>{when(chat.created_at)}</span>
+                  </>
+                )}
               </button>
             </li>
           ))}

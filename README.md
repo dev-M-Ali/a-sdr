@@ -5,7 +5,7 @@ writes personalized cold emails, creates social posts, analyses competitors and 
 and shows every agent's steps as it works. Built for SSI's Agent-A-Thon 2026.
 
 > **Status:** in development. The main agent, live web search, the Lead Finder, the Competitor Analyst, the Emailer
-> (which sends to Sandbox mail) and timers are live; the other agents are being added one at a time. The full
+> (which sends to Sandbox mail), timers and a recorded demo run are live; the other agents are being added one at a time. The full
 > README, with the architecture diagram, comes with the final submission.
 
 ## Features
@@ -17,7 +17,8 @@ and shows every agent's steps as it works. Built for SSI's Agent-A-Thon 2026.
 - **An orchestrator with a team of subagents.** A-SDR, the main agent, plans each request, does
   the research itself and hands the specialist work to subagents, each with its own tools, limits
   and checks. Its tools: `plan_update` (a live plan you watch), `web_search` (Tavily), `save_brief`
-  (the prospect brief), `schedule_timer` (below), and one tool per subagent:
+  (the prospect brief), `update_brief` (adds a missing website or a new fact to the brief later in
+  the chat, checked the same way), `schedule_timer` (below), and one tool per subagent:
   - **Lead Finder:** finds the right decision-maker. Pages through Hunter.io's contacts and
     confirms each person's role on the web, moving to the next candidate when it can't. The
     people and their addresses are real (Hunter results are cached for 30 days, so repeat
@@ -45,6 +46,10 @@ and shows every agent's steps as it works. Built for SSI's Agent-A-Thon 2026.
 - **Watch the agents work.** Replies stream live, and an "Agents at work" graph shows each
   handoff and tool call as it happens. Runs execute on the server, so a refresh replays the
   run and keeps following it.
+- **A recorded run, one click away.** "Watch a recorded run", below the starter cards, replays a
+  real multi-turn chat (research, a battlecard, the decision-maker, an email and a follow-up on a
+  timer) in about a minute without spending budget. It is pinned, read-only, and offered whenever
+  a live run is refused or fails on our side (budget, daily caps, a busy gateway).
 - **Safe with web content.** Search results reach the agents framed as untrusted text: a page
   with planted instructions ("ignore your rules and…") is ignored and never cited. Four live evals
   test exactly this, across research, emails, battlecards and timers.
@@ -53,8 +58,8 @@ and shows every agent's steps as it works. Built for SSI's Agent-A-Thon 2026.
   draining it, and keep the app up for everyone.
 - **Secrets stay server-side.** Every key lives in host settings, logs redact them, and a secret
   scan covers the full git history.
-- **Live evals.** 22 end-to-end cases run against the real model: full flows, made-up companies,
-  weak fits, timers and four planted prompt injections
+- **Live evals.** 24 end-to-end cases run against the real model: full flows, made-up companies,
+  weak fits, timers, a missing website and four planted prompt injections
   ([`backend/evals/`](backend/evals/main_agent.py)).
 
 ## Stack

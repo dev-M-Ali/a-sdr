@@ -48,7 +48,7 @@
 /* Room for the working card's glow; a stable gutter, so a scrollbar never moves the fit. */
 .scroller {
   overflow: auto;
-  padding: 18px;
+  padding: 30px;
   scrollbar-gutter: stable;
 }
 
@@ -248,9 +248,10 @@
   color: var(--body);
 }
 
-/* The working agent: its border sheens and a glow breathes around it. */
+/* The working agent: its border sheens and a halo pulses around it, above its neighbours. */
 .card.working,
 .hub.active {
+  z-index: 1;
   background-size:
     100% 100%,
     220% 100%;
@@ -265,7 +266,7 @@
   border-radius: inherit;
   box-shadow: var(--shadow-glow);
   pointer-events: none;
-  animation: breathe 2.4s ease-in-out infinite;
+  animation: breathe 1.8s ease-in-out infinite;
 }
 
 .card.working .status {
@@ -290,11 +291,13 @@
 @keyframes breathe {
   0%,
   100% {
-    opacity: 0.45;
+    opacity: 0.35;
+    transform: scale(1);
   }
 
   50% {
     opacity: 1;
+    transform: scale(1.05);
   }
 }
 

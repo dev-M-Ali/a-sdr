@@ -87,6 +87,23 @@
   font-weight: 600;
 }
 
+.updated,
+.new {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.new {
+  margin: 0 8px 0 0;
+}
+
 .quote {
   margin-top: 2px;
   color: var(--muted);

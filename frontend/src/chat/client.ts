@@ -5,7 +5,25 @@ export interface ChatSummary {
   id: string
   title: string
   created_at: string | null
+  /** The recorded run's label (D-057); null for every other chat. */
+  recorded?: string | null
 }
+
+/** Refusals that aren't about our capacity: retrying or rewording fixes them, not a recording.
+ * (`other` stays in: the page never sends the empty input it refuses, so it is a failed run.) */
+const NOT_CAPACITY = new Set([
+  'input_too_long',
+  'chat_busy',
+  'not_found',
+  'recorded_chat',
+  'timer_ran',
+  'timer_not_found',
+])
+
+/** Whether a refusal or a failed run offers the recorded run instead (D-057). A message with no
+ * kind means the backend couldn't be reached, so a recording couldn't load either. */
+export const offersRecording = (kind: string | undefined): boolean =>
+  kind !== undefined && !NOT_CAPACITY.has(kind)
 
 export type ApiResult<T> =
   | { ok: true; data: T }
@@ -51,7 +69,9 @@ export interface Started {
   run_id: string
 }
 
-export const listChats = () => request<ChatSummary[]>('/api/chats', { cache: 'no-store' })
+// Bounded: an open chat's stream waits for this list (to know if it is the recorded run).
+export const listChats = () =>
+  request<ChatSummary[]>('/api/chats', { cache: 'no-store', signal: AbortSignal.timeout(8_000) })
 
 /** One email on the Sandbox mail page. */
 export interface OutboxEmail extends Email {

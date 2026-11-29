@@ -23,6 +23,8 @@ export interface CheckedFact {
   text: string
   quote: string
   source: SourceRef
+  /** Added by the latest update_brief. */
+  new?: boolean
 }
 
 export interface CheckedSignal extends CheckedFact {
@@ -149,7 +151,7 @@ export type PublicEvent =
   | (Saved & { type: 'writing' })
   | { type: 'text_delta'; run_id: string; text: string; id?: undefined }
   | (Saved & { type: 'message'; text: string; partial: boolean })
-  | (Saved & { type: 'brief'; brief: Brief; check: SourceCheck })
+  | (Saved & { type: 'brief'; brief: Brief; check: SourceCheck; updated?: boolean })
   | (Saved & { type: 'handoff_started'; call_id: string; agent: string; summary: string })
   | (Saved & {
       type: 'handoff_finished'
@@ -180,13 +182,13 @@ export type PublicEvent =
     }
 
 export type ChatItem =
-  | { kind: 'user'; id: number; text: string; scheduled?: boolean }
+  | { kind: 'user'; id: number; text: string; scheduled?: boolean; timerId?: string }
   | { kind: 'assistant'; id: number; text: string; partial: boolean }
-  | { kind: 'brief'; id: number; brief: Brief; check: SourceCheck }
+  | { kind: 'brief'; id: number; brief: Brief; check: SourceCheck; updated?: boolean }
   | { kind: 'email'; id: number; email: Email }
   | { kind: 'leads'; id: number; leads: LeadsResult }
   | { kind: 'battlecard'; id: number; battlecard: Battlecard }
-  | { kind: 'notice'; id: number; text: string }
+  | { kind: 'notice'; id: number; text: string; errorKind?: string }
   | { kind: 'timer'; id: number; timer: TimerInfo }
 
 export interface ToolCall {
@@ -221,6 +223,8 @@ export interface ChatState {
   plan: PlanStep[]
   tools: ToolCall[]
   handoffs: Handoff[]
+  /** The recorded run (D-057): the graph sums every turn instead of showing only the last. */
+  sumTurns: boolean
 }
 
 export const initialChatState: ChatState = {
@@ -233,12 +237,15 @@ export const initialChatState: ChatState = {
   plan: [],
   tools: [],
   handoffs: [],
+  sumTurns: false,
 }
 
-export type ChatAction = { type: 'reset' } | { type: 'event'; event: PublicEvent }
+export type ChatAction =
+  | { type: 'reset'; sumTurns?: boolean }
+  | { type: 'event'; event: PublicEvent }
 
 export function chatReducer(state: ChatState, action: ChatAction): ChatState {
-  if (action.type === 'reset') return initialChatState
+  if (action.type === 'reset') return { ...initialChatState, sumTurns: action.sumTurns ?? false }
   const event = action.event
   if (event.type === 'text_delta') {
     if (!state.running || event.run_id !== state.runId) return state
@@ -257,7 +264,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
             kind: 'user',
             id: event.id,
             text: event.text,
-            ...(event.scheduled ? { scheduled: true } : {}),
+            ...(event.scheduled ? { scheduled: true, timerId: event.scheduled.timer_id } : {}),
           },
         ],
         runId: event.run_id,
@@ -265,8 +272,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         streaming: '',
         writing: false,
         plan: [],
-        tools: [],
-        handoffs: [],
+        ...(state.sumTurns ? {} : { tools: [], handoffs: [] }),
       }
     case 'run_started':
       return { ...next, running: true }
@@ -310,7 +316,13 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         ...next,
         items: [
           ...state.items,
-          { kind: 'brief', id: event.id, brief: event.brief, check: event.check },
+          {
+            kind: 'brief',
+            id: event.id,
+            brief: event.brief,
+            check: event.check,
+            ...(event.updated ? { updated: true } : {}),
+          },
         ],
         streaming: '',
         writing: false,
@@ -404,7 +416,12 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
             ? [
                 ...state.items,
                 // An id-less notice gets a negative id, unique in the list (React key).
-                { kind: 'notice', id: event.id ?? -1 - state.items.length, text: event.message },
+                {
+                  kind: 'notice',
+                  id: event.id ?? -1 - state.items.length,
+                  text: event.message,
+                  ...(event.error_kind ? { errorKind: event.error_kind } : {}),
+                },
               ]
             : state.items,
       }

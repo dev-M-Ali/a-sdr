@@ -63,6 +63,31 @@ class ProspectBrief(BaseModel):
     )
 
 
+class BriefUpdate(BaseModel):
+    """What update_brief adds to the chat's saved brief; fit and angle stay as researched."""
+
+    website: str | None = Field(
+        default=None,
+        description="The company's own domain, e.g. acme.com, when a result in this run is "
+        "hosted on it; only if the brief has none.",
+    )
+    about: list[Fact] = Field(
+        default=[],
+        description="New facts from this run's search results only; code numbers them.",
+    )
+    signals: list[Signal] = Field(
+        default=[],
+        description="New recent events from this run's search results only; code numbers them.",
+    )
+    add_gaps: list[str] = Field(
+        default=[], description="Short items you searched for in this run but couldn't find."
+    )
+    resolved_gaps: list[str] = Field(
+        default=[],
+        description="The brief's gaps that this update answers, copied exactly as written.",
+    )
+
+
 def brief_as_text(brief: dict[str, Any]) -> str:
     """A saved brief as short plain text, for the next turn's compact history. It says where the
     facts came from: without that, the model treats its own earlier brief as unsourced claims
@@ -71,6 +96,7 @@ def brief_as_text(brief: dict[str, Any]) -> str:
         f"Prospect brief: {brief.get('company', '')}",
         "(You researched this with web search earlier in this chat; code checked every fact "
         "below against its search result.)",
+        f"Website: {brief.get('website') or 'not known'}",
     ]
 
     def sourced(item: dict[str, Any]) -> str:
@@ -78,9 +104,10 @@ def brief_as_text(brief: dict[str, Any]) -> str:
         return f"{item.get('text', '')} (source: {domain})" if domain else item.get("text", "")
 
     for fact in brief.get("about", []):
-        lines.append(f"- {sourced(fact)}")
+        lines.append(f"- {fact.get('id', '')}: {sourced(fact)}")
     for signal in brief.get("signals", []):
-        lines.append(f"- Signal ({signal.get('kind', 'other')}): {sourced(signal)}")
+        kind = signal.get("kind", "other")
+        lines.append(f"- {signal.get('id', '')} Signal ({kind}): {sourced(signal)}")
     fit = brief.get("fit", {})
     lines.append(f"Fit: {fit.get('verdict', '')}. {fit.get('explanation', '')}")
     if brief.get("angle"):
