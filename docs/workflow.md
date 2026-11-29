@@ -80,7 +80,7 @@ This is the only copy. A slice or feature is done when:
 
 ## 6. Parallel sessions
 
-**Currently one session at a time (D-023):** the roadmap is edited on the working branch, and the rules below apply only if parallel sessions return.
+**Currently one session at a time (D-023):** the roadmap is edited on the working branch, and the rules below apply only if parallel sessions return. **Exception: M3 and M4 run in parallel (D-060)**, each on its own branch with its own roadmap edits, M3 merging first; for that pair the claim, roadmap-on-`main`, one-writer-per-area and "not a second new agent" rules below are waived.
 
 - **Claims:** set the task to `doing` with your session name in [roadmap.md](roadmap.md#current-milestone-tasks) and commit it to the **local** `main` before branching; local worktrees share refs, so other sessions see it. Push claims together with real changes, so a claim never triggers a deploy by itself. Edit roadmap.md only on `main`, to avoid merge conflicts.
 - **One writer per area:** two `doing` tasks never share a **Touches** area. Each session works in its own git worktree/branch and merges often.

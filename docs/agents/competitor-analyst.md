@@ -1,0 +1,80 @@
+# Competitor Analyst
+
+**Status:** building  ·  **Last updated:** 2026-11-29  ·  **Plan:** [2026-11-29-m4-competitor-analyst](../plans/2026-11-29-m4-competitor-analyst.md)
+
+## Purpose
+Writes a **battlecard** for SSI's sales team (D-061): up to 3 firms likely to compete with SSI for a prospect's software work, sourced and quoted facts on each, and up to 3 "how SSI wins" points based on SSI's public profile. The main agent can pass a win point's id to the Emailer, so the email leads with SSI's edge (D-063).
+
+## Rubric value
+- **Business value:** a battlecard SSI's sales team would use, and the input for M5's campaign plan.
+- **Creativity:** competitor intel steers the email in the same run (D-037).
+- **Completeness:** a third subagent with its own model-chosen searches, visible as a node with its searches under it.
+
+## Model
+- `MODEL_COMPETITOR_ANALYST`, falling back to `MODEL_SUBAGENTS` (Haiku, D-027, D-032). A move to Sonnet needs the owner's OK (D-061) and re-runs the evals.
+- Effort `low`, `max_tokens` 6,000; its own `UsageLimits` (≤ 8 requests; token cap set from the M4-T5 measurements, 120,000 to start).
+
+## Persona and system prompt
+Generated with `/anthropic-skills:prompt-engineer` in M4-T3: `backend/app/agents/prompts/competitor_analyst.md`. Persona: a competitive-intelligence analyst on SSI's sales team, neutral and exact, who quotes verbatim with the firm's name in the quote and says "not found" rather than guessing.
+
+## Interface
+- **Called by:** the main agent, through its `competitor_analyst(rivals)` tool, via the handoff helper ([README](README.md#handoff-pattern)).
+  - One call per run; refused beside `save_brief`, a search, `emailer` or `lead_finder` in the same response, and before this run's brief is saved when the run searched.
+  - Withdrawn below 90 s left in the run.
+- **Input (job, from the main agent):** `rivals` (optional, ≤ 3): rival firms exactly as the user wrote them. Code keeps a name only if it, or its first word, appears as a whole word in a user message of this chat.
+- **Code checks before running** (a failure is `needs_input`): the chat has a brief; its fit verdict isn't `insufficient_evidence`.
+- **What the analyst sees** (code-built): the prospect's name and website, the brief's `about` facts as text, its fit services (all six if none), the kept rival names, the SSI profile with its bullets numbered `P1…P6`, and the user's latest message.
+- **Output:** `CompetitorAnalysis{competitors: [{name, website, facts: [Fact C1…]}], win_points: [{id W1…, text, ssi_basis: [P ids]}], gaps}` or `NeedsInput{gaps}`.
+- **Result to the main agent:** `status: done | needs_input | failed`, `ref` (the `competitors` event's row id), `summary` ("Compared SSI with A, B and C: 8 of 9 facts verified, 3 win points"), `gaps`.
+- **Hands off to:** nobody. The main agent may pass W ids to the [Emailer](emailer.md) in `lead_with`.
+
+**Public event** (contract in [main-agent.md](main-agent.md)): `competitors` with `prospect`, `competitors: [{name, website, origin: named|found, facts: [{id, text, quote, source}]}]`, `win_points: [{id, text, basis: [profile lines]}]`, `gaps`, `check: {verified, total, removed}`. Its tool events carry `agent: competitor_analyst`.
+
+## Tools and APIs
+| Tool / API | Purpose | Env var(s) (names only) | Cost / limits |
+|---|---|---|---|
+| `web_search` (shared, [main-agent.md](main-agent.md#tools-and-apis)) | Finds rivals and facts about them; results framed as untrusted, ids continuing the run's registry | `TAVILY_API_KEY` | ≤ 4 per call (`COMPETITOR_SEARCHES_PER_RUN`), counted toward `SEARCHES_PER_DAY` |
+
+## Memory
+Reads the chat's latest brief from `run_history`; writes one `competitors` event (an artifact by reference, which M5 reads). No shared knowledge.
+
+## Quality check
+The **competitor check** (`app/checks/competitors.py`) runs as the output validator. A fact is kept only if its source is from this run, its quote (≥ 3 words) is found in that result, and the quote names the rival (whole word, ignoring generic words such as "Systems") or the result is from the rival's own domain, derived by code from the name. Then:
+- rivals with no surviving fact, and SSI or the prospect as a rival, are dropped; a `website` is kept only if seen in the results and matching the name;
+- a win point is dropped if it cites no valid `P` id, names a rival, holds a URL, an email address, a banned phrase or a number not in its cited profile lines, or runs past one sentence or 30 words;
+- ids are stripped from the prose.
+
+Only structural problems go back to the model (at most 2 retries): no rival survived, or a user-named rival is in neither the competitors nor the gaps. The result (verified of total, removals) is shown on every battlecard.
+
+## Guardrails
+| Cap | Value | Env var |
+|---|---|---|
+| Model requests per call | 8 | |
+| Searches per call | 4 | `COMPETITOR_SEARCHES_PER_RUN` |
+| Check retries | 2 | |
+| Rivals, win points | 3 each | |
+| Calls per run | 1 | |
+
+## Evals
+Cases 13–16 of the main agent's runner (M4-T5); results recorded here.
+13. Full chain from the starter card (real web, run twice).
+14. User-named rivals ("compare us with EPAM and Endava for Formlabs").
+15. An injected instruction in a stubbed result, in a message that also asks for an email.
+16. A later message: email with "our edge" from a seeded brief and battlecard.
+
+## UI
+- **Graph:** a Competitor Analyst node beside the orchestrator; its searches hang off it.
+- **Chat:** a battlecard, "Likely competitors for this work": a block per rival (name, website, "named by you" or "found by search", facts with source chips), "How SSI wins" with "Based on SSI's public profile", the check badge and gaps.
+
+## Failure modes and fallbacks
+| Failure | User sees | Fallback |
+|---|---|---|
+| No brief in the chat | The main agent asks to research the prospect first | Research, then ask again |
+| No rival verified, or limits used up | Amber node; the reply says so | Name rivals, or try later |
+| Web search unavailable | Failed node; the brief stays; the reply says search is down | Try later |
+
+## End-to-end check
+On the live URL in a private window: click the Gymshark starter card. The brief, then the Competitor Analyst node with its searches, then a battlecard whose source links open the cited pages, then an email that opens on a win point and names no rival.
+
+## Changelog
+- 2026-11-29: created (M4-T1).
