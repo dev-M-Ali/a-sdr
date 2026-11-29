@@ -327,16 +327,21 @@ class RunEngine:
     async def _chat_context(
         self, chat_id: UUID
     ) -> tuple[
-        list[str], dict[str, Any] | None, list[dict[str, Any]] | None, dict[str, Any] | None
+        list[str],
+        dict[str, Any] | None,
+        list[dict[str, Any]] | None,
+        dict[str, Any] | None,
+        list[dict[str, Any]],
     ]:
         """This chat's user messages (for the Emailer's address check; scheduled messages are
-        left out, D-054), its latest brief, its
-        latest verified leads (for `emailer(lead_id=…)` in a later turn) and its latest
-        battlecard (for win point ids in a later turn, D-049)."""
+        left out, D-054), its latest brief, its latest verified leads (for `emailer(lead_id=…)`
+        in a later turn), its latest battlecard (for win point ids in a later turn, D-049) and
+        its sent emails, true addresses included (the Emailer's thread, M5)."""
         texts: list[str] = []
         brief: dict[str, Any] | None = None
         leads: list[dict[str, Any]] | None = None
         battlecard: dict[str, Any] | None = None
+        emails: list[dict[str, Any]] = []
         for row in await self.db.read_events(chat_id):
             if row["kind"] == "user_message":
                 if not row["data"].get("scheduled"):  # a timer's prompt is never user text
@@ -348,7 +353,9 @@ class RunEngine:
                 leads = [{"company": company, **c} for c in row["data"]["contacts"]]
             elif row["kind"] == "competitors":
                 battlecard = row["data"]
-        return texts, brief, leads, battlecard
+            elif row["kind"] == "email":
+                emails.append(row["data"]["email"])
+        return texts, brief, leads, battlecard, emails
 
     def _stream_handler(
         self, chat_id: UUID, run_id: UUID, streamed: list[str]
@@ -411,9 +418,13 @@ class RunEngine:
         try:
             await self.save(chat_id, run_id, "run_started", {})
             history = await self._history(chat_id, tz)
-            deps.user_texts, deps.brief, deps.leads, deps.battlecard = await self._chat_context(
-                chat_id
-            )
+            (
+                deps.user_texts,
+                deps.brief,
+                deps.leads,
+                deps.battlecard,
+                deps.emails,
+            ) = await self._chat_context(chat_id)
             async with asyncio.timeout(timeout):
                 result = await agent.run(
                     model_input(text, tz, scheduled),

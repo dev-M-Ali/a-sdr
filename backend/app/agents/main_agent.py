@@ -90,6 +90,7 @@ class MainDeps:
     brief_saved: bool = False
     battlecard: dict[str, Any] | None = None  # the chat's latest battlecard (this run's, saved)
     leads: list[dict[str, Any]] | None = None  # the chat's latest verified leads (this run's)
+    emails: list[dict[str, Any]] = field(default_factory=list)  # the chat's sent emails (M5)
     lead_finder_called: bool = False
     sources: dict[str, Source] = field(default_factory=dict)
     plan: list[dict[str, str]] = field(default_factory=list)  # the last plan shown
@@ -210,12 +211,15 @@ async def emailer(
     to_email: str | None = None,
     to_name: str | None = None,
     lead_with: list[str] | None = None,
+    instructions: str | None = None,
 ) -> str:
-    """Hand the cold email to the Emailer, who writes it from this chat's latest brief.
+    """Hand an email to the Emailer, who writes it from this chat's latest brief and its
+    earlier emails to the same recipient.
 
     Give either lead_id (a lead the Lead Finder verified in this chat) or to_email (an address
-    the user gave in this chat), not both. Call it after save_brief has returned (or when the
-    chat already has a brief), and after lead_finder has returned when you use a lead. Code
+    the user gave in this chat), not both. When this run researches, call it after save_brief
+    has returned, and after lead_finder has returned when you use a lead; an address the user
+    gave needs no brief. Without instructions it writes a first-touch cold email. Code
     checks the draft and sends it to the app's Sandbox mail; it never reaches a real inbox.
     The user sees the email, so don't repeat it. If the result says something is missing, ask
     the user for it or fix it, then call again.
@@ -226,6 +230,9 @@ async def emailer(
         to_name: The recipient's name, only if the user wrote it (not needed with lead_id).
         lead_with: The brief's fact or signal ids (F1, G2...) the email should open with,
             plus a battlecard win point's id (W1...) to lead with SSI's edge.
+        instructions: For anything but a first-touch cold email (a follow-up, a meeting request,
+            a reply): one or two plain sentences on the email's purpose and its ask, at most
+            300 characters, with no facts, numbers, links or addresses.
     """
     deps = ctx.deps
     if deps.emailer is None:  # not offered then, so only a stray call gets here
@@ -250,7 +257,13 @@ async def emailer(
             "Not handed off: wait for competitor_analyst's result, then call emailer, with a "
             "win point's id in lead_with if one fits."
         )
-    job = EmailJob(to_email=to_email, to_name=to_name, lead_with=lead_with or [], lead_id=lead_id)
+    job = EmailJob(
+        to_email=to_email,
+        to_name=to_name,
+        lead_with=lead_with or [],
+        lead_id=lead_id,
+        instructions=instructions,
+    )
     result = await deps.emailer(deps, job, call_id=ctx.tool_call_id or EMAILER_TOOL)
     return result.for_model()
 

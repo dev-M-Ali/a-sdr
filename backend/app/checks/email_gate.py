@@ -11,6 +11,8 @@ from typing import Final
 CHECKS_PASSED: Final = "length, no links, no placeholders, facts cited"
 MIN_SUBJECT, MAX_SUBJECT = 3, 90
 MIN_WORDS, MAX_WORDS = 50, 180
+MIN_WORDS_IN_THREAD = 30  # a follow-up is shorter (M5, D-055)
+REPLY_PREFIX: Final = "re: "  # a reply's subject gets these 4 characters on top
 
 _URL = re.compile(r"https?://|www\.", re.IGNORECASE)
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -72,20 +74,24 @@ def check_draft(
     facts: dict[str, str],
     ssi: str,
     wins: dict[str, str] | None = None,
+    thread: str = "",
 ) -> list[str]:
     """The issues with a draft (empty when it passes).
 
     `facts` maps each brief fact or signal id to its text and quote; `ssi` is the SSI profile;
-    `wins` maps each chosen win point id (D-049) to its text and profile lines. Numbers in the
-    body must appear in a cited fact or win point or in the profile, so no metric is invented.
+    `wins` maps each chosen win point id (D-049) to its text and profile lines; `thread` is the
+    earlier emails to this recipient (M5), empty for a first touch. Numbers in the body must
+    appear in a cited fact or win point, the profile or the thread, so no metric is invented.
     """
     issues: list[str] = []
     subject = subject.strip()
-    if not MIN_SUBJECT <= len(subject) <= MAX_SUBJECT:
+    longest = MAX_SUBJECT + (len(REPLY_PREFIX) if subject.lower().startswith(REPLY_PREFIX) else 0)
+    if not MIN_SUBJECT <= len(subject) <= longest:
         issues.append(f"The subject must be {MIN_SUBJECT} to {MAX_SUBJECT} characters.")
     words = len(body.split())
-    if not MIN_WORDS <= words <= MAX_WORDS:
-        issues.append(f"The body has {words} words; keep it between {MIN_WORDS} and {MAX_WORDS}.")
+    fewest = MIN_WORDS_IN_THREAD if thread else MIN_WORDS
+    if not fewest <= words <= MAX_WORDS:
+        issues.append(f"The body has {words} words; keep it between {fewest} and {MAX_WORDS}.")
     text = f"{subject}\n{body}"
     issues.extend(text_issues(text))
     placeholder = _PLACEHOLDER.search(text)
@@ -95,10 +101,11 @@ def check_draft(
     unknown = [fact_id for fact_id in uses if fact_id not in facts and fact_id not in wins]
     if unknown:
         issues.append("These ids aren't in the brief: " + ", ".join(unknown) + ".")
-    if not any(fact_id in facts for fact_id in uses):
+    # A first touch with a brief opens on a checked fact; a follow-up refers to the thread.
+    if facts and not thread and not any(fact_id in facts for fact_id in uses):
         issues.append("Cite in uses at least one brief fact or signal the email relies on.")
     cited = [facts.get(f) or wins.get(f) or "" for f in uses]
-    allowed = " ".join([ssi, *cited])
+    allowed = " ".join([ssi, thread, *cited])
     invented = unbacked_numbers(text, allowed)
     if invented:
         issues.append(

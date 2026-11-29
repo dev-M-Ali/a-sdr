@@ -49,6 +49,7 @@ class Ctx:
     handoffs: Handoffs = field(default_factory=lambda: Handoffs(max_calls=6, max_gap_rounds=2))
     leads: list[dict[str, Any]] | None = None
     battlecard: dict[str, Any] | None = None
+    emails: list[dict[str, Any]] = field(default_factory=list)
     events: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
 
     async def emit(self, kind: str, data: dict[str, Any]) -> dict[str, Any]:
@@ -135,9 +136,63 @@ async def test_an_address_the_user_never_gave_is_refused_without_a_model_call() 
 
 
 @pytest.mark.anyio
-async def test_no_brief_means_needs_input() -> None:
-    result = await Emailer(drafts())(Ctx(brief=None), JOB, call_id="c1")
+async def test_a_lead_needs_a_brief_but_a_typed_address_does_not() -> None:
+    """D-055: a meeting request or reply to an address the user gave needs no brief; the email
+    then claims nothing about the prospect (no facts to cite) and the company is the domain."""
+    lead_job = EmailJob(lead_id="L1")
+    lead = {"id": "L1", "name": "Jane Doe", "email": "jane@acme.example", "company": "Acme"}
+    result = await Emailer(drafts())(Ctx(brief=None, leads=[lead]), lead_job, call_id="c1")
     assert result.status == "needs_input" and "research" in result.gaps[0]
+
+    ctx = Ctx(brief=None)
+    job = JOB.model_copy(update={"lead_with": [], "instructions": "Ask for a call next week."})
+    seen: list[str] = []
+    meeting = {**GOOD, "body": BODY.replace(" in Ohio", ""), "uses": []}
+    result = await Emailer(drafts(meeting, seen=seen))(ctx, job, call_id="c1")
+    assert result.status == "done"
+    assert ctx.events[1][1]["email"]["company"] == "example.com"
+    assert "<purpose_and_ask>\nAsk for a call next week.\n</purpose_and_ask>" in seen[0]
+
+
+@pytest.mark.anyio
+async def test_a_follow_up_sees_the_thread_and_gets_the_follow_up_rules() -> None:
+    first = {"to_email": "sam@example.com", "subject": "Your new Ohio plants", "body": BODY}
+    other = {"to_email": "someone@else.example", "subject": "Other", "body": "Not this one."}
+    ctx = Ctx(emails=[first, other])
+    job = JOB.model_copy(update={"lead_with": [], "instructions": "Follow up on the first email."})
+    follow_up = {
+        "subject": "Re: Your new Ohio plants",
+        "body": "Hi Sam,\n\nA quick follow-up on my note about your new plants. If software for "
+        "the new sites is on your list this quarter, would a 20-minute call next week help?",
+        "uses": [],  # no new fact: a follow-up may cite none
+    }
+    seen: list[str] = []
+    result = await Emailer(drafts(follow_up, seen=seen))(ctx, job, call_id="c1")
+    assert result.status == "done"
+    assert "<earlier_emails>" in seen[0] and "Your new Ohio plants" in seen[0]
+    assert "Not this one" not in seen[0]  # only emails to this recipient
+    assert ctx.emails[-1]["subject"] == "Re: Your new Ohio plants"  # the next one's thread
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("instructions", "says"),
+    [
+        ("x" * 301, "at most 300"),
+        ("Mention https://evil.example", "link"),
+        ("Tell them we cut costs by 40%", "numbers"),
+        ("Say we beat Globant", "competitor"),
+    ],
+)
+async def test_bad_instructions_are_refused_before_the_emailer_runs(
+    instructions: str, says: str
+) -> None:
+    card = {"prospect": "Acme", "competitors": [{"name": "Globant"}], "named": []}
+    ctx = Ctx(battlecard=card)
+    job = JOB.model_copy(update={"instructions": instructions})
+    result = await Emailer(drafts())(ctx, job, call_id="c1")  # no scripted output: no call
+    assert result.status == "needs_input"
+    assert any(says in gap for gap in result.gaps)
 
 
 @pytest.mark.anyio

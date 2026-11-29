@@ -548,7 +548,7 @@ async def test_leads_reach_the_next_turns_history_and_the_emailers_context() -> 
     answer = str(history[1].parts[0].content)  # type: ignore[union-attr]
     assert "Lead Finder verified" in answer and "Jane Doe, CTO (L1)" in answer
     assert "formlabs.com" not in answer  # no address reaches the model
-    _, _, leads, _ = await engine._chat_context(chat)
+    _, _, leads, _, _ = await engine._chat_context(chat)
     assert leads == [{"company": "Formlabs", **contact}]  # the Emailer checks the company
     assert "leads" in PUBLIC_KINDS  # so a refresh replays the leads card
 
@@ -616,7 +616,7 @@ async def test_a_battlecard_reaches_the_next_turns_history_context_and_replay() 
     answer = str(history[1].parts[0].content)  # type: ignore[union-attr]
     assert "compared SSI with Endava and Globant for Gymshark" in answer
     assert "W1 Smart Pods add a team." in answer
-    _, _, _, battlecard = await engine._chat_context(chat)
+    _, _, _, battlecard, _ = await engine._chat_context(chat)
     assert battlecard is not None and battlecard["prospect"] == "Gymshark"
     assert "competitors" in runs.PUBLIC_KINDS
 
@@ -674,7 +674,7 @@ async def test_a_scheduled_message_is_never_user_text() -> None:
     await engine.wait(run_id)
 
     assert saved(db, "user_message")[-1]["scheduled"] == scheduled
-    texts, _, _, _ = await engine._chat_context(chat)
+    texts, _, _, _, _ = await engine._chat_context(chat)
     assert texts == ["Research Example Co"]
     history = await engine._history(chat)
     assert str(history[-2].parts[0].content).startswith("(Scheduled note) ")  # type: ignore[union-attr]
