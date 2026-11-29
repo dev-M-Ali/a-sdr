@@ -48,7 +48,7 @@ export interface SourceCheck {
   removed: { id: string; reason: string }[]
 }
 
-/** An email the Emailer wrote, saved in the app's outbox; nothing is ever sent (D-034). */
+/** An email the Emailer sent to the app's Sandbox mail; it never reaches a real inbox (D-034). */
 export interface Email {
   to_email: string
   to_name: string | null

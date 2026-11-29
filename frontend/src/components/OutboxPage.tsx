@@ -13,7 +13,7 @@ function when(createdAt: string | null): string {
 type Load = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ok'; emails: OutboxEmail[] }
 
 /**
- * The outbox (D-034, ui.md "Layout"): every visitor's saved emails, newest first, each row
+ * Sandbox mail, the outbox (D-034, ui.md "Layout"): every email the agents sent to it, newest first, each row
  * expanding in place. Loaded when opened and when the tab regains focus, never polled.
  */
 export function OutboxPage({ ready }: { ready: boolean }) {
@@ -35,14 +35,15 @@ export function OutboxPage({ ready }: { ready: boolean }) {
   return (
     <section className={styles.page} aria-labelledby="outbox-heading">
       <h2 id="outbox-heading" className={styles.heading}>
-        Outbox
+        Sandbox mail
       </h2>
       <p className={styles.notice}>
-        Emails stay in this app and are never sent. The outbox is public: use made-up addresses.
+        A sandbox email client: the agents' emails are sent here instead of to real inboxes, so
+        nobody is contacted. Sandbox mail is public: use made-up addresses.
       </p>
       {load.state === 'loading' ? (
         <p className={styles.status} role="status">
-          {ready ? 'Loading the outbox…' : 'Waiting for the agents to wake up…'}
+          {ready ? 'Loading Sandbox mail…' : 'Waiting for the agents to wake up…'}
         </p>
       ) : load.state === 'error' ? (
         <div className={styles.status} role="alert">

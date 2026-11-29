@@ -2,7 +2,8 @@
 
 Writes one cold email from the chat's checked brief. It has no tools (D-049): code builds its
 input from the source-checked facts, checks each draft with the code gate (`ModelRetry` sends a
-failing draft back) and saves the passing email as an `email` event, which is the outbox.
+failing draft back) and sends the passing email to Sandbox mail: code saves it as an `email` event
+(the outbox), and no email leaves the app (D-034).
 """
 
 import json
@@ -255,7 +256,9 @@ class Emailer:
             return HandoffResult(
                 status="done",
                 ref=ref,
-                summary=f'Checks passed ({CHECKS_PASSED}). Saved: "{email["subject"]}"',
+                summary=(
+                    f'Checks passed ({CHECKS_PASSED}). Sent to Sandbox mail: "{email["subject"]}"'
+                ),
             )
 
         return await hand_off(

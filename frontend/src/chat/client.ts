@@ -48,7 +48,7 @@ export interface Started {
 
 export const listChats = () => request<ChatSummary[]>('/api/chats', { cache: 'no-store' })
 
-/** One saved email on the Outbox page. */
+/** One email on the Sandbox mail page. */
 export interface OutboxEmail extends Email {
   id: number
   chat_id: string

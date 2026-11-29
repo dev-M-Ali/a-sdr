@@ -19,23 +19,24 @@ const respond = (body: unknown, status = 200) =>
   vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status })))
 
 describe('EmailCard', () => {
-  it('renders the email like an email and says it was never sent', () => {
+  it('renders the email like an email and says it was sent to Sandbox mail', () => {
     render(<EmailCard email={EMAIL} outboxHref="#/outbox" />)
     expect(screen.getByText('A-SDR for SSI')).toBeTruthy()
     expect(screen.getByText('Sam Taylor <sam@example.com>')).toBeTruthy()
     expect(screen.getByText('Your new Ohio plants')).toBeTruthy()
-    expect(screen.getByText('Saved in the outbox · never sent')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Open the outbox' }).getAttribute('href')).toBe('#/outbox')
+    expect(screen.getByText('Sent to Sandbox mail · no real inbox reached')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Open Sandbox mail' }).getAttribute('href')).toBe('#/outbox')
   })
 })
 
 describe('OutboxPage', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('lists every email with the never-sent notice; a row opens in place with its chat link', async () => {
+  it('lists every email under the sandbox-mail notice; a row opens in place with its chat link', async () => {
     vi.stubGlobal('fetch', respond([EMAIL]))
     render(<OutboxPage ready />)
-    expect(screen.getByText(/never sent\. The outbox is public/)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Sandbox mail' })).toBeTruthy()
+    expect(screen.getByText(/instead of to real inboxes, so\s+nobody is contacted\. Sandbox mail is public/)).toBeTruthy()
     const [summary] = await screen.findAllByText('Your new Ohio plants') // the row's subject
     fireEvent.click(summary)
     const link = screen.getByRole('link', { name: 'Open the chat' })

@@ -31,8 +31,8 @@ export function Sidebar({ id, chats, selected, outboxOpen, onSelect, onNew, onOu
         aria-current={outboxOpen ? 'page' : undefined}
         onClick={onOutbox}
       >
-        Outbox
-        <span className={styles.outboxHint}>emails the agents wrote</span>
+        Sandbox mail
+        <span className={styles.outboxHint}>emails the agents sent</span>
       </button>
       <h2 className={styles.heading}>Chats from all visitors</h2>
       {chats === null ? (
