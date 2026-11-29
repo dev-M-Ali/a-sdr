@@ -178,8 +178,9 @@ async def test_auth_credit_and_param_errors_make_leads_unavailable(status: int) 
 
 
 @pytest.mark.anyio
-async def test_rate_limit_or_outage_retries_once() -> None:
-    fake = FakeHunter(httpx2.Response(403), found(person()))
+@pytest.mark.parametrize("status", [403, 500, 503])
+async def test_rate_limit_or_outage_retries_once(status: int) -> None:
+    fake = FakeHunter(httpx2.Response(status), found(person()))
     lookup = await make_leads(FakeDatabase(), fake).lookup("formlabs.com", start=0)
     assert len(fake.requests) == 2 and lookup.contacts
 

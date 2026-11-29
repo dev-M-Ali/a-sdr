@@ -86,10 +86,22 @@ Eval 10's second run per starter card was dropped (the plan's "drop first" item 
 | Hunter finds nobody, fails or is out of credits; daily cap reached | The main agent asks for an address | The M2 path |
 | No candidate verified | The main agent asks for a contact | The M2 path |
 
+## Reliability checks (M3-T8)
+Checked against the offline tests (Hunter and the models stubbed, no credits spent), as in M2-T8; the live path was checked on the Formlabs starter card in M3-T7.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Refresh mid-handoff | `leads` is a public kind, replayed like every other event (masked), none lost or doubled; the Lead Finder's tool events carry `agent: lead_finder`, so the replay redraws its node | `test_the_stream_masks_leads_addresses_live_and_in_the_replay`, `test_stream_loses_nothing_published_during_the_replay`, `test_stream_sends_an_event_once_when_it_is_both_saved_and_live` (test_runs.py); the `agent` tag: `test_a_confirmed_candidate_is_saved_as_a_leads_event` (test_lead_finder.py), events.test.ts, GraphPanel.test.tsx |
+| Hunter failing or out of credits | 400/401/429 end the lookup (no retry); 403, 5xx or a network error retry once. The handoff is `needs_input`, its gap asks for an address, the lookup chip shows failed, and the main agent replies asking for an address | `test_auth_credit_and_param_errors_make_leads_unavailable`, `test_rate_limit_or_outage_retries_once` (403, 500, 503, network; test_leads.py); `test_hunter_unavailable_asks_for_an_address` (test_lead_finder.py); `test_a_lead_finder_needing_input_ends_in_a_reply_asking_for_an_address` (test_main_agent.py, added in T10) |
+| Daily lookup cap reached | Fresh calls only are counted, cache hits stay free; at the cap the handoff is `needs_input` ("used up") and asks for an address | `test_daily_cap_counts_fresh_calls_only`; `test_the_daily_cap_asks_for_an_address` |
+| Near the deadline | The main agent's tools, `lead_finder` included, are withdrawn below 60 s left or on the last request, so no handoff starts then; one already running is cut by the run's timeout (the run ends as timed out, no crash) | `test_no_late_lead_finder_handoff_near_the_deadline` (added in T8), `test_tools_withdrawn_on_the_last_allowed_request` (test_main_agent.py) |
+| Two runs on the same new domain at once | One Hunter call: the cache is re-checked under the `admission` lock, so the others are served from the cache | `test_parallel_lookups_on_one_new_domain_make_one_call` (test_leads.py). The lock is per process; Render runs one instance |
+
 ## End-to-end check
 On the live URL in a private window: click a starter card. The brief appears, then the Lead Finder node works, then a leads card, then the Emailer node and an email to that contact, listed on the Outbox page.
 
 ## Changelog
+- 2026-11-29: reliability checks recorded (M3-T8).
 - 2026-11-29: M3 code review fixes: a lead must belong to the current brief's company (the Emailer refuses others; a new brief or search clears earlier leads); a Hunter 451 caches the domain as done; the domain fallback reads only the latest message and must match the company; quotes saying the person left are rejected; duplicate ids saved once; a verified contact survives a later failed lookup; no address in the compact history.
 - 2026-11-29: evals pass (M3-T6); department filter, one Hunter call per run, `search_web` name.
 - 2026-11-29: created (M3-T1).

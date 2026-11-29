@@ -89,13 +89,17 @@ export function GraphPanel(props: Props) {
                   <li key={handoff.callId} className={styles.agentRow}>
                     <div className={styles.arrows}>
                       <p className={styles.arrowOut}>
-                        <span className={styles.arrowLabel}>job</span> {handoff.job}
+                        <span className={styles.arrowText}>
+                          <span className={styles.arrowLabel}>job</span> {handoff.job}
+                        </span>
                       </p>
                       <p
                         className={`${styles.arrowBack} ${handoff.result ? '' : styles.pending} ${back ? styles.warnArrow : ''}`}
                       >
-                        <span className={styles.arrowLabel}>result</span>{' '}
-                        {handoff.result ?? 'waiting…'}
+                        <span className={styles.arrowText}>
+                          <span className={styles.arrowLabel}>result</span>{' '}
+                          {handoff.result ?? 'waiting…'}
+                        </span>
                       </p>
                     </div>
                     <div className={styles.agentColumn}>

@@ -87,13 +87,17 @@
 .arrowOut,
 .arrowBack {
   position: relative;
-  display: -webkit-box;
-  overflow: hidden;
   padding: 0 10px 4px;
   border-bottom: 1.5px solid var(--edge);
   color: var(--body);
   font-size: 12px;
   line-height: 1.35;
+}
+
+/* The clamp sits inside the padding, so no part of a 4th line shows above the arrow. */
+.arrowText {
+  display: -webkit-box;
+  overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }

@@ -5,7 +5,13 @@ from typing import Any
 
 import httpx2
 import pytest
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+)
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from app.agents.brief import brief_as_text
@@ -187,6 +193,50 @@ async def test_lead_finder_is_offered_only_when_configured() -> None:
     model = scripted(ModelResponse(parts=[TextPart("ok")]), seen=seen)
     await build_main_agent(model).run("hi", deps=deps(Recorder()))
     assert LEAD_FINDER_TOOL not in [tool.name for tool in seen[0].function_tools]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("seconds_left", "offered"), [(200.0, True), (30.0, False)])
+async def test_no_late_lead_finder_handoff_near_the_deadline(
+    seconds_left: float, offered: bool
+) -> None:
+    async def fake_finder(ctx: MainDeps, *, call_id: str) -> HandoffResult:
+        return HandoffResult(status="done", summary="unused")
+
+    seen: list[AgentInfo] = []
+    run_deps = deps(Recorder(), seconds_left=seconds_left)
+    run_deps.lead_finder = fake_finder  # type: ignore[assignment]
+    model = scripted(ModelResponse(parts=[TextPart("ok")]), seen=seen)
+    await build_main_agent(model).run("Find a contact", deps=run_deps)
+    names = [tool.name for tool in seen[0].function_tools]
+    assert (LEAD_FINDER_TOOL in names) is offered
+
+
+@pytest.mark.anyio
+async def test_a_lead_finder_needing_input_ends_in_a_reply_asking_for_an_address() -> None:
+    async def fake_finder(ctx: MainDeps, *, call_id: str) -> HandoffResult:
+        return HandoffResult(
+            status="needs_input",
+            summary="Lead search unavailable",
+            gaps=["Give the contact's email address"],
+        )
+
+    returned: list[str] = []
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        if len(messages) == 1:
+            return ModelResponse(parts=[ToolCallPart(LEAD_FINDER_TOOL, {})])
+        part = messages[-1].parts[0]
+        assert isinstance(part, ToolReturnPart)
+        returned.append(str(part.content))  # the handoff's result
+        return ModelResponse(parts=[TextPart("I couldn't find a contact. What's their email?")])
+
+    run_deps = deps(Recorder())
+    run_deps.lead_finder = fake_finder  # type: ignore[assignment]
+    run_deps.brief = BRIEF  # the chat's earlier brief
+    result = await build_main_agent(FunctionModel(respond)).run("Email them", deps=run_deps)
+    assert "needs_input" in returned[0] and "email address" in returned[0]
+    assert result.output.endswith("What's their email?")
 
 
 @pytest.mark.anyio

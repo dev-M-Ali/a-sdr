@@ -72,7 +72,7 @@ class Settings(BaseSettings):
     lead_retries: int = Field(default=2, ge=0, le=5)
     lead_lookups_per_day: int = 3
     lead_departments: str = "it,executive"  # Hunter's department filter (owner, 2026-11-29)
-    # Off (the default) masks every lead's address shown or saved in a chat (D-050).
+    # Off (the default): leads' addresses are stored true and masked in every response (D-050).
     show_full_emails: bool = False
     # Competitor Analyst (M4, D-053): its own searches per call, counted toward the daily cap.
     competitor_searches_per_run: int = 4
