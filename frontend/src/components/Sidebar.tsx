@@ -54,7 +54,7 @@ export function Sidebar({ id, chats, selected, outboxOpen, onSelect, onNew, onOu
                   <>
                     <span className={styles.title}>{chat.recorded}</span>
                     <span className={styles.time}>
-                      <span className={styles.badge}>Recorded</span> replays instantly
+                      <span className={styles.badge}>Recorded</span> plays back in a minute
                     </span>
                   </>
                 ) : (

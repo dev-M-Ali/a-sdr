@@ -218,7 +218,8 @@ describe('App', () => {
     )
   })
 
-  it('offers the recorded run under the starters and opens it read-only, every turn summed', async () => {
+  it('offers the recorded run under the starters and plays it back read-only, every turn summed', async () => {
+    vi.useFakeTimers()
     vi.stubGlobal('fetch', backend({ chats: [RECORDED] })) // search off: no starters, still offered
     renderApp()
     await act(async () => {})
@@ -251,6 +252,11 @@ describe('App', () => {
       source.emit({ id: 5, run_id: 'r2', type: 'user_message', text: 'Which rival worries you?' })
       source.emit({ id: 6, run_id: 'r2', type: 'run_finished', status: 'done' })
     })
+    // It plays back: only the first turn shows at first.
+    expect(screen.getByText('Research Gymshark')).toBeTruthy()
+    expect(screen.queryByText('Which rival worries you?')).toBeNull()
+    await act(() => vi.advanceTimersByTimeAsync(10_000))
+    expect(screen.getByText('Which rival worries you?')).toBeTruthy()
     expect(screen.getByText(/replayed without spending budget/)).toBeTruthy()
     expect(screen.queryByRole('textbox', { name: 'Message A-SDR' })).toBeNull()
     expect(screen.getByText(/This recorded run is read-only/)).toBeTruthy()

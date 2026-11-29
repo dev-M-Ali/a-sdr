@@ -49,10 +49,11 @@ export default function App({ EventSourceImpl }: Props = {}) {
   // The recorded run (D-057): the backend lists recorded chats first.
   const recordedChat = chats?.find((c) => c.recorded) ?? null
   const openRecorded = chats?.find((c) => c.id === chatId && c.recorded) ?? null
+  // The stream waits for the chat list, so a recorded chat never shows whole before it plays.
   const chat = useChatStream(chatId, {
     EventSourceImpl,
-    enabled: ready,
-    sumTurns: openRecorded !== null,
+    enabled: ready && (chats !== null || chatsFailed),
+    recorded: openRecorded !== null,
   })
   const [sidebarOpen, setSidebarOpen] = useState(isWide)
   // A sent message, echoed until its run reports back; `runId` is null while the POST is out.

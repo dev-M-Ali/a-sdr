@@ -53,6 +53,7 @@ export interface TimerActions {
 const WORKING: Record<string, string> = {
   lead_finder: 'The Lead Finder is finding and checking a decision-maker…',
   emailer: 'The Emailer is writing the email…',
+  competitor_analyst: 'The Competitor Analyst is mapping the rivals…',
 }
 
 function workingLine(state: ChatState): string {
@@ -93,9 +94,20 @@ export function ChatPanel({
       </button>
     ) : null
 
+  // The log follows new content unless the reader has scrolled up to read something.
+  const following = useRef(true)
+  const onLogScroll = () => {
+    const log = logRef.current
+    // Generous, since content keeps landing while a reader scrolls back down.
+    if (log) {
+      following.current = log.scrollHeight - log.scrollTop - log.clientHeight < log.clientHeight / 3
+    }
+  }
   useEffect(() => {
     const log = logRef.current
-    if (log) log.scrollTop = log.scrollHeight
+    if (!log) return
+    if (state.items.length === 0 || pendingText !== null) following.current = true
+    if (following.current) log.scrollTop = log.scrollHeight
   }, [state.items.length, state.streaming, state.running, pendingText])
 
   const disabled = !ready || busy
@@ -122,7 +134,13 @@ export function ChatPanel({
         Conversation
       </h2>
 
-      <div ref={logRef} className={styles.log} role="log" aria-live="polite">
+      <div
+        ref={logRef}
+        className={styles.log}
+        role="log"
+        aria-live="polite"
+        onScroll={onLogScroll}
+      >
         {replaying ? (
           <p className={styles.working} role="status">
             <span className={styles.dot} aria-hidden="true" />
