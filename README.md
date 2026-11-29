@@ -26,6 +26,12 @@ Listed as each one ships (plan: [roadmap](docs/roadmap.md#milestones)).
   number backed by a cited fact) and sends a failing one back for a fix. The handoff shows on the
   "Agents at work" graph, the email appears in the chat, and every email is listed on the Outbox
   page. Emails stay in the app and are never sent.
+- **The right person to write to, found and checked:** when the brief rates the company a fit,
+  the main agent hands it to the Lead Finder, a third agent that asks Hunter.io for the company's
+  decision-makers, checks each one's role on the web and moves to the next when the web doesn't
+  confirm it. Code accepts a contact only with a quote naming them from a page about the company.
+  A leads card shows the person, the source and a masked address, and the Emailer then writes to
+  them. A weak fit spends no lookup; without a verified contact, A-SDR asks for an address.
 - **Safe with web content:** search results reach the agent framed as untrusted text; planted
   instructions are ignored, and the page carrying them isn't cited (one of the live evals in
   `backend/evals/`).

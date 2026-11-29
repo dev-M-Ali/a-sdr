@@ -190,6 +190,24 @@ async def test_lead_finder_is_offered_only_when_configured() -> None:
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize(("seconds_left", "offered"), [(200.0, True), (30.0, False)])
+async def test_no_late_lead_finder_handoff_near_the_deadline(
+    seconds_left: float, offered: bool
+) -> None:
+    async def fake_finder(ctx: MainDeps, *, call_id: str) -> HandoffResult:
+        return HandoffResult(status="done", summary="unused")
+
+    seen: list[AgentInfo] = []
+    run_deps = deps(Recorder(), seconds_left=seconds_left)
+    run_deps.lead_finder = fake_finder  # type: ignore[assignment]
+    run_deps.brief = BRIEF  # this run's brief is saved, so only the deadline decides
+    model = scripted(ModelResponse(parts=[TextPart("ok")]), seen=seen)
+    await build_main_agent(model).run("Find a contact", deps=run_deps)
+    names = [tool.name for tool in seen[0].function_tools]
+    assert (LEAD_FINDER_TOOL in names) is offered
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize(
     ("finish", "kind"), [("length", "max_tokens"), ("content_filter", "refusal")]
 )
