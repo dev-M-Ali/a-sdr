@@ -113,7 +113,7 @@ backend/app/checks/  code checks (source check, email gate, competitor check)
 backend/app/tools/   shared tools (web_search: Tavily, source registry, search caps;
                      leads: Hunter.io lookups, lead cache, email masking)
 backend/migrations/  SQL migrations, applied at start-up; additive only (D-024)
-backend/scripts/     gateway_check, secret_scan, smoke, pin_recorded (the recorded run, D-057)
+backend/scripts/     gateway_check, secret_scan, smoke, pin_recorded (the recorded run, D-057), reset_db (M9 cleanup)
 backend/evals/       live eval cases per agent (spend budget; results gitignored)
 backend/tests/
 frontend/src/        React app; theme.ts is the single tokens file (ui.md); chat/ holds the

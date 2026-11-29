@@ -209,6 +209,54 @@ class Database:
 
         return await self._run(op)
 
+    async def reset_dev_rows(
+        self, keep_domains: list[str], *, apply: bool
+    ) -> dict[str, int] | None:
+        """Clears development rows before judging, for scripts/reset_db.py (M9, D-057): every chat
+        except the recorded ones and the chats their timers ran in (each chat's runs, events and
+        timers go with it), the lead cache except `keep_domains`, and every Hunter lookup.
+        Returns the rows each table loses (rolled back unless `apply`); None while a run is live."""
+
+        counts = {
+            "sessions": "SELECT count(*) FROM sessions WHERE id = ANY(%(ids)s)",
+            "runs": "SELECT count(*) FROM runs WHERE session_id = ANY(%(ids)s)",
+            "run_history": "SELECT count(*) FROM run_history WHERE session_id = ANY(%(ids)s)",
+            "timers": "SELECT count(*) FROM timers WHERE session_id = ANY(%(ids)s)",
+            "lead_cache": "SELECT count(*) FROM lead_cache WHERE domain <> ALL(%(keep)s)",
+            "lead_lookups": "SELECT count(*) FROM lead_lookups",
+        }
+
+        def op(conn: psycopg.Connection[DictRow]) -> dict[str, int] | None:
+            with conn.transaction():
+                if conn.execute(
+                    "SELECT 1 FROM runs WHERE status = 'running'"
+                    " AND now() <= deadline_at + make_interval(secs => %s)",
+                    (STALE_MARGIN_S,),
+                ).fetchone():
+                    return None
+                ids = [
+                    row["id"]
+                    for row in conn.execute(
+                        "SELECT id FROM sessions WHERE recorded_label IS NULL AND id NOT IN ("
+                        " SELECT t.ran_session_id FROM timers t JOIN sessions s"
+                        " ON s.id = t.session_id"
+                        " WHERE s.recorded_label IS NOT NULL AND t.ran_session_id IS NOT NULL)"
+                    )
+                ]
+                params = {"ids": ids, "keep": keep_domains}
+                lost = {}
+                for table, sql in counts.items():
+                    row = conn.execute(sql, params).fetchone()
+                    assert row is not None
+                    lost[table] = int(row["count"])
+                if apply:
+                    conn.execute("DELETE FROM sessions WHERE id = ANY(%(ids)s)", params)
+                    conn.execute("DELETE FROM lead_cache WHERE domain <> ALL(%(keep)s)", params)
+                    conn.execute("DELETE FROM lead_lookups")
+                return lost
+
+        return await self._run(op)
+
     async def list_emails(self, limit: int = 50) -> list[dict[str, Any]]:
         """The outbox (D-049): the newest saved `email` events of every chat."""
 
