@@ -380,18 +380,17 @@ async def test_the_daily_search_cap_reached_mid_analysis_keeps_what_was_found() 
 
 @pytest.mark.anyio
 async def test_a_search_outage_in_the_analyst_ends_the_run_with_a_reply() -> None:
+    # The real analyst, inside a main-agent run, with Tavily refusing the key.
     seen: list[AgentInfo] = []
     deps = main_deps()
+    deps.search = make_search(FakeTavily(httpx2.Response(401)))
+    deps.competitor_analyst = CompetitorAnalyst(script(search("retail software firms")))
     deps.brief = dict(BRIEF)
-
-    async def failing_analyst(ctx: MainDeps, rivals: list[str], *, call_id: str) -> HandoffResult:
-        ctx.search = None  # what the analyst does on SearchUnavailableError
-        return HandoffResult(status="failed", summary="No battlecard: web search is unavailable.")
-
-    deps.competitor_analyst = failing_analyst  # type: ignore[assignment]
-    result = await build_main_agent(responses([ToolCallPart(ANALYST_TOOL, {})], seen=seen)).run(
-        "Who competes with us for Gymshark?", deps=deps
-    )
-    assert result.output == "Done."  # the run ends with the main agent's reply
+    model = responses([ToolCallPart(ANALYST_TOOL, {})], seen=seen)
+    await build_main_agent(model).run("Who competes with us for Gymshark?", deps=deps)
+    returned: list[str] = model.returned  # type: ignore[attr-defined]
+    assert any("web search is unavailable" in text for text in returned)  # the handoff failed
+    assert deps.search is None and deps.battlecard is None
     assert deps.brief == BRIEF  # the brief stays
+    # The main agent's next request has no search to retry: it can only reply.
     assert "web_search" not in [tool.name for tool in seen[-1].function_tools]

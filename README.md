@@ -4,7 +4,7 @@ A multi-agent AI web app that does a company's outbound sales and marketing work
 writes personalized cold emails, creates social posts, analyses competitors and plans campaigns,
 and shows every agent's steps as it works. Built for SSI's Agent-A-Thon 2026.
 
-> **Status:** in development. The main agent, live web search, the Lead Finder and the Emailer
+> **Status:** in development. The main agent, live web search, the Lead Finder, the Competitor Analyst and the Emailer
 > (which sends to Sandbox mail) are live; the other agents are being added one at a time. The full
 > README, with the architecture diagram, comes with the final submission.
 
