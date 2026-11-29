@@ -340,13 +340,16 @@ class RunEngine:
         list[dict[str, Any]] | None,
         dict[str, Any] | None,
         list[dict[str, Any]],
+        dict[str, Any] | None,
     ]:
         """This chat's user messages (for the Emailer's address check; scheduled messages are
         left out, D-054), its latest brief, its latest verified leads (for `emailer(lead_id=…)`
-        in a later turn), its latest battlecard (for win point ids in a later turn, D-049) and
-        its sent emails, true addresses included (the Emailer's thread, M5)."""
+        in a later turn), its latest battlecard (for win point ids in a later turn, D-049), its
+        sent emails, true addresses included (the Emailer's thread, M5), and the latest brief's
+        source check (which update_brief adds to)."""
         texts: list[str] = []
         brief: dict[str, Any] | None = None
+        brief_check: dict[str, Any] | None = None
         leads: list[dict[str, Any]] | None = None
         battlecard: dict[str, Any] | None = None
         emails: list[dict[str, Any]] = []
@@ -355,7 +358,7 @@ class RunEngine:
                 if not row["data"].get("scheduled"):  # a timer's prompt is never user text
                     texts.append(row["data"]["text"])
             elif row["kind"] == "brief":
-                brief = row["data"]["brief"]
+                brief, brief_check = row["data"]["brief"], row["data"].get("check")
             elif row["kind"] == "leads":
                 company = row["data"].get("company")
                 leads = [{"company": company, **c} for c in row["data"]["contacts"]]
@@ -363,7 +366,7 @@ class RunEngine:
                 battlecard = row["data"]
             elif row["kind"] == "email":
                 emails.append(row["data"]["email"])
-        return texts, brief, leads, battlecard, emails
+        return texts, brief, leads, battlecard, emails, brief_check
 
     def _stream_handler(
         self, chat_id: UUID, run_id: UUID, streamed: list[str]
@@ -432,6 +435,7 @@ class RunEngine:
                 deps.leads,
                 deps.battlecard,
                 deps.emails,
+                deps.brief_check,
             ) = await self._chat_context(chat_id)
             async with asyncio.timeout(timeout):
                 result = await agent.run(
