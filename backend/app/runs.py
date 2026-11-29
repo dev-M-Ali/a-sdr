@@ -35,6 +35,7 @@ from pydantic_ai.usage import RunUsage
 from app.agents.brief import brief_as_text
 from app.agents.emailer import Emailer
 from app.agents.handoff import Handoffs
+from app.agents.lead_finder import LeadFinder
 from app.agents.main_agent import BRIEF_TOOL, USAGE_LIMITS, MainDeps, ModelStoppedError
 from app.config import Settings
 from app.db import Database, DatabaseUnavailableError
@@ -158,6 +159,7 @@ class RunEngine:
         agent_factory: Callable[[], MainAgent],
         search: WebSearch | None = None,
         emailer_factory: Callable[[], Emailer] | None = None,
+        lead_finder_factory: Callable[[], LeadFinder] | None = None,
     ) -> None:
         self.db = db
         self.settings = settings
@@ -167,6 +169,8 @@ class RunEngine:
         self._agent: MainAgent | None = None
         self._emailer_factory = emailer_factory
         self._emailer: Emailer | None = None
+        self._lead_finder_factory = lead_finder_factory
+        self._lead_finder: LeadFinder | None = None
         self._tasks: dict[UUID, tuple[UUID, asyncio.Task[None]]] = {}
         self._closing = False
         # Parallel tool calls save events at once; one save at a time keeps the ids committed
@@ -188,6 +192,8 @@ class RunEngine:
             self._agent = self._agent_factory()
         if self._emailer is None and self._emailer_factory is not None:
             self._emailer = self._emailer_factory()
+        if self._lead_finder is None and self._lead_finder_factory is not None:
+            self._lead_finder = self._lead_finder_factory()
         return self._agent
 
     # --- events ---
@@ -304,6 +310,7 @@ class RunEngine:
             deadline=time.monotonic() + timeout,
             search=self.search,
             emailer=self._emailer,
+            lead_finder=self._lead_finder,
             handoffs=Handoffs(
                 max_calls=self.settings.max_subagent_calls_per_run,
                 max_gap_rounds=self.settings.max_gap_rounds_per_run,

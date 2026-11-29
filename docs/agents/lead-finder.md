@@ -23,7 +23,7 @@ Generated with `/anthropic-skills:prompt-engineer` in M3-T3: `backend/app/agents
   - the domain: the brief's `website`, else a domain the user wrote in this chat, else ask for the website;
   - the qualification gate (D-051): the brief's fit is `strong` or `possible`.
 - **Input (code-built):** the company, the domain, how many contacts are wanted (`LEADS_PER_COMPANY`).
-- **Output:** `Verified{contacts: [{candidate_id, evidence: {source_id, quote}, verdict}]}` or `NoneVerified{gaps}`.
+- **Output:** `Verified{contacts: [{candidate_id, evidence: {source_id, quote}}]}` or `NoneVerified{gaps}`; its tool events carry `agent: lead_finder`.
 - **Result to the main agent:** `status: done | needs_input | failed`, `ref` (the `leads` event's row id), `summary` (e.g. "Verified on the web: Jane Doe, CTO (2nd of 2 candidates)"), `gaps`.
 - **Hands off to:** nobody. The main agent passes a lead's id (`L1`) to the [Emailer](emailer.md).
 

@@ -24,6 +24,7 @@ from pydantic_ai.usage import UsageLimits
 from app.agents.brief import ProspectBrief
 from app.agents.emailer import Emailer, EmailJob
 from app.agents.handoff import Handoffs, ModelStoppedError, StopGuard
+from app.agents.lead_finder import LeadFinder
 from app.checks.sources import check_brief
 from app.tools.web_search import TOOL_NAME as SEARCH_TOOL
 from app.tools.web_search import Emit, Source, WebSearch, offer_web_search, web_search
@@ -37,6 +38,7 @@ INSTRUCTIONS: Final = f"{PROMPT.strip()}\n\n<ssi_profile>\n{SSI_PROFILE.strip()}
 
 BRIEF_TOOL: Final = "save_brief"
 EMAILER_TOOL: Final = "emailer"
+LEAD_FINDER_TOOL: Final = "lead_finder"
 REQUEST_LIMIT: Final = 10
 USAGE_LIMITS: Final = UsageLimits(request_limit=REQUEST_LIMIT, total_tokens_limit=150_000)
 MAX_TOKENS: Final = 12_000
@@ -55,10 +57,13 @@ class MainDeps:
     deadline: float  # time.monotonic() value at which the run times out
     search: WebSearch | None = None  # None without a search key: the tool isn't offered
     emailer: Emailer | None = None  # None: the tool isn't offered
+    lead_finder: LeadFinder | None = None  # None (no Hunter key): the tool isn't offered
     handoffs: Handoffs = field(default_factory=lambda: Handoffs(max_calls=6, max_gap_rounds=2))
     user_texts: list[str] = field(default_factory=list)  # this chat's user messages, oldest first
     brief: dict[str, Any] | None = None  # the chat's latest checked brief (this run's, once saved)
     brief_saved: bool = False
+    leads: list[dict[str, Any]] | None = None  # the chat's latest verified leads (this run's)
+    lead_finder_called: bool = False
     sources: dict[str, Source] = field(default_factory=dict)
     plan: list[dict[str, str]] = field(default_factory=list)  # the last plan shown
     searches: int = 0
@@ -194,9 +199,50 @@ async def emailer(
             "Not handed off: save this run's brief with save_brief first, on its own, then call "
             "emailer so the email is written from it."
         )
+    if _sibling(ctx, LEAD_FINDER_TOOL):
+        return (
+            "Not handed off: wait for lead_finder's result, then call emailer with the lead's id."
+        )
     job = EmailJob(to_email=to_email, to_name=to_name, lead_with=lead_with or [])
     result = await deps.emailer(deps, job, call_id=ctx.tool_call_id or EMAILER_TOOL)
     return result.for_model()
+
+
+async def lead_finder(ctx: RunContext[MainDeps]) -> str:
+    """Hand the contact search to the Lead Finder, who finds a decision-maker at the brief's
+    company and checks them on the web.
+
+    Use it when the user wants outreach but gave no recipient's address. Call it on its own,
+    after save_brief has returned (or when the chat already has a brief). Code takes the
+    company and website from the brief and only searches when the brief rates SSI's fit strong
+    or possible. The user sees the leads card, so don't repeat it. On success, call emailer
+    with the lead's id (L1). If the result says something is missing, tell the user.
+    """
+    deps = ctx.deps
+    if deps.lead_finder is None:  # not offered then, so only a stray call gets here
+        return "The Lead Finder isn't available right now. Ask the user for an address."
+    if deps.lead_finder_called:
+        found = ", ".join(f"{lead['name']} ({lead['id']})" for lead in deps.leads or [])
+        return f"Already done in this run. Leads: {found or 'none verified'}."
+    if (
+        _sibling(ctx, BRIEF_TOOL)
+        or _sibling(ctx, SEARCH_TOOL)
+        or _sibling(ctx, EMAILER_TOOL)
+        or (deps.searches and not deps.brief_saved)
+    ):
+        return (
+            "Not handed off: save this run's brief with save_brief first, on its own, then call "
+            "lead_finder on its own."
+        )
+    deps.lead_finder_called = True
+    result = await deps.lead_finder(deps, call_id=ctx.tool_call_id or LEAD_FINDER_TOOL)
+    return result.for_model()
+
+
+async def offer_lead_finder(
+    ctx: RunContext[MainDeps], tool_def: ToolDefinition
+) -> ToolDefinition | None:
+    return tool_def if ctx.deps.lead_finder is not None else None
 
 
 async def offer_emailer(
@@ -218,6 +264,7 @@ def build_main_agent(model: Model) -> Agent[MainDeps, str]:
     agent.tool(plan_update)
     agent.tool(prepare=offer_web_search)(web_search)
     agent.tool(save_brief)
+    agent.tool(prepare=offer_lead_finder)(lead_finder)
     agent.tool(prepare=offer_emailer)(emailer)
 
     @agent.instructions
