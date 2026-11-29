@@ -2,7 +2,7 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M4 doing on branch `M4-competitor-analyst`, in parallel with M3 (D-060; [2026-11-29-m4-competitor-analyst](plans/2026-11-29-m4-competitor-analyst.md)): T1–T4 done; T5 evals.
+**NOW:** M4 doing on branch `M4-competitor-analyst`, in parallel with M3 (D-060; [2026-11-29-m4-competitor-analyst](plans/2026-11-29-m4-competitor-analyst.md)): T1–T4 done; T5 eval cases 13–16 written, live run waits for `.env.local` in this worktree.
 **NEXT:** M4-T2…T5 (groundwork, Competitor Analyst, Emailer win points, evals); then M4-T6 merges `origin/main` once M3 is on it. Carry-overs: delete test chats before submission (M9).
 **WAITING ON OWNER:** O-16 (organizer questions).
 
