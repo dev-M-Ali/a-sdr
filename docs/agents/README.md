@@ -8,7 +8,7 @@ Each agent has a contract doc here, created from [_template.md](_template.md) wh
 |---|---|---|---|
 | Main agent (A-SDR) | Talks to the user, plans, delegates to subagents, combines results; uses the shared web search tool. In M1, alone: the prospect deep-dive (D-041) | building | [main-agent.md](main-agent.md) |
 | Emailer | Writes a personalized cold email (all fields) from the checked brief; code saves it to the in-app outbox, and no email leaves the app (D-034) | building | [emailer.md](emailer.md) |
-| Lead Finder | Finds a qualified company's decision-maker through Hunter.io, checks them on the web, returns masked contacts (D-050…D-052) | building | [lead-finder.md](lead-finder.md) |
+| Lead Finder | Finds a qualified company's decision-maker through Hunter.io, checks them on the web, returns verified contacts; addresses stored true, masked in every response unless `SHOW_FULL_EMAILS` (D-050…D-052) | building | [lead-finder.md](lead-finder.md) |
 | Social Media Creator | Creates posts: text plus image(s), no video | planned | TBD |
 | Competitor Analyst | Competitor analysis | planned | TBD |
 | Campaign Strategist | Plans campaigns: what to promote, platforms, suggested ads, budget | planned | TBD |

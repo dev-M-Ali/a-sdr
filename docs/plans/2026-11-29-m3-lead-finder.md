@@ -271,6 +271,7 @@ Roadmap; decisions (D-050…D-052, D-041, OQ-3); engineering.md Security (D-052)
 - **`LEAD_DEPARTMENTS`** `it,executive` (owner's choice, after eval 10 found non-technical contacts); **one Hunter call per run** (Hunter charges per call); **Zipline card dropped** (owner; Hunter had no contacts); the Lead Finder's search tool is named `search_web` (the gateway drops `web_search` for Haiku); `RUNS_PER_DAY` 15.
 - **Code review (T7):** a lead must belong to the current brief's company; Hunter 451 caches the domain as done; stricter domain fallback; "left the company" quotes rejected; no address in the compact history.
 - **T8:** checked against the offline tests, as in M2-T8; one test added (no `lead_finder` handoff near the deadline). **T9:** the graph's job/result text no longer shows part of a 4th line on mobile, and its arrowheads show (the clamp moved to an inner span).
+- **T10 review (fresh reviewer, final diff):** no important findings. Applied: tests for a Hunter 5xx retry and for the main agent's reply after a `needs_input` lead search; the deadline row reworded (no handoff starts in the last 60 s; one already running is cut by the run timeout); README status and Emailer bullet; masking comments and the agent roster say "stored true, masked in every response"; O-27 back on WAITING; O-12 note. Left as a note: the optional Hunter dashboard check stays off the owner queue.
 
 ## Review changes (independent review, 2026-11-29)
 
