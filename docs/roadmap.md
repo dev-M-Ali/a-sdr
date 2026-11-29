@@ -2,9 +2,9 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M2 done 2026-11-29 ([2026-11-29-m2-emailer](plans/2026-11-29-m2-emailer.md)): the Emailer flow is live; evals 9 of 9; smoke test and live check pass; the owner signed off. PR 7 merged before the independent code review, which ran afterwards; its valid findings are fixed. M3 plan next.
-**NEXT:** M3 plan. Carry-overs: delete test chats before submission (M9).
-**WAITING ON OWNER:** O-16 (organizer questions).
+**NOW:** M3 doing ([2026-11-29-m3-lead-finder](plans/2026-11-29-m3-lead-finder.md)), approved by the owner 2026-11-29: the Lead Finder (Hunter.io + a web check) between the brief and the Emailer.
+**NEXT:** M3-T2…T7 (ship 3a). Carry-overs: delete test chats before submission (M9; keep the starter domains' `lead_cache` rows, D-050).
+**WAITING ON OWNER:** O-12 (`HUNTER_API_KEY` in `.env.local` now, in Render before T7), O-16 (organizer questions).
 
 Update these three lines whenever a task starts or finishes.
 
@@ -32,7 +32,7 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-29 | Give a visitor their run back when it fails on our side? Proposed: yes for the per-browser and per-IP counts when the kind is `busy`, `rate_limit`, `unavailable`, `interrupted` or `search_unavailable`; no for `timeout`, `max_tokens` and `refusal`; the daily cap for everyone keeps counting every run, so the budget stays protected | decision | M1-T12 (a small change if yes) | done | Owner 2026-11-28: the easiest option, so no refunds and no code (D-046) |
 | O-30 | Searches for judging: keep `SEARCHES_PER_DAY` 30 (so `RUNS_PER_DAY` 15), or set 60 and 30 for December? | decision | before judging (env vars in Render, or new defaults) | done | Owner 2026-11-28: `SEARCHES_PER_DAY` 120 (more Tavily accounts are available), so `RUNS_PER_DAY` 30 (the LLM figure). Every limit is an env var, tunable in Render without a code change ([budget math](agents/main-agent.md#evals)) |
 | O-14 | Web-search provider: **Tavily** (D-043). Create the account, put `TAVILY_API_KEY` in `.env.local`, and in Render **when slice 1b ships** | action | M1 slice 1b | done | Done 2026-11-28: the key is in `.env.local` and Render (`/health` reports `search: configured`). Comparison: [M1 plan](plans/2026-11-28-m1-main-agent.md) |
-| O-12 | Lead data source (the owner wants one business-email scraper); create the account and put its key in `.env.local` and Render | decision + action | M3 | todo | [OQ-3](decisions.md#open-questions) |
+| O-12 | Lead data source: **Hunter.io** (D-050). Put `HUNTER_API_KEY` in `.env.local`, and in Render before M3-T7 | action | M3-T2 live check; M3-T7 | todo | Provider decided 2026-11-29 ([M3 plan](plans/2026-11-29-m3-lead-finder.md)); the key is the remaining action |
 | O-25 | Who M2's emails go to, and the outbox's personal-data notice | decision | M2 plan | done | For M2, the user types the rep's address in the chat; any address is accepted; notices on the composer and outbox ([M2 plan](plans/2026-11-29-m2-emailer.md#emailer-docsagentsemailermd)). M3's Lead Finder replaces it |
 | O-13 | Dummy sender email account and the judges' address | action | nothing | dropped | No email leaves the app (D-034) |
 | O-15 | Image approach for social posts | decision | M6 | todo | [OQ-4](decisions.md#open-questions) |
@@ -54,7 +54,7 @@ One milestone at a time for agent work (D-003); each has one plan, approved by t
 | M0 | **Foundation.** Stack sign-off (D-015, D-017, D-019); a $2 spend cap for M0 development calls (D-022); scaffold with build, typecheck, lint and tests, run locally (no CI, D-029); `.env.example`; LiteLLM client with Pydantic AI (D-015); the remaining gateway checks ([hackathon.md](hackathon.md#gateway-test-results)); Neon memory store (D-019); local secret scan; deploy from the repo (Vercel + Render, D-017); smoke-test script against the live URL; UI shell with the theme and the backend wake-up loader. No freeze mechanism (D-023) | Technical, Presentation | O-2…O-5, O-20 | done | [2026-11-28-m0-foundation](plans/2026-11-28-m0-foundation.md) |
 | M1 | **Main agent (prospect deep-dive, D-041) + web search tool**, in slices, each deployed and checked live: **1a** the main agent alone, hooked to the UI reliably (goal → visible plan → events streamed), with the chat input, the chats sidebar (D-031), starter cards and the per-visitor limits (D-040); **1b** a shared `web_search` tool, used by the main agent now and by subagents later, its calls visible in the UI; **1c** polish to the [Definition of done](workflow.md#5-definition-of-done). Carry-overs from the M0 code review: stream the main agent's calls (a 90 s timeout can't fit Sonnet's 16k `max_tokens` non-streamed); enforce `stop_reason` `max_tokens`/`refusal` as failures; a client-IP read that a forged header can't fool, for the per-IP limit (D-040). The M1 plan must also set: how `web_search` results are treated as untrusted content and cited (engineering.md Security, Grounding); a cap on search calls and on the provider's credits (OQ-10); and reliability acceptance checks (the backend waking mid-run, a 429 or budget error mid-run, a page refresh during a run, two visitors at once, `max_tokens` or refusal stops) | Completeness, Presentation, Technical | O-14 | done | [2026-11-28-m1-main-agent](plans/2026-11-28-m1-main-agent.md) |
 | M2 | **Emailer + outbox**: the first complete flow (main agent → Emailer). **2a** one message runs research → brief → Emailer → outbox (D-048); the Emailer writes from the checked brief, a code gate checks each draft, code saves it to the outbox page with a notice that no email leaves the app (D-034). The main ↔ Emailer handoff is the reusable, documented pattern (typed job and result, caps, the public event schema) that M3 onwards reuse. **2b** reliability checks like M1's, polish, close | Completeness, Business value | O-25 | done | [2026-11-29-m2-emailer](plans/2026-11-29-m2-emailer.md) |
-| M3 | Lead Finder (Email Scraper) + qualification check | Completeness, Business value | O-12 | todo | |
+| M3 | **Lead Finder** (Hunter.io, D-050) + qualification on the brief's fit (D-051): research → brief → Lead Finder → Emailer in one message. **3a** the flow end to end; **3b** reliability checks, polish, close | Completeness, Business value | O-12 | doing | [2026-11-29-m3-lead-finder](plans/2026-11-29-m3-lead-finder.md) |
 | M4 | Competitor Analyst (uses M1's web search) | Business value, Creativity | | todo | |
 | M5 | Campaign Strategist (builds on the competitor analysis and memory) | Business value, Completeness | | todo | |
 | M6 | Social Media Creator | Presentation, Business value | O-15 | todo | |
@@ -72,15 +72,15 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 
 | ID | Task | Plan section | Depends on | Touches | Session | Status |
 |---|---|---|---|---|---|---|
-| M2-T1 | Remove the email critic from the docs | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | approval | docs/, CLAUDE.md | M2 | done |
-| M2-T2 | Handoff pattern + brief as a tool | [Plan](plans/2026-11-29-m2-emailer.md#handoff-pattern-reusable-appagentshandoffpy-documented-in-docsagentsreadmemd) | T1 | backend/app/agents/, backend/app/runs.py, backend/app/config.py, .env.example | M2 | done |
-| M2-T3 | Emailer + gate | [Plan](plans/2026-11-29-m2-emailer.md#emailer-docsagentsemailermd) | T2 | backend/app/agents/, backend/app/checks/ | M2 | done |
-| M2-T4 | Outbox | [Plan](plans/2026-11-29-m2-emailer.md#api) | T3 | backend/app/db.py, backend/app/api.py, backend/scripts/smoke.py | M2 | done |
-| M2-T5 | UI | [Plan](plans/2026-11-29-m2-emailer.md#ui-uimd) | T4 | frontend/ | M2 | done |
-| M2-T6 | Evals + cost | [Plan](plans/2026-11-29-m2-emailer.md#testing-and-evals) | T5 | backend/evals/, docs/agents/ | M2 | done |
-| M2-T7 | Ship 2a | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T6 | any | M2 | done |
-| M2-T8 | Reliability checks | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T7 | any | M2 | done |
-| M2-T9 | Polish | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T8 | frontend/, docs/, README.md | M2 | done |
-| M2-T10 | Close M2 | [Plan](plans/2026-11-29-m2-emailer.md#tasks) | T9 | any | M2 | done |
+| M3-T1 | Docs + config names | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | approval | docs/, .env.example, render.yaml | M3 | doing |
+| M3-T2 | Hunter client + cache | [Plan](plans/2026-11-29-m3-lead-finder.md#hunter-client-apptoolsleadspy) | T1 | backend/app/tools/, backend/migrations/, backend/app/db.py, backend/app/config.py, backend/app/main.py, backend/scripts/smoke.py | M3 | todo |
+| M3-T3 | Lead Finder | [Plan](plans/2026-11-29-m3-lead-finder.md#lead-finder-appagentslead_finderpy-docsagentslead-findermd) | T2 | backend/app/agents/, backend/app/checks/, backend/app/tools/web_search.py | M3 | todo |
+| M3-T4 | Emailer + main agent edits | [Plan](plans/2026-11-29-m3-lead-finder.md#emailer-change-emailermd) | T3 | backend/app/agents/, backend/app/runs.py, backend/app/db.py | M3 | todo |
+| M3-T5 | UI | [Plan](plans/2026-11-29-m3-lead-finder.md#ui-uimd) | T4 | frontend/ | M3 | todo |
+| M3-T6 | Evals + cost | [Plan](plans/2026-11-29-m3-lead-finder.md#testing-and-evals) | T5 | backend/evals/, docs/agents/ | M3 | todo |
+| M3-T7 | Ship 3a | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T6 | any | M3 | todo |
+| M3-T8 | Reliability checks | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T7 | any | M3 | todo |
+| M3-T9 | Polish | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T8 | frontend/, docs/, README.md, CLAUDE.md | M3 | todo |
+| M3-T10 | Close M3 | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T9 | any | M3 | todo |
 
 **Planning steps** (like writing a milestone plan) have no task row and need no claim. **Claiming a task:** set it to `doing` with your session name (the session's title) and commit it. One session at a time (D-023), so the roadmap is edited on the working branch. Details: [workflow.md §6](workflow.md#6-parallel-sessions).

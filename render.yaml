@@ -32,5 +32,7 @@ services:
         sync: false
       - key: TAVILY_API_KEY # web search (D-043); the owner pastes it when slice 1b ships
         sync: false
+      - key: HUNTER_API_KEY # lead data (D-050); the owner pastes it before M3 ships
+        sync: false
       - key: FRONTEND_ORIGINS # the Vercel production origin, e.g. https://<name>.vercel.app
         sync: false
