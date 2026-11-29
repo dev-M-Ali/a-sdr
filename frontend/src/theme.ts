@@ -37,6 +37,11 @@ export const radii = {
   pill: '999px',
 } as const
 
+/** Raised surfaces only: the timers panel and toast (M5), a soft ink-tinted shadow. */
+export const shadows = {
+  raised: '0 12px 32px rgb(24 34 26 / 15%)',
+} as const
+
 const toKebab = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
 
 /** Every token as a CSS variable: `colors.cardBorder` → `--card-border`, `fonts.mono` → `--font-mono`. */
@@ -45,6 +50,7 @@ export function themeVariables(): Record<string, string> {
   for (const [name, value] of Object.entries(colors)) vars[`--${toKebab(name)}`] = value
   for (const [name, value] of Object.entries(fonts)) vars[`--font-${name}`] = value
   for (const [name, value] of Object.entries(radii)) vars[`--radius-${name}`] = value
+  for (const [name, value] of Object.entries(shadows)) vars[`--shadow-${name}`] = value
   return vars
 }
 

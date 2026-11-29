@@ -105,13 +105,29 @@ export interface Battlecard {
 
 export type HandoffStatus = 'working' | 'ok' | 'needs_input' | 'failed'
 
+/** A prompt the main agent scheduled for later (D-054); due times are UTC ISO strings. */
+export interface TimerInfo {
+  timerId: string
+  label: string
+  prompt: string
+  dueAt: string
+  newChat: boolean
+}
+
+/** On a timer run's message: the prompt is the agent's own note, not the visitor's words. */
+export interface Scheduled {
+  timer_id: string
+  label: string
+  set_at: string | null
+}
+
 interface Saved {
   id: number
   run_id: string | null
 }
 
 export type PublicEvent =
-  | (Saved & { type: 'user_message'; text: string })
+  | (Saved & { type: 'user_message'; text: string; scheduled?: Scheduled })
   | (Saved & { type: 'run_started' })
   | (Saved & { type: 'plan'; steps: PlanStep[] })
   | (Saved & {
@@ -145,6 +161,14 @@ export type PublicEvent =
   | (Saved & { type: 'email'; email: Email })
   | (Saved & { type: 'leads' } & LeadsResult)
   | (Saved & { type: 'competitors'; named?: string[] } & Battlecard)
+  | (Saved & {
+      type: 'timer'
+      timer_id: string
+      label: string
+      prompt: string
+      due_at: string
+      new_chat: boolean
+    })
   | {
       // No id when the database was down as the run finished: it was only published.
       id?: number
@@ -156,13 +180,14 @@ export type PublicEvent =
     }
 
 export type ChatItem =
-  | { kind: 'user'; id: number; text: string }
+  | { kind: 'user'; id: number; text: string; scheduled?: boolean }
   | { kind: 'assistant'; id: number; text: string; partial: boolean }
   | { kind: 'brief'; id: number; brief: Brief; check: SourceCheck }
   | { kind: 'email'; id: number; email: Email }
   | { kind: 'leads'; id: number; leads: LeadsResult }
   | { kind: 'battlecard'; id: number; battlecard: Battlecard }
   | { kind: 'notice'; id: number; text: string }
+  | { kind: 'timer'; id: number; timer: TimerInfo }
 
 export interface ToolCall {
   callId: string
@@ -226,7 +251,15 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     case 'user_message':
       return {
         ...next,
-        items: [...state.items, { kind: 'user', id: event.id, text: event.text }],
+        items: [
+          ...state.items,
+          {
+            kind: 'user',
+            id: event.id,
+            text: event.text,
+            ...(event.scheduled ? { scheduled: true } : {}),
+          },
+        ],
         runId: event.run_id,
         running: true,
         streaming: '',
@@ -329,6 +362,32 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         streaming: '',
       }
     }
+    case 'timer': {
+      const timer: TimerInfo = {
+        timerId: event.timer_id,
+        label: event.label,
+        prompt: event.prompt,
+        dueAt: event.due_at,
+        newChat: event.new_chat,
+      }
+      return {
+        ...next,
+        items: [...state.items, { kind: 'timer', id: event.id, timer }],
+        // The orchestrator's tool node in the graph (ui.md).
+        tools: [
+          ...state.tools,
+          {
+            callId: `timer-${event.timer_id}`,
+            tool: 'schedule_timer',
+            agent: 'main',
+            summary: event.label,
+            status: 'ok',
+            result: `Due ${formatLocal(event.due_at)}`,
+          },
+        ],
+        streaming: '',
+      }
+    }
     case 'run_finished': {
       const failed = event.status !== 'done'
       return {
@@ -354,4 +413,34 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       // An event type this page doesn't know yet (a newer backend): keep going.
       return next
   }
+}
+
+/** A UTC ISO time in the browser's local time: "Tue 1 Dec, 09:00" (D-054). */
+export function formatLocal(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  const options: Intl.DateTimeFormatOptions = {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }
+  if (date.getFullYear() !== now.getFullYear()) options.year = 'numeric'
+  return date.toLocaleString('en-GB', options)
+}
+
+/** How far a time is from now: "in 3 days", "in 2 min", "5 min ago", "now". */
+export function relativeTime(iso: string, now: number = Date.now()): string {
+  const diff = new Date(iso).getTime() - now
+  const minutes = Math.round(Math.abs(diff) / 60_000)
+  if (minutes < 1) return 'now'
+  const [n, unit] =
+    minutes < 60
+      ? [minutes, 'min']
+      : minutes < 60 * 36
+        ? [Math.round(minutes / 60), Math.round(minutes / 60) === 1 ? 'hour' : 'hours']
+        : [Math.round(minutes / 1440), Math.round(minutes / 1440) === 1 ? 'day' : 'days']
+  return diff > 0 ? `in ${n} ${unit}` : `${n} ${unit} ago`
 }

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import type { Timer } from '../chat/client'
 import type { ChatState } from '../chat/events'
 import { BattlecardCard } from './BattlecardCard'
 import { BriefCard } from './BriefCard'
 import { EmailCard } from './EmailCard'
 import { LeadsCard } from './LeadsCard'
+import { TimerCard } from './TimerCard'
 import styles from './ChatPanel.module.css'
 
 export const MAX_INPUT_CHARS = 1000
@@ -23,6 +25,17 @@ interface Props {
   loading: boolean
   /** A sent message whose run hasn't reported back yet, echoed at once so the screen moves. */
   pendingText: string | null
+  /** For the timer cards (M5): the timers list and how to run one. */
+  timers?: TimerActions
+}
+
+export interface TimerActions {
+  byId: Map<string, Timer>
+  canRun: boolean
+  runningId: string | null
+  now: number
+  onRun: (timer: Timer) => void
+  onOpenChat: (chatId: string) => void
 }
 
 const WORKING: Record<string, string> = {
@@ -48,6 +61,7 @@ export function ChatPanel({
   starters,
   loading,
   pendingText,
+  timers,
 }: Props) {
   const [text, setText] = useState('')
   const logRef = useRef<HTMLDivElement>(null)
@@ -124,7 +138,13 @@ export function ChatPanel({
             {state.items.map((item) => {
               switch (item.kind) {
                 case 'user':
-                  return (
+                  return item.scheduled ? (
+                    // A timer's prompt: the agent's own note, never the visitor's words (D-054).
+                    <div key={item.id} className={styles.scheduled}>
+                      <span className={styles.scheduledLabel}>Scheduled task</span>
+                      {item.text}
+                    </div>
+                  ) : (
                     <p key={item.id} className={styles.user}>
                       {item.text}
                     </p>
@@ -144,6 +164,19 @@ export function ChatPanel({
                   return <LeadsCard key={item.id} leads={item.leads} />
                 case 'email':
                   return <EmailCard key={item.id} email={item.email} outboxHref="#/outbox" />
+                case 'timer':
+                  return (
+                    <TimerCard
+                      key={item.id}
+                      timer={item.timer}
+                      listed={timers?.byId.get(item.timer.timerId)}
+                      canRun={timers?.canRun ?? false}
+                      runningId={timers?.runningId ?? null}
+                      now={timers?.now ?? 0}
+                      onRun={(timer) => timers?.onRun(timer)}
+                      onOpenChat={(chatId) => timers?.onOpenChat(chatId)}
+                    />
+                  )
                 case 'notice':
                   return (
                     <p key={item.id} className={styles.notice}>
