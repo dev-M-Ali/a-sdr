@@ -105,18 +105,10 @@ export function ChatPanel({
           </p>
         ) : empty ? (
           <div className={styles.empty}>
-            <p className={styles.emptyTitle}>
-              Research a prospect, size up the competition, find the right person, write the first
-              email and follow up
-            </p>
+            <p className={styles.emptyTitle}>Your AI sales team</p>
             <p className={styles.emptyText}>
-              Name a company. A-SDR plans the research, searches the web and writes a brief on
-              whether SSI's software services fit, with a source behind every fact. Ask who SSI
-              competes with and its Competitor Analyst shows the likely rivals and how SSI wins.
-              When the fit is there, its Lead Finder finds a decision-maker and checks them on the
-              web, and its Emailer writes the cold email and sends it to Sandbox mail, never to a
-              real inbox. Ask for a follow-up later and A-SDR sets a timer: when it's due, the bell
-              by Connected lets you run it.
+              Name a company: the agents check its fit, size up rivals, find the decision-maker,
+              email them and follow up.
             </p>
             {starters.length > 0 && (
               <div className={styles.starters}>
