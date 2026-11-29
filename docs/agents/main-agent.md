@@ -194,10 +194,28 @@ Offline tests cover each failure path; the live-only checks run with the M1 clos
 | Visitor, IP and daily limits, parallel requests, forged headers | `test_api.py`; forged headers checked live in T7 |
 | **Live:** restart mid-run, refresh mid-run, two browsers at once | M1-T14, with the smoke test |
 
+## Reliability checks (M5-T8, timers)
+Offline tests (models stubbed, nothing spent); the live path was checked in M5-T7 (the Formlabs starter's timer, toast and Run on the live site).
+
+| Check | Result | Covered by |
+|---|---|---|
+| Two clicks or two browsers on one timer | One run starts; every other click gets `timer_ran` with the chat to open. The claim is one `UPDATE … WHERE status = 'pending'`, so two servers can't both win | `test_api.py::test_two_clicks_at_once_run_a_timer_once`, `test_running_a_timer_continues_its_chat_as_a_scheduled_message`; `test_db.py::test_timers_list_claim_release_and_expiry` (four concurrent claims, one wins); `Timers.test.tsx` ("already ran") |
+| Run while the chat is busy | `chat_busy`, the timer stays pending; the card's Run waits while its own chat runs | `test_api.py::test_timer_refusals_leave_it_pending` |
+| Run while the backend wakes | No bell, toast or card Run until `/health` answers, as with Send | `App.test.tsx` (the wake-up test) |
+| A run that fails to start after the claim | The claim is released, the timer is pending again and a later click runs it | `test_api.py::test_timer_refusals_leave_it_pending` (`fail_start`); `test_db.py` (release) |
+| A timer due during a page refresh | The badge and the Due list show it on load; no toast for timers already due when the page opens | `Timers.test.tsx` ("no toast for timers already due") |
+| An unknown or missing time zone | UTC, logged; the reply states the time with its zone | `test_timers.py::test_unknown_or_missing_zones_fall_back_to_utc` |
+| A DST-crossing `at_local` | Converted with the zone's rules on that date; a local time the switch skips is resolved with the offset before it, not refused | `test_timers.py::test_local_times_follow_daylight_saving` |
+| `MAX_PENDING_TIMERS` reached; expired timers | Refused with a reason the agent relays; timers due within the hour skip the cap; expired (24 h past due) and ran timers never count | `test_main_agent.py::test_schedule_timer_caps_and_waits_for_the_step_it_follows`, `test_a_full_timer_list_never_refuses_a_timer_due_within_the_hour`; `test_db.py` (`count_live_timers`) |
+| A scheduled run that fails | The timer stays "ran"; the chat shows the usual failure line; no automatic retry (D-046) | The claim is kept once `start` returns; failure paths as in M1-T12 (`test_runs.py::test_failed_run_keeps_partial_text_and_says_why`) |
+| A timer whose chat set `new_chat` | Runs in a new chat named by its label, even while the source chat is busy | `test_api.py::test_a_new_chat_timer_runs_in_a_new_chat_named_by_its_label` |
+| Mobile width | The bell, panel and toast fit 375 px with no sideways scroll | Checked in the browser in M5-T9 (ui.md checklist) |
+
 ## End-to-end check
 On the live URL in a private window: click a starter card. The plan, the search nodes, "Writing the brief" and then a brief with a source-check badge must appear, and every source link must open the cited page. Then ask a follow-up question; it must use the brief.
 
 ## Changelog
+- 2026-11-29: M5-T8: timer reliability checks recorded; tests added for two clicks at once, concurrent claims, a skipped DST time and the bell waiting for the backend.
 - 2026-11-29: M5-T1: `schedule_timer`, the `timer` event, scheduled messages, `<now>` and `tz`, `instructions` on `emailer`, the scope rule widened (D-054, D-055).
 - 2026-11-29: owner's call: run timeout 180 → 300 s; `competitor_analyst` may be called again in the same run (only the per-run subagent caps apply).
 - 2026-11-29: M4-T3/T4: the `competitor_analyst` tool, the `competitors` event, `agent` on tool events, battlecards in the compact history and context; `lead_with` takes win point ids.

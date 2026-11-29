@@ -325,6 +325,21 @@ async def test_running_a_timer_continues_its_chat_as_a_scheduled_message() -> No
 
 
 @pytest.mark.anyio
+async def test_two_clicks_at_once_run_a_timer_once() -> None:
+    s = Setup()
+    s.engine.delay = 0.05
+    chat, timer_id = await _timer(s, -timedelta(minutes=1))
+    body = {"visitor_id": VISITOR, "tz": "UTC"}
+    transport = httpx2.ASGITransport(app=s.app)
+    async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
+        url = f"/api/timers/{timer_id}/run"
+        responses = await asyncio.gather(*(client.post(url, json=body) for _ in range(4)))
+    assert sorted(r.status_code for r in responses) == [202, 409, 409, 409]
+    assert {r.json()["error_kind"] for r in responses if r.status_code == 409} == {"timer_ran"}
+    assert s.engine.started == [(chat, "Send L1 a follow-up email")]
+
+
+@pytest.mark.anyio
 async def test_a_new_chat_timer_runs_in_a_new_chat_named_by_its_label() -> None:
     s = Setup()
     chat, timer_id = await _timer(s, -timedelta(minutes=1), new_chat=True, label="Re-check")
