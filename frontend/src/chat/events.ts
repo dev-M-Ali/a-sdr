@@ -435,7 +435,7 @@ export function formatLocal(iso: string, now: Date = new Date()): string {
 export function relativeTime(iso: string, now: number = Date.now()): string {
   const diff = new Date(iso).getTime() - now
   const minutes = Math.round(Math.abs(diff) / 60_000)
-  if (minutes < 1) return 'now'
+  if (minutes < 1) return diff > 0 ? 'in under a minute' : 'just now'
   const [n, unit] =
     minutes < 60
       ? [minutes, 'min']

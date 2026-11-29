@@ -114,7 +114,7 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M5-T6 | Evals + cost | [Plan](plans/2026-11-29-m5-timers.md#testing-and-evals) | T4, T5 | backend/evals/, docs/agents/ | M5 | done |
 | M5-T7 | Ship 5a | [Plan](plans/2026-11-29-m5-timers.md#tasks) | T6 | any | M5 | done |
 | M5-T8 | Reliability checks | [Plan](plans/2026-11-29-m5-timers.md#reliability-checks-t8) | T7 | any | M5 | done |
-| M5-T9 | Polish | [Plan](plans/2026-11-29-m5-timers.md#tasks) | T8 | frontend/, docs/, README.md | M5 | todo |
+| M5-T9 | Polish | [Plan](plans/2026-11-29-m5-timers.md#tasks) | T8 | frontend/, docs/, README.md | M5 | done |
 | M5-T10 | Close M5 | [Plan](plans/2026-11-29-m5-timers.md#tasks) | T9 | any | M5 | todo |
 
 **Planning steps** (like writing a milestone plan) have no task row and need no claim. **Claiming a task:** set it to `doing` with your session name (the session's title) and commit it. Each session edits the roadmap on its own working branch (D-023). Details: [workflow.md §6](workflow.md#6-parallel-sessions).

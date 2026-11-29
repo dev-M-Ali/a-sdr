@@ -50,12 +50,26 @@ def mask_email(address: str) -> str:
     return f"{local[0].lower()}{MASK}@{domain.lower()}"
 
 
+_ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def mask_addresses(text: str) -> str:
+    """Every address in a free text masked, as in a timer's prompt (the agent may have copied
+    a lead's address into it)."""
+    return _ADDRESS.sub(lambda m: mask_email(m.group(0)), text)
+
+
 def for_public(kind: str, data: dict[str, Any], *, show_full: bool) -> dict[str, Any]:
     """An event's data as it may leave the backend: leads' addresses masked unless the owner's
     SHOW_FULL_EMAILS toggle is on. Stored data is never changed, so the toggle applies to every
-    chat and outbox entry, old ones included. Addresses the user typed are left as typed."""
+    chat and outbox entry, old ones included. Addresses the user typed are left as typed; a
+    timer's prompt is the agent's text, so it is masked (the bell masks it too)."""
     if show_full:
         return data
+    if kind == "timer":
+        return {**data, "prompt": mask_addresses(str(data.get("prompt", "")))}
+    if kind == "user_message" and data.get("scheduled"):
+        return {**data, "text": mask_addresses(str(data.get("text", "")))}
     if kind == "leads":
         contacts = [{**c, "email": mask_email(str(c.get("email", "")))} for c in data["contacts"]]
         return {**data, "contacts": contacts}

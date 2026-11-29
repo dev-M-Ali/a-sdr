@@ -186,8 +186,8 @@ export default function App({ EventSourceImpl }: Props = {}) {
           <div>
             <h1 className={styles.name}>A-SDR</h1>
             <p className={styles.tagline}>
-              SSI's AI sales development rep: it researches prospects, writes the first email and
-              shows every step of its team's work.
+              SSI's AI sales development rep: it researches prospects, writes the first email,
+              schedules the follow-up and shows every step of its team's work.
             </p>
           </div>
         </div>

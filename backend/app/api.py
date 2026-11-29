@@ -5,7 +5,6 @@ this order: input, limits, then writes, so a refused request leaves no row behin
 """
 
 import contextlib
-import re
 from typing import Any, Final
 from uuid import UUID
 
@@ -19,7 +18,7 @@ from app.llm import LLMNotConfiguredError
 from app.run_errors import ErrorKind, friendly
 from app.runs import RunEngine
 from app.timers import TZ_MAX_CHARS
-from app.tools.leads import for_public, mask_email
+from app.tools.leads import for_public, mask_addresses
 
 MAX_INPUT_CHARS: Final = 1000
 TITLE_CHARS: Final = 60
@@ -162,14 +161,6 @@ async def chat_events(chat_id: UUID, request: Request, after: int = 0) -> Respon
     )
 
 
-_ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-
-
-def _masked(text: str, show_full: bool) -> str:
-    """A timer's prompt as every visitor's bell shows it: addresses masked (D-020, D-050)."""
-    return text if show_full else _ADDRESS.sub(lambda m: mask_email(m.group(0)), text)
-
-
 def _iso(value: Any) -> str | None:
     return None if value is None else value.isoformat()
 
@@ -189,7 +180,8 @@ async def list_timers(request: Request) -> Any:
             "chat_id": str(r["session_id"]),
             "chat_title": r["chat_title"],
             "label": r["label"],
-            "prompt": _masked(r["prompt"], show_full),
+            # Addresses masked, as in the chat's timer card (D-020, D-050).
+            "prompt": r["prompt"] if show_full else mask_addresses(r["prompt"]),
             "due_at": _iso(r["due_at"]),
             "status": r["status"],
             "ran_chat_id": None if r["ran_session_id"] is None else str(r["ran_session_id"]),

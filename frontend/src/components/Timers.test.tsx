@@ -201,6 +201,7 @@ describe('timer events', () => {
     expect(relativeTime(new Date(NOW + 3 * 86_400_000).toISOString(), NOW)).toBe('in 3 days')
     expect(relativeTime(new Date(NOW + 2 * 60_000).toISOString(), NOW)).toBe('in 2 min')
     expect(relativeTime(new Date(NOW - 5 * 60_000).toISOString(), NOW)).toBe('5 min ago')
-    expect(relativeTime(new Date(NOW + 10_000).toISOString(), NOW)).toBe('now')
+    expect(relativeTime(new Date(NOW + 10_000).toISOString(), NOW)).toBe('in under a minute')
+    expect(relativeTime(new Date(NOW - 10_000).toISOString(), NOW)).toBe('just now')
   })
 })
