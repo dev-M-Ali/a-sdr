@@ -4,8 +4,8 @@ A multi-agent AI web app that does a company's outbound sales and marketing work
 writes personalized cold emails, creates social posts, analyses competitors and plans campaigns,
 and shows every agent's steps as it works. Built for SSI's Agent-A-Thon 2026.
 
-> **Status:** in development. The main agent, live web search, the Lead Finder, the Competitor Analyst and the Emailer
-> (which sends to Sandbox mail) are live; the other agents are being added one at a time. The full
+> **Status:** in development. The main agent, live web search, the Lead Finder, the Competitor Analyst, the Emailer
+> (which sends to Sandbox mail) and timers are live; the other agents are being added one at a time. The full
 > README, with the architecture diagram, comes with the final submission.
 
 ## Features
@@ -39,6 +39,14 @@ Listed as each one ships (plan: [roadmap](docs/roadmap.md#milestones)).
   Code checks every quote against the page it cites and that it names the firm, and keeps only
   win points that cite SSI's profile. The main agent can then have the Emailer open on one of
   those points; the email never names a competitor.
+- **Follow-ups on a timer:** ask A-SDR to follow up later ("in 3 days", "Monday 9am") and it sets
+  a timer, shown in your local time. When it's due, a bell next to "Connected" (and a toast, if the
+  page is open) lets anyone run it: the main agent picks the work back up in the same chat, and
+  the Emailer writes a short follow-up that refers back to the first email. The Formlabs starter
+  card sets a 2-minute one, so the whole loop fits in one visit. A timer runs only when someone
+  clicks Run, once, under the usual limits.
+- **Emails beyond the first touch:** the Emailer writes any sales email the main agent asks for
+  (a follow-up or a meeting request, for example), with the same code checks.
 - **Safe with web content:** search results reach the agent framed as untrusted text; planted
   instructions are ignored, and the page carrying them isn't cited (one of the live evals in
   `backend/evals/`).

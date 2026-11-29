@@ -2,9 +2,9 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M3 done 2026-11-29 (PRs #8 and #9, [plan](plans/2026-11-29-m3-lead-finder.md)): research → brief → Lead Finder (verified decision-maker, masked email) → Emailer → Sandbox mail in one message; reliability checks recorded, independent review fixed, smoke test passes, owner signed off. M3 dev spend $0.73 of the $1.00 cap the owner set (total $1.78 of the $5 dev cap). IMP-1 Sandbox mail done 2026-11-29 (PR #11; live, smoke test passes). M4 merged to `main` (PRs #13 and #14; built in parallel, D-023; [2026-11-29-m4-competitor-analyst](plans/2026-11-29-m4-competitor-analyst.md)): T1–T10 done (reliability checks recorded, polish): evals 14–17 and the merged-code re-run pass; battlecard UI; independent review fixed; 4a merged (PR #13), smoke test passes, live starter card gives brief, battlecard, lead and an email opening on a win point. M4 dev spend about $0.87, past the plan's $0.50 target: the owner asked for the merged-code eval re-run ($0.22) after seeing it would pass the target; the two full-chain runs (local T7, live T8) were $0.10 each. Key total about $2.80 of $25 (the last reading, $22.30 left, came before the live run), within the $5 dev cap.
-**NEXT:** M5 (Timers, D-054; [plan](plans/2026-11-29-m5-timers.md)) slice 5a built on branch `M5-timers` (T1–T6 done, code review fixed); T7 ship: the owner opens the PR, then deploy and smoke test. M4-T11 close: smoke test and owner sign-off left. Carry-overs: delete test chats before submission (M9; keep the starter domains' `lead_cache` rows, D-050). Known minor: the reply after a brief or an email sometimes runs a sentence longer than asked.
-**WAITING ON OWNER:** O-40 (searches per day, deferred), M4 sign-off on the live app; O-16 (organizer questions). Optional: confirm Hunter's credit count in its dashboard (≈10 used means 1 credit per lookup).
+**NOW:** M5 (Timers, D-054; [plan](plans/2026-11-29-m5-timers.md)) done 2026-11-29: slice 5a merged (PR #16) and checked live (the Formlabs starter ran brief → Lead Finder → email → a 2-minute timer, the toast and badge came on time, and Run sent a thread-aware follow-up to the same lead). Slice 5b (branch `M5-5b`): T8 reliability checks recorded (main-agent.md), T9 polish (copy, README, timer prompts masked in the chat), independent review applied, every gate passes. The owner closed M5; the owner opens the 5b PR and checks it live. M4 done 2026-11-29 (PRs #13 and #14). Key total about $3.0 of $25, within the $5 dev cap.
+**NEXT:** M6 (recorded demo runs): its plan. Carry-overs: delete test chats and timers before submission (M9; keep the starter domains' `lead_cache` rows, D-050). Known minor: the reply after a brief or an email sometimes runs a sentence longer than asked.
+**WAITING ON OWNER:** the `M5-5b` PR and its live check; O-41 (Render's `RUNS_PER_DAY` value); O-40 (searches per day, deferred); O-16 (organizer questions). Optional: confirm Hunter's credit count in its dashboard (≈10 used means 1 credit per lookup).
 
 Update these three lines whenever a task starts or finishes.
 
@@ -45,6 +45,7 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-22 | Make the GitHub repo public, right before submitting; check it opens in a private window | action | M9 | todo | D-028 |
 | O-23 | Optional: a git `pre-push` hook that runs the secret scan, so "before every push" (D-029) doesn't rely on memory. It is persistent config, so the owner decides and installs it; Claude can write the hook file | decision | nothing | todo | Suggested by the M0 code review |
 | O-40 | Searches per day for the merged app: a run using every agent can reach 11 searches (main 4, Lead Finder 3, Competitor Analyst 4), so 15 runs need ~165 against `SEARCHES_PER_DAY` 120. Options: another Tavily key and ~300; `RUNS_PER_DAY` ~10–15; or accept refused late searches ("not found", never a crash) | decision | nothing hard (refused searches degrade) | todo | Deferred by the owner (2026-11-29); `SEARCHES_PER_DAY` stays 120 meanwhile. [M4 plan](plans/2026-11-29-m4-competitor-analyst.md#owner-actions) |
+| O-41 | Tell Claude Render's current `RUNS_PER_DAY` (raised above 30 on 2026-11-29 for testing), so main-agent.md's budget math matches, and decide its judging value (a full starter demo is now 2 runs, M5) | decision | M9 caps | todo | The code default is 15; Render's value wins. M9 re-derives the caps |
 
 ## Milestones
 
@@ -56,8 +57,8 @@ One milestone at a time for agent work (D-003); each has one plan, approved by t
 | M1 | **Main agent (prospect deep-dive, D-041) + web search tool**, in slices, each deployed and checked live: **1a** the main agent alone, hooked to the UI reliably (goal → visible plan → events streamed), with the chat input, the chats sidebar (D-031), starter cards and the per-visitor limits (D-040); **1b** a shared `web_search` tool, used by the main agent now and by subagents later, its calls visible in the UI; **1c** polish to the [Definition of done](workflow.md#5-definition-of-done). Carry-overs from the M0 code review: stream the main agent's calls (a 90 s timeout can't fit Sonnet's 16k `max_tokens` non-streamed); enforce `stop_reason` `max_tokens`/`refusal` as failures; a client-IP read that a forged header can't fool, for the per-IP limit (D-040). The M1 plan must also set: how `web_search` results are treated as untrusted content and cited (engineering.md Security, Grounding); a cap on search calls and on the provider's credits (OQ-10); and reliability acceptance checks (the backend waking mid-run, a 429 or budget error mid-run, a page refresh during a run, two visitors at once, `max_tokens` or refusal stops) | Completeness, Presentation, Technical | O-14 | done | [2026-11-28-m1-main-agent](plans/2026-11-28-m1-main-agent.md) |
 | M2 | **Emailer + outbox**: the first complete flow (main agent → Emailer). **2a** one message runs research → brief → Emailer → outbox (D-048); the Emailer writes from the checked brief, a code gate checks each draft, code saves it to the outbox page with a notice that no email leaves the app (D-034). The main ↔ Emailer handoff is the reusable, documented pattern (typed job and result, caps, the public event schema) that M3 onwards reuse. **2b** reliability checks like M1's, polish, close | Completeness, Business value | O-25 | done | [2026-11-29-m2-emailer](plans/2026-11-29-m2-emailer.md) |
 | M3 | **Lead Finder** (Hunter.io, D-050) + qualification on the brief's fit (D-051): research → brief → Lead Finder → Emailer in one message. **3a** the flow end to end; **3b** reliability checks, polish, close | Completeness, Business value | O-12 | done | [2026-11-29-m3-lead-finder](plans/2026-11-29-m3-lead-finder.md) |
-| M4 | **Competitor Analyst** (D-053): a battlecard of SSI's competitors for the prospect, with "how SSI wins" points the Emailer can lead with (D-049); built in parallel with M3 (D-023). **4a** the flow end to end, merged with M3, shipped; **4b** reliability checks, polish, close | Business value, Creativity | | doing | [2026-11-29-m4-competitor-analyst](plans/2026-11-29-m4-competitor-analyst.md) |
-| M5 | **Timers** (D-054; a function, not an agent): the main agent schedules a prompt for later; when it is due, the open page shows a notification whose button runs it. Stored in UTC, shown in the browser's local time; demonstrable within one visit. The main agent can then run simple campaigns over time (for example a follow-up email in three days). The M5 plan carries D-054's "no fixed flows" into main-agent.md and its prompt's scope rule | Completeness, Business value, Creativity | | doing | [2026-11-29-m5-timers](plans/2026-11-29-m5-timers.md) |
+| M4 | **Competitor Analyst** (D-053): a battlecard of SSI's competitors for the prospect, with "how SSI wins" points the Emailer can lead with (D-049); built in parallel with M3 (D-023). **4a** the flow end to end, merged with M3, shipped; **4b** reliability checks, polish, close | Business value, Creativity | | done | [2026-11-29-m4-competitor-analyst](plans/2026-11-29-m4-competitor-analyst.md) |
+| M5 | **Timers** (D-054; a function, not an agent): the main agent schedules a prompt for later; when it is due, the open page shows a notification whose button runs it. Stored in UTC, shown in the browser's local time; demonstrable within one visit. The main agent can then run simple campaigns over time (for example a follow-up email in three days). The M5 plan carries D-054's "no fixed flows" into main-agent.md and its prompt's scope rule | Completeness, Business value, Creativity | | done | [2026-11-29-m5-timers](plans/2026-11-29-m5-timers.md) |
 | M6 | **Recorded demo runs** (D-040): real runs saved and replayed instantly, labelled as recorded, pinned at the top of the chat list (D-020); the first view and the fallback when the budget runs out or the gateway is busy | Presentation, Completeness | | todo | |
 | M7 | **Social Media Creator**: the main agent calls it directly, or schedules it with a timer (for example "draft a post in two days"); the post shows when the user runs the notification | Presentation, Business value | O-15 | todo | |
 | M8 | **Campaign Strategist** (optional): a multi-touch sequence (emails, posts, follow-ups over days) built on the brief, the competitor analysis and memory, each touch scheduled with a timer. The owner decides at M8 whether time allows it | Business value, Completeness | | todo | |
@@ -69,39 +70,7 @@ One milestone at a time for agent work (D-003); each has one plan, approved by t
 
 ## Current milestone tasks
 
-Only the current milestone has tasks, taken from its approved plan. The acceptance check for each task lives in the plan section it links to; it is not repeated here. Status: `todo` · `doing` · `review` · `done` · `blocked`.
-
-| ID | Task | Plan section | Depends on | Touches | Session | Status |
-|---|---|---|---|---|---|---|
-| M3-T1 | Docs + config names | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | approval | docs/, .env.example, render.yaml | M3 | done |
-| M3-T2 | Hunter client + cache | [Plan](plans/2026-11-29-m3-lead-finder.md#hunter-client-apptoolsleadspy) | T1 | backend/app/tools/, backend/migrations/, backend/app/db.py, backend/app/config.py, backend/app/main.py, backend/scripts/smoke.py | M3 | done |
-| M3-T3 | Lead Finder | [Plan](plans/2026-11-29-m3-lead-finder.md#lead-finder-appagentslead_finderpy-docsagentslead-findermd) | T2 | backend/app/agents/, backend/app/checks/, backend/app/tools/web_search.py | M3 | done |
-| M3-T4 | Emailer + main agent edits | [Plan](plans/2026-11-29-m3-lead-finder.md#emailer-change-emailermd) | T3 | backend/app/agents/, backend/app/runs.py, backend/app/db.py | M3 | done |
-| M3-T5 | UI | [Plan](plans/2026-11-29-m3-lead-finder.md#ui-uimd) | T4 | frontend/ | M3 | done |
-| M3-T6 | Evals + cost | [Plan](plans/2026-11-29-m3-lead-finder.md#testing-and-evals) | T5 | backend/evals/, docs/agents/ | M3 | done |
-| M3-T7 | Ship 3a | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T6 | any | M3 | done |
-| M3-T8 | Reliability checks | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T7 | any | M3 | done |
-| M3-T9 | Polish | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T8 | frontend/, docs/, README.md, CLAUDE.md | M3 | done |
-| M3-T10 | Close M3 | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T9 | any | M3 | done |
-| IMP-1 | Sandbox mail: the agents send to a sandbox email client (copy, prompts, eval check, rules edited in place) | [Plan](plans/2026-11-29-improvement-sandbox-mail.md) | owner approval | frontend/, backend/app/, backend/evals/, docs/, README.md | Improvement-sandbox-mail | done |
-
-### M4 tasks (in parallel with M3, D-023)
-
-| ID | Task | Plan section | Depends on | Touches | Session | Status |
-|---|---|---|---|---|---|---|
-| M4-T1 | Docs + config names | [Plan](plans/2026-11-29-m4-competitor-analyst.md#tasks) | approval | docs/, CLAUDE.md, .env.example | M4 | done |
-| M4-T2 | Shared groundwork (copied from M3) | [Plan](plans/2026-11-29-m4-competitor-analyst.md#shared-groundwork-copied-from-m3-not-rebuilt) | T1 | backend/app/checks/, backend/app/agents/ | M4 | done |
-| M4-T3 | Competitor Analyst + check | [Plan](plans/2026-11-29-m4-competitor-analyst.md#competitor-analyst-appagentscompetitor_analystpy-docsagentscompetitor-analystmd) | T2 | backend/app/agents/, backend/app/checks/, backend/app/config.py | M4 | done |
-| M4-T4 | Emailer + main agent edits | [Plan](plans/2026-11-29-m4-competitor-analyst.md#emailer-change-emailermd-d-063) | T3 | backend/app/agents/, backend/app/checks/, backend/app/runs.py, backend/app/db.py | M4 | done |
-| M4-T5 | Evals + cost | [Plan](plans/2026-11-29-m4-competitor-analyst.md#testing-and-evals) | T4 | backend/evals/, docs/agents/ | M4 | done |
-| M4-T6 | Merge `origin/main` (after M3) | [Plan](plans/2026-11-29-m4-competitor-analyst.md#tasks) | T5, M3 on `main` | any | M4 | done |
-| M4-T7 | UI | [Plan](plans/2026-11-29-m4-competitor-analyst.md#ui-uimd-built-after-m3-is-merged-in) | T6 | frontend/ | M4 | done |
-| M4-T8 | Ship 4a | [Plan](plans/2026-11-29-m4-competitor-analyst.md#tasks) | T7 | any | M4 | done |
-| M4-T9 | Reliability checks | [Plan](plans/2026-11-29-m4-competitor-analyst.md#tasks) | T8 | any | M4 | done |
-| M4-T10 | Polish | [Plan](plans/2026-11-29-m4-competitor-analyst.md#tasks) | T9 | frontend/, docs/, README.md, CLAUDE.md | M4 | done |
-| M4-T11 | Close M4 | [Plan](plans/2026-11-29-m4-competitor-analyst.md#tasks) | T10 | any | M4 | doing |
-
-### M5 tasks
+Only the current milestone has tasks, taken from its approved plan: when a milestone starts, its tasks replace the previous milestone's rows (the plan keeps them). The acceptance check for each task lives in the plan section it links to; it is not repeated here. Status: `todo` · `doing` · `review` · `done` · `blocked`.
 
 | ID | Task | Plan section | Depends on | Touches | Session | Status |
 |---|---|---|---|---|---|---|
@@ -111,9 +80,9 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M5-T4 | Emailer room | [Plan](plans/2026-11-29-m5-timers.md#emailer-room-for-other-emails-d-055-d-049-edit-emailermd) | T1 | backend/app/agents/, backend/app/checks/ | M5 | done |
 | M5-T5 | UI | [Plan](plans/2026-11-29-m5-timers.md#ui-uimd) | T3 | frontend/ | M5 | done |
 | M5-T6 | Evals + cost | [Plan](plans/2026-11-29-m5-timers.md#testing-and-evals) | T4, T5 | backend/evals/, docs/agents/ | M5 | done |
-| M5-T7 | Ship 5a | [Plan](plans/2026-11-29-m5-timers.md#tasks) | T6 | any | M5 | doing |
-| M5-T8 | Reliability checks | [Plan](plans/2026-11-29-m5-timers.md#reliability-checks-t8) | T7 | any | M5 | todo |
-| M5-T9 | Polish | [Plan](plans/2026-11-29-m5-timers.md#tasks) | T8 | frontend/, docs/, README.md | M5 | todo |
-| M5-T10 | Close M5 | [Plan](plans/2026-11-29-m5-timers.md#tasks) | T9 | any | M5 | todo |
+| M5-T7 | Ship 5a | [Plan](plans/2026-11-29-m5-timers.md#tasks) | T6 | any | M5 | done |
+| M5-T8 | Reliability checks | [Plan](plans/2026-11-29-m5-timers.md#reliability-checks-t8) | T7 | any | M5 | done |
+| M5-T9 | Polish | [Plan](plans/2026-11-29-m5-timers.md#tasks) | T8 | frontend/, docs/, README.md | M5 | done |
+| M5-T10 | Close M5 | [Plan](plans/2026-11-29-m5-timers.md#tasks) | T9 | any | M5 | done |
 
 **Planning steps** (like writing a milestone plan) have no task row and need no claim. **Claiming a task:** set it to `doing` with your session name (the session's title) and commit it. Each session edits the roadmap on its own working branch (D-023). Details: [workflow.md §6](workflow.md#6-parallel-sessions).

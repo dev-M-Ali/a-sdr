@@ -318,3 +318,11 @@ async def test_timers_list_claim_release_and_expiry(test_url: str) -> None:
     await db.release_timer(due_new, chat)
     assert (await db.get_timer(due_new) or {})["status"] == "pending"
     assert {due_old, later} <= {r["id"] for r in await db.list_timers()}
+
+    # Two servers claiming at once: exactly one wins.
+    claims = await asyncio.gather(*(db.claim_timer(due_old, chat) for _ in range(4)))
+    assert sorted(claims) == [False, False, False, True]
+    # The cap counts only live timers due after the given time (expired and ran ones never).
+    assert await db.count_live_timers(due_after=now + timedelta(hours=1)) == 1  # "later"
+    assert await db.claim_timer(later, chat) is True  # run early with "Run now"
+    assert await db.count_live_timers(due_after=now + timedelta(hours=1)) == 0

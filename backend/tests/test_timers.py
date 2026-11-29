@@ -35,6 +35,9 @@ def test_local_times_follow_daylight_saving() -> None:
     now = datetime(2026, 3, 27, 12, 0, tzinfo=UTC)  # before the switch on 29 March
     due = due_time(in_minutes=None, at_local="2026-03-30T09:00", tz=berlin, now=now)
     assert due == datetime(2026, 3, 30, 7, 0, tzinfo=UTC)  # CEST, UTC+2
+    # 02:30 on the switch day doesn't exist in Berlin: resolved with the offset before it.
+    gap = due_time(in_minutes=None, at_local="2026-03-29T02:30", tz=berlin, now=now)
+    assert gap == datetime(2026, 3, 29, 1, 30, tzinfo=UTC)
 
 
 @pytest.mark.parametrize(

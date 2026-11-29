@@ -74,10 +74,13 @@ describe('App', () => {
       target: { value: 'Research Example Co' },
     })
     expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true)
+    // No timers bell (so no Run) until the backend answers (M5-T8).
+    expect(screen.queryByRole('button', { name: /timer/i })).toBeNull()
 
     awake = true
     await act(() => vi.advanceTimersByTimeAsync(3_000))
     expect(screen.getByText('Connected')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /timer/i })).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
