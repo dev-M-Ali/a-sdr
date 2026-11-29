@@ -127,18 +127,17 @@ async def test_a_confirmed_candidate_is_saved_as_a_leads_event() -> None:
     contact = leads["contacts"][0]
     assert contact["id"] == "L1" and contact["name"] == "Jane Doe"
     assert contact["position"] == "Chief Technology Officer"
-    assert contact["email"] == "j•••@formlabs.com"  # masked by default (D-050)
+    assert contact["email"] == "jane.doe@formlabs.com"  # stored true, masked on the way out
     assert contact["source"]["url"] == "https://news.example/formlabs-x1"
     assert ctx.leads == leads["contacts"]
     assert outcome.ref == ctx.events.index(("leads", leads)) + 1
 
 
 @pytest.mark.anyio
-async def test_the_toggle_shows_the_real_address() -> None:
+async def test_the_true_address_is_stored_for_masking_on_the_way_out() -> None:
     ctx = Ctx(search=make_search(FakeTavily(results(JANE_PAGE))))
     model = script(LOOKUP, search("Jane Doe Formlabs"), verified("C1", "S1", JANE_QUOTE))
-    leads = make_leads(FakeDatabase(), show_full_emails=True)
-    await LeadFinder(model, leads)(ctx, call_id="h1")
+    await LeadFinder(model, make_leads(FakeDatabase()))(ctx, call_id="h1")
     assert ctx.of("leads")[0]["contacts"][0]["email"] == "jane.doe@formlabs.com"
 
 

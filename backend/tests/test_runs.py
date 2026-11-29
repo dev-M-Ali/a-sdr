@@ -2,8 +2,8 @@
 
 import asyncio
 import json
-from collections.abc import AsyncIterator
-from typing import Any
+from collections.abc import AsyncGenerator, AsyncIterator
+from typing import Any, cast
 from uuid import UUID
 
 import httpx2
@@ -547,3 +547,40 @@ async def test_leads_reach_the_next_turns_history_and_the_emailers_context() -> 
     _, _, leads = await engine._chat_context(chat)
     assert leads == [{"company": "Formlabs", **contact}]  # the Emailer checks the company
     assert "leads" in PUBLIC_KINDS  # so a refresh replays the leads card
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("show_full", "shown"),
+    [(False, "j\u2022\u2022\u2022@formlabs.com"), (True, "jane.doe@formlabs.com")],
+)
+async def test_the_stream_masks_leads_addresses_live_and_in_the_replay(
+    show_full: bool, shown: str
+) -> None:
+    db = FakeDatabase()
+    engine = RunEngine(
+        db=db.as_db(),
+        settings=Settings(_env_file=None, show_full_emails=show_full),
+        agent_factory=lambda: build_main_agent(streamed_model(["ok"])),
+    )
+    chat = await db.create_session("t")
+    run = await db.create_run(chat, timeout_s=60)
+    contacts = [{"id": "L1", "name": "Jane Doe", "email": "jane.doe@formlabs.com"}]
+    data = {"company": "Formlabs", "domain": "formlabs.com", "contacts": contacts}
+    sub = engine.hub.subscribe(chat)
+    await engine.save(chat, run, "leads", data)  # live
+    live = sub.queue.get_nowait()
+    assert live is not None and live["contacts"][0]["email"] == shown
+    assert db.events[-1]["data"]["contacts"][0]["email"] == "jane.doe@formlabs.com"  # stored
+    await db.finish_run(run, status="done", usage={})
+    engine.hub.unsubscribe(chat, sub)
+
+    # The replay after a refresh (stream is an async generator, so it can be closed).
+    stream = cast(AsyncGenerator[str], engine.stream(chat, after_id=0))
+    replayed = ""
+    async for chunk in stream:
+        replayed += chunk
+        if "leads" in chunk:
+            break
+    await stream.aclose()
+    assert shown in replayed and ("jane.doe@" in replayed) is show_full

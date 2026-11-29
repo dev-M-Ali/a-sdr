@@ -246,6 +246,8 @@ class Emailer:
                 "subject": output.subject.strip(),
                 "body": f"{output.body.strip()}\n\n{SIGN_OFF}",
                 "from": SENDER,
+                # A lead's address is masked on the way out unless SHOW_FULL_EMAILS (D-050).
+                **({"from_lead": True} if lead is not None else {}),
             }
             event = await ctx.emit("email", {"email": email})
             ref = event.get("id") if isinstance(event, dict) else None

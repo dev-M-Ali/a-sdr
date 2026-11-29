@@ -2,8 +2,10 @@
 
 Hunter's Domain Search over plain HTTP, with no SDK. Each result is reduced right here to the
 few fields the Lead Finder and the UI need. The address stays server-side (the cache) and is
-**masked when shown** unless `SHOW_FULL_EMAILS` is on (D-050): `Leads.shown_email` is the only
-way out, the Lead Finder's model never sees an address, and nothing here logs one. A per-domain
+**masked on the way out** unless `SHOW_FULL_EMAILS` is on (D-050): events and the outbox store the
+true address, and `for_public` masks it in every response (the live stream, the replay, the outbox
+API), so the toggle applies to old chats too. The Lead Finder's model never sees an address, and
+nothing here logs one. A per-domain
 cache (`lead_cache`) serves repeat lookups for free; only fresh Hunter calls count toward the
 daily cap. Errors that make leads unavailable raise `LeadsUnavailableError`: the
 Lead Finder turns that into `needs_input` (ask the user for an address), never a crashed run.
@@ -48,6 +50,21 @@ def mask_email(address: str) -> str:
     return f"{local[0].lower()}{MASK}@{domain.lower()}"
 
 
+def for_public(kind: str, data: dict[str, Any], *, show_full: bool) -> dict[str, Any]:
+    """An event's data as it may leave the backend: leads' addresses masked unless the owner's
+    SHOW_FULL_EMAILS toggle is on. Stored data is never changed, so the toggle applies to every
+    chat and outbox entry, old ones included. Addresses the user typed are left as typed."""
+    if show_full:
+        return data
+    if kind == "leads":
+        contacts = [{**c, "email": mask_email(str(c.get("email", "")))} for c in data["contacts"]]
+        return {**data, "contacts": contacts}
+    if kind == "email" and data.get("email", {}).get("from_lead"):
+        email = data["email"]
+        return {**data, "email": {**email, "to_email": mask_email(email["to_email"])}}
+    return data
+
+
 def clean_domain(value: str) -> str | None:
     """A bare, lower-case domain (`formlabs.com`) from a domain or URL, or None."""
     text = value.strip().lower()
@@ -82,7 +99,7 @@ def reduce_email(item: object) -> dict[str, Any] | None:
         "department": _text(item.get("department"), 40),
         "confidence": confidence if isinstance(confidence, int) else None,
         "verification_status": _text(status, 20) or "unknown",
-        "email": email,  # server-side only; shown through `Leads.shown_email`
+        "email": email,  # the true address; masked on the way out (`for_public`)
     }
 
 
@@ -190,7 +207,6 @@ class Leads:
     # LEAD_DEPARTMENTS: Hunter's department filter beside decision_maker=true; "it,executive"
     # finds technology buyers (CTO, CIO, CEO) rather than, say, investor relations.
     departments: str = ""
-    show_full_emails: bool = False  # SHOW_FULL_EMAILS: off masks every address shown (D-050)
     # Reading the cache, counting and calling hold this lock, so two runs on the same new domain
     # make one Hunter call, and parallel calls can't all pass the daily cap.
     admission: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -204,11 +220,6 @@ class Leads:
         """Candidates per Hunter call: every one a run may check. Hunter charges a credit per
         call, not per email (checked live 2026-11-29), so one call serves the whole run."""
         return self.per_company * self.max_lookups
-
-    def shown_email(self, contact: dict[str, Any]) -> str:
-        """The address as it may be shown or saved in a chat: masked unless the toggle is on."""
-        email = str(contact.get("email", ""))
-        return email if self.show_full_emails else mask_email(email)
 
     async def lookup(self, domain: str, *, start: int) -> Lookup:
         """Candidates `start … start + per_company - 1` for the domain, cached when possible.

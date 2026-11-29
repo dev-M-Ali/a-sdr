@@ -19,7 +19,7 @@ Generated with `/anthropic-skills:prompt-engineer` in M2-T3: `backend/app/agents
 
 ## Interface
 - **Called by:** the main agent, through its `emailer(job)` tool, via the handoff helper ([README](README.md)).
-- **Input (job, from the main agent):** either `lead_id` (a lead the [Lead Finder](lead-finder.md) verified in this chat: code takes its name, position and address, masked unless `SHOW_FULL_EMAILS`) or `to_email` plus an optional `to_name` (an address the user typed, the M2 path); `lead_with` (optional fact or signal ids to open with).
+- **Input (job, from the main agent):** either `lead_id` (a lead the [Lead Finder](lead-finder.md) verified in this chat: code takes its name, position and true address, stored with `from_lead: true` and masked in every response unless `SHOW_FULL_EMAILS`) or `to_email` plus an optional `to_name` (an address the user typed, the M2 path); `lead_with` (optional fact or signal ids to open with).
 - **Code checks before running** (a failure is `needs_input`): a `lead_id` is one of the chat's latest verified leads and works at the current brief's company; otherwise the address, and any name, appear in a user message of this chat (a name that doesn't is dropped); the chat has a brief.
 - **What the Emailer sees** (code-built): the recipient, `lead_with`, the latest brief's company, fit services and checked facts and signals (id, text, quote, source domain), the SSI profile and the user's latest message.
 - **Output:** `EmailDraft{subject, body, uses: [fact/signal ids]}` or `NeedsInput{gaps}`. Code appends the sign-off ("Best regards,\nThe SSI team"); the email shows "From: A-SDR for SSI".

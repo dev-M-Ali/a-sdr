@@ -1,8 +1,9 @@
-"""Hunter lead lookups (D-050): Hunter stubbed, no live calls, no raw email kept anywhere."""
+"""Hunter lead lookups (D-050): Hunter stubbed, no live calls; addresses masked on the way out."""
 
 import asyncio
 import json
 import logging
+from typing import Any
 
 import httpx2
 import pytest
@@ -11,6 +12,7 @@ from app.tools.leads import (
     LeadsCapReachedError,
     LeadsUnavailableError,
     clean_domain,
+    for_public,
     mask_email,
 )
 from tests.fake_db import FakeDatabase
@@ -62,11 +64,22 @@ async def test_lookup_sends_decision_maker_query_with_header_auth() -> None:
     ]
 
 
-def test_addresses_are_masked_when_shown_unless_the_toggle_is_on() -> None:
-    contact = {"email": "jane.doe@formlabs.com"}
-    assert make_leads(FakeDatabase()).shown_email(contact) == "j•••@formlabs.com"
-    shown = make_leads(FakeDatabase(), show_full_emails=True).shown_email(contact)
-    assert shown == "jane.doe@formlabs.com"
+def test_leads_addresses_are_masked_on_the_way_out_unless_the_toggle_is_on() -> None:
+    leads: dict[str, Any] = {
+        "company": "Formlabs",
+        "contacts": [{"id": "L1", "email": "jane.doe@formlabs.com"}],
+    }
+    masked = for_public("leads", leads, show_full=False)
+    assert masked["contacts"][0]["email"] == "j•••@formlabs.com"
+    assert leads["contacts"][0]["email"] == "jane.doe@formlabs.com"  # stored data unchanged
+    assert for_public("leads", leads, show_full=True) is leads
+
+    lead_email = {"email": {"to_email": "jane.doe@formlabs.com", "from_lead": True}}
+    assert for_public("email", lead_email, show_full=False)["email"]["to_email"] == (
+        "j•••@formlabs.com"
+    )
+    typed = {"email": {"to_email": "sam@example.com"}}  # the user's own, left as typed
+    assert for_public("email", typed, show_full=False) is typed
 
 
 @pytest.mark.anyio

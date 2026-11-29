@@ -59,8 +59,8 @@ Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instr
 | `brief` | `brief` as checked (each fact and signal has `source: {id, title, url, domain, published}` instead of `source_id`; signals add `date`), `check: {verified, total, removed: [{id, reason}]}` |
 | `handoff_started` | `call_id`, `agent` (`lead_finder`, `emailer`), `summary` (≤ 120 chars) |
 | `handoff_finished` | `call_id`, `agent`, `status: ok\|needs_input\|failed`, `summary` (≤ 200 chars; on a pass, the gate's checks) |
-| `leads` | `company`, `domain`, `contacts: [{id (L1…), name, first_name, position, email (masked unless `SHOW_FULL_EMAILS`, D-050), verification_status, quote, source: {id, title, url, domain, published}}]`, `check: {candidates, verified}` |
-| `email` | `email: {to_email, to_name, company, subject, body, from}` (the outbox entry; a lead's `to_email` is as shown on its leads card) |
+| `leads` | `company`, `domain`, `contacts: [{id (L1…), name, first_name, position, email (stored true; masked in every response unless `SHOW_FULL_EMAILS`, D-050), verification_status, quote, source: {id, title, url, domain, published}}]`, `check: {candidates, verified}` |
+| `email` | `email: {to_email, to_name, company, subject, body, from}` (the outbox entry; a lead's email adds `from_lead: true`, and its `to_email` is masked in every response unless `SHOW_FULL_EMAILS`) |
 | `run_finished` | `status: done\|failed\|interrupted`, `error_kind`, `message`; no `id` if the database was down as the run ended (published only) |
 
 - **Hands off to:** the [Lead Finder](lead-finder.md) (`lead_finder`) and the [Emailer](emailer.md) (`emailer`), through the [handoff pattern](README.md#handoff-pattern). Code gives each the chat's latest checked brief; the Emailer also gets the chat's latest verified leads.

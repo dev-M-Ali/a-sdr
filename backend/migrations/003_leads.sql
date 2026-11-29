@@ -2,7 +2,7 @@
 
 -- A cost cache of Hunter's Domain Search, one row per domain (and department filter): the
 -- candidates fetched so far, in Hunter's order. Never memory: no agent reads it as knowledge.
--- It holds addresses server-side only; they are masked whenever shown, unless the owner's
+-- It holds true addresses server-side only; responses mask them unless the owner's
 -- SHOW_FULL_EMAILS toggle is on (D-050).
 CREATE TABLE lead_cache (
     domain text PRIMARY KEY,

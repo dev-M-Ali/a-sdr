@@ -3,7 +3,7 @@
 **Status:** building  ·  **Last updated:** 2026-11-29  ·  **Plan:** [2026-11-29-m3-lead-finder](../plans/2026-11-29-m3-lead-finder.md)
 
 ## Purpose
-Finds the decision-maker to write to at a company the brief rates as a fit: it asks Hunter.io for decision-makers, checks each candidate on the web, and moves to the next one when the web doesn't confirm the role (D-050…D-052). Emails are masked whenever shown unless `SHOW_FULL_EMAILS` is on (D-050); nothing is sent.
+Finds the decision-maker to write to at a company the brief rates as a fit: it asks Hunter.io for decision-makers, checks each candidate on the web, and moves to the next one when the web doesn't confirm the role (D-050…D-052). Addresses are stored true and masked by the backend in every response unless `SHOW_FULL_EMAILS` is on (D-050); nothing is sent.
 
 ## Rubric value
 - **Completeness:** the second subagent in one run, with two real tools (Hunter's API and the shared web search) and a code check on its verdict; visible as its own node in the graph with its tool calls.
@@ -34,7 +34,7 @@ Generated with `/anthropic-skills:prompt-engineer` in M3-T3: `backend/app/agents
 | `search_web(query, recent_only)` (the shared `web_search`, renamed for Haiku) | Checks a candidate's role on the web | `TAVILY_API_KEY` | ≤ 1 search per candidate (its own counter); counts toward `SEARCHES_PER_DAY` |
 
 ## Memory
-Reads the chat's latest brief from `run_history`; writes one `leads` event. `lead_cache` (Hunter's results per domain and department filter; addresses server-side only, masked whenever shown unless `SHOW_FULL_EMAILS`) is a cost cache, never read as knowledge (D-050).
+Reads the chat's latest brief from `run_history`; writes one `leads` event. `lead_cache` (Hunter's results per domain and department filter, addresses included) is a cost cache, never read as knowledge (D-050). The `leads` event stores true addresses; `for_public` (`app/tools/leads.py`) masks them in the stream, the replay and the outbox API unless `SHOW_FULL_EMAILS`.
 
 ## Quality check
 The output validator (code): a contact is accepted only if its id is a candidate it was shown, the quote is found in that search result's text, the quote contains the candidate's last name as a whole word and doesn't say they left ("former", "left", "until"…), and the result names the company or its domain. Each candidate counts once. This checks plausibility (the owner's bar), not employment records. A failure goes back to the Lead Finder (`ModelRetry`) to search again or take the next candidate.

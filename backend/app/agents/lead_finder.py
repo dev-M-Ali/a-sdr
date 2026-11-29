@@ -386,7 +386,7 @@ class LeadFinder:
                     "first_name": candidate["first_name"],
                     "company": company,  # the Emailer refuses a lead from another company
                     "position": candidate["position"],
-                    "email": self.leads.shown_email(candidate),
+                    "email": candidate["email"],  # true; masked on the way out (D-050)
                     "verification_status": candidate.get("verification_status") or "unknown",
                     "quote": item.evidence.quote.strip(),
                     "source": public_source(source),

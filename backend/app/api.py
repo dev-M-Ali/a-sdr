@@ -16,6 +16,7 @@ from app.limits import Limits, client_ip
 from app.llm import LLMNotConfiguredError
 from app.run_errors import ErrorKind, friendly
 from app.runs import RunEngine
+from app.tools.leads import for_public
 
 MAX_INPUT_CHARS: Final = 1000
 TITLE_CHARS: Final = 60
@@ -82,17 +83,19 @@ async def list_chats(request: Request) -> Any:
 @router.get("/outbox")
 async def list_outbox(request: Request) -> Any:
     """Every visitor's saved emails, newest first (D-034, D-049). Nothing here is ever sent."""
-    db, _, _ = _parts(request)
+    db, engine, _ = _parts(request)
     try:
         rows = await db.list_emails(limit=OUTBOX_SIZE)
     except DatabaseUnavailableError:
         return refuse("unavailable", 503)
+    show_full = engine.settings.show_full_emails
     return [
         {
             "id": r["id"],
             "chat_id": str(r["session_id"]),
             "created_at": r["created_at"],
-            **(r["data"].get("email") or {}),
+            # A lead's address is masked unless SHOW_FULL_EMAILS (D-050); stored data is true.
+            **(for_public("email", r["data"], show_full=show_full).get("email") or {}),
         }
         for r in rows
     ]

@@ -41,6 +41,7 @@ from app.config import Settings
 from app.db import Database, DatabaseUnavailableError
 from app.llm import classify_llm_error
 from app.run_errors import ErrorKind, friendly
+from app.tools.leads import for_public
 from app.tools.web_search import SearchUnavailableError, WebSearch
 
 logger = logging.getLogger("app.runs")
@@ -87,13 +88,13 @@ def error_kind(exc: BaseException) -> ErrorKind:
     return "other"
 
 
-def public_event(row: dict[str, Any]) -> dict[str, Any]:
+def public_event(row: dict[str, Any], *, show_full_emails: bool = False) -> dict[str, Any]:
     run_id = row.get("run_id")
     return {
         "id": row["id"],
         "type": row["kind"],
         "run_id": None if run_id is None else str(run_id),
-        **row["data"],
+        **for_public(row["kind"], row["data"], show_full=show_full_emails),
     }
 
 
@@ -207,7 +208,8 @@ class RunEngine:
                 chat_id, run_id=run_id, agent=AGENT, kind=kind, data=data
             )
             event = {"id": event_id, "type": kind, "run_id": str(run_id), **data}
-            self.hub.publish(chat_id, event)
+            shown = for_public(kind, data, show_full=self.settings.show_full_emails)
+            self.hub.publish(chat_id, {**event, **shown})
         return event
 
     def _publish_delta(self, chat_id: UUID, run_id: UUID, text: str, streamed: list[str]) -> None:
@@ -406,13 +408,14 @@ class RunEngine:
 
     async def stream(self, chat_id: UUID, after_id: int) -> AsyncIterator[str]:
         sub = self.hub.subscribe(chat_id)  # first, so nothing published during the replay is lost
+        show_full = self.settings.show_full_emails
         try:
             await self.db.expire_stale_runs(message=friendly("interrupted"), session_id=chat_id)
             last = after_id
             for row in await self.db.read_events(chat_id, after_id=after_id):
                 last = row["id"]
                 if row["kind"] in PUBLIC_KINDS:
-                    yield sse(public_event(row))
+                    yield sse(public_event(row, show_full_emails=show_full))
             remote = await self._running_elsewhere(chat_id)
             quiet_since = time.monotonic()
             while not self._closing and not sub.overflowed:
@@ -427,7 +430,7 @@ class RunEngine:
                             last = row["id"]
                             if row["kind"] in PUBLIC_KINDS:
                                 quiet_since = time.monotonic()
-                                yield sse(public_event(row))
+                                yield sse(public_event(row, show_full_emails=show_full))
                         await self.db.expire_stale_runs(
                             message=friendly("interrupted"), session_id=chat_id
                         )
