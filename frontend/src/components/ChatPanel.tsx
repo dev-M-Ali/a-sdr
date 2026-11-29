@@ -92,14 +92,16 @@ export function ChatPanel({
         ) : empty ? (
           <div className={styles.empty}>
             <p className={styles.emptyTitle}>
-              Research a prospect, find the right person and write the first email
+              Research a prospect, size up the competition, find the right person and write the
+              first email
             </p>
             <p className={styles.emptyText}>
               Name a company. A-SDR plans the research, searches the web and writes a brief on
-              whether SSI's software services fit, with a source behind every fact. When the fit
-              is there, its Competitor Analyst shows who SSI competes with and how SSI wins, its
-              Lead Finder finds a decision-maker and checks them on the web, and its Emailer
-              writes the cold email and sends it to Sandbox mail, never to a real inbox.
+              whether SSI's software services fit, with a source behind every fact. Ask who SSI
+              competes with and its Competitor Analyst shows the likely rivals and how SSI wins.
+              When the fit is there, its Lead Finder finds a decision-maker and checks them on the
+              web, and its Emailer writes the cold email and sends it to Sandbox mail, never to a
+              real inbox.
             </p>
             {starters.length > 0 && (
               <div className={styles.starters}>

@@ -4,7 +4,7 @@ A multi-agent AI web app that does a company's outbound sales and marketing work
 writes personalized cold emails, creates social posts, analyses competitors and plans campaigns,
 and shows every agent's steps as it works. Built for SSI's Agent-A-Thon 2026.
 
-> **Status:** in development. The main agent, live web search, the Lead Finder and the Emailer
+> **Status:** in development. The main agent, live web search, the Lead Finder, the Competitor Analyst and the Emailer
 > (which sends to Sandbox mail) are live; the other agents are being added one at a time. The full
 > README, with the architecture diagram, comes with the final submission.
 
@@ -32,6 +32,13 @@ Listed as each one ships (plan: [roadmap](docs/roadmap.md#milestones)).
   confirm it. Code accepts a contact only with a quote naming them from a page about the company.
   A leads card shows the person, the source and a masked address, and the Emailer then writes to
   them. A weak fit spends no lookup; without a verified contact, A-SDR asks for an address.
+- **Who SSI competes with, and how it wins:** ask about competitors (or click the Gymshark starter
+  card) and the main agent hands the brief to the Competitor Analyst, a fourth agent that runs its
+  own web searches and writes a battlecard: up to three firms likely to compete with SSI for the
+  work, facts on each with their sources, and "how SSI wins" points based on SSI's public profile.
+  Code checks every quote against the page it cites and that it names the firm, and keeps only
+  win points that cite SSI's profile. The main agent can then have the Emailer open on one of
+  those points; the email never names a competitor.
 - **Safe with web content:** search results reach the agent framed as untrusted text; planted
   instructions are ignored, and the page carrying them isn't cited (one of the live evals in
   `backend/evals/`).
