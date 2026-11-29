@@ -110,8 +110,8 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M5-T3 | `schedule_timer` + scheduled runs | [Plan](plans/2026-11-29-m5-timers.md#the-schedule_timer-tool-main-agent) | T2 | backend/app/agents/, backend/app/runs.py | M5 | done |
 | M5-T4 | Emailer room | [Plan](plans/2026-11-29-m5-timers.md#emailer-room-for-other-emails-d-055-d-049-edit-emailermd) | T1 | backend/app/agents/, backend/app/checks/ | M5 | done |
 | M5-T5 | UI | [Plan](plans/2026-11-29-m5-timers.md#ui-uimd) | T3 | frontend/ | M5 | done |
-| M5-T6 | Evals + cost | [Plan](plans/2026-11-29-m5-timers.md#testing-and-evals) | T4, T5 | backend/evals/, docs/agents/ | M5 | doing |
-| M5-T7 | Ship 5a | [Plan](plans/2026-11-29-m5-timers.md#tasks) | T6 | any | M5 | todo |
+| M5-T6 | Evals + cost | [Plan](plans/2026-11-29-m5-timers.md#testing-and-evals) | T4, T5 | backend/evals/, docs/agents/ | M5 | done |
+| M5-T7 | Ship 5a | [Plan](plans/2026-11-29-m5-timers.md#tasks) | T6 | any | M5 | doing |
 | M5-T8 | Reliability checks | [Plan](plans/2026-11-29-m5-timers.md#reliability-checks-t8) | T7 | any | M5 | todo |
 | M5-T9 | Polish | [Plan](plans/2026-11-29-m5-timers.md#tasks) | T8 | frontend/, docs/, README.md | M5 | todo |
 | M5-T10 | Close M5 | [Plan](plans/2026-11-29-m5-timers.md#tasks) | T9 | any | M5 | todo |

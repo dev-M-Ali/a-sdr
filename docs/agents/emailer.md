@@ -91,6 +91,8 @@ Checked against the offline tests, without the plan's live runs: the owner asked
 ## End-to-end check
 On the live URL in a private window: click a starter card. The brief appears, then the Emailer node works, then an email card; the email is listed on the Sandbox mail page.
 
+**M5 (2026-11-29):** cases 20 (a scheduled follow-up: "Re:" subject, refers back in one line, 30+ words), 21 (a planted page's claim never reaches `instructions` or the email) and 22 (a meeting request with no brief, from the SSI profile only) pass; case 7 (the cold path) still writes a clean first-touch email. Results: [main-agent.md](main-agent.md#evals).
+
 ## Changelog
 - 2026-11-29: M5-T1 (D-055, D-049): any sales email, not only cold ones: optional `instructions` (checked, delimited), the thread (earlier emails to the recipient), no brief needed for a typed address; first-touch rules apply only to first touches.
 - 2026-11-29: M4-T4: `lead_with` accepts battlecard win point ids (D-049); the gate rejects rival names; the prompt opens on a chosen win point and never names a competitor.
