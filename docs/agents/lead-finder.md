@@ -3,7 +3,7 @@
 **Status:** building  ·  **Last updated:** 2026-11-29  ·  **Plan:** [2026-11-29-m3-lead-finder](../plans/2026-11-29-m3-lead-finder.md)
 
 ## Purpose
-Finds the decision-maker to write to at a company the brief rates as a fit: it asks Hunter.io for decision-makers, checks each candidate on the web, and moves to the next one when the web doesn't confirm the role (D-050…D-052). Addresses are stored true and masked by the backend in every response unless `SHOW_FULL_EMAILS` is on (D-050); nothing is sent.
+Finds the decision-maker to write to at a company the brief rates as a fit: it asks Hunter.io for decision-makers, checks each candidate on the web, and moves to the next one when the web doesn't confirm the role (D-050…D-052). Addresses are stored true and masked by the backend in every response unless `SHOW_FULL_EMAILS` is on (D-050); emails to them go to Sandbox mail only (D-034).
 
 ## Rubric value
 - **Completeness:** the second subagent in one run, with two real tools (Hunter's API and the shared web search) and a code check on its verdict; visible as its own node in the graph with its tool calls.
@@ -76,7 +76,7 @@ Eval 10's second run per starter card was dropped (the plan's "drop first" item 
 
 ## UI
 - **Graph:** a Lead Finder node beside the orchestrator, before the Emailer, with its lookups and searches listed under it.
-- **Chat:** a leads card per contact: name, position, masked email, Hunter's status, "Verified on the web" with the source link, and the note "Business contact from Hunter.io's public data · email masked · nothing is sent."
+- **Chat:** a leads card per contact: name, position, masked email, Hunter's status, "Verified on the web" with the source link, and the note "Business contact from Hunter.io's public data · emails go to Sandbox mail only."
 
 ## Failure modes and fallbacks
 | Failure | User sees | Fallback |
@@ -98,9 +98,10 @@ Checked against the offline tests (Hunter and the models stubbed, no credits spe
 | Two runs on the same new domain at once | One Hunter call: the cache is re-checked under the `admission` lock, so the others are served from the cache | `test_parallel_lookups_on_one_new_domain_make_one_call` (test_leads.py). The lock is per process; Render runs one instance |
 
 ## End-to-end check
-On the live URL in a private window: click a starter card. The brief appears, then the Lead Finder node works, then a leads card, then the Emailer node and an email to that contact, listed on the Outbox page.
+On the live URL in a private window: click a starter card. The brief appears, then the Lead Finder node works, then a leads card, then the Emailer node and an email to that contact, listed on the Sandbox mail page.
 
 ## Changelog
+- 2026-11-29: the leads card's note says emails go to Sandbox mail only (D-034).
 - 2026-11-29: reliability checks recorded (M3-T8).
 - 2026-11-29: M3 code review fixes: a lead must belong to the current brief's company (the Emailer refuses others; a new brief or search clears earlier leads); a Hunter 451 caches the domain as done; the domain fallback reads only the latest message and must match the company; quotes saying the person left are rejected; duplicate ids saved once; a verified contact survives a later failed lookup; no address in the compact history.
 - 2026-11-29: evals pass (M3-T6); department filter, one Hunter call per run, `search_web` name.

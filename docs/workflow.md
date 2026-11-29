@@ -80,12 +80,12 @@ This is the only copy. A slice or feature is done when:
 
 ## 6. Parallel sessions
 
-**Currently one session at a time (D-023):** the roadmap is edited on the working branch, and the rules below apply only if parallel sessions return.
+Parallel sessions are allowed (D-023). Each works in its own git worktree and branch.
 
-- **Claims:** set the task to `doing` with your session name in [roadmap.md](roadmap.md#current-milestone-tasks) and commit it to the **local** `main` before branching; local worktrees share refs, so other sessions see it. Push claims together with real changes, so a claim never triggers a deploy by itself. Edit roadmap.md only on `main`, to avoid merge conflicts.
-- **One writer per area:** two `doing` tasks never share a **Touches** area. Each session works in its own git worktree/branch and merges often.
+- **Roadmap and decisions on the branch:** each session edits roadmap.md and decisions.md on its own branch, with its session named on its task rows; the merge keeps both sides. When sessions overlap, reserve a block of decision IDs for each so they don't clash.
+- **Merge order, agreed up front:** the owner and the sessions agree which branch merges first. A later branch merges `origin/main` into itself and resolves the conflicts there, before its PR. Sessions may touch the same files under that order; after each merge, check that the earlier branch's changes survived (for example, grep for wording it replaced).
 - **Contracts first:** when two pieces meet (agent ↔ agent, agent ↔ UI), update the agent doc's interface **before** parallel implementation.
-- **Gitignored files don't exist in a new worktree** (`.env.local`, `docs/official/`). Copy `.env.local` into the worktree when it needs LiteLLM; never commit it.
+- **Gitignored files don't exist in a new worktree** (`.env.local`, `docs/official/`). The owner copies `.env.local` to the worktree's root when it needs LiteLLM (Claude never handles it); never commit it.
 - Good parallel work: UI shell and theme, infra and deploy, shared tooling, docs, polish of finished agents. **Not** a second new agent before the current one meets the Definition of done.
 - `main` must always deploy cleanly.
 

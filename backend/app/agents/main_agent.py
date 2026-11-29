@@ -179,9 +179,9 @@ async def emailer(
     Give either lead_id (a lead the Lead Finder verified in this chat) or to_email (an address
     the user gave in this chat), not both. Call it after save_brief has returned (or when the
     chat already has a brief), and after lead_finder has returned when you use a lead. Code
-    checks the draft and saves the email to the app's outbox; nothing is sent. The user sees
-    the email, so don't repeat it. If the result says something is missing, ask the user for
-    it or fix it, then call again.
+    checks the draft and sends it to the app's Sandbox mail; it never reaches a real inbox.
+    The user sees the email, so don't repeat it. If the result says something is missing, ask
+    the user for it or fix it, then call again.
 
     Args:
         lead_id: The lead's id from lead_finder's result, such as L1.

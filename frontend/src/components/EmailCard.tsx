@@ -3,13 +3,13 @@ import styles from './EmailCard.module.css'
 
 interface Props {
   email: Email
-  /** A link back to the chat the email came from (on the Outbox page). */
+  /** A link back to the chat the email came from (on the Sandbox mail page). */
   chatHref?: string
-  /** A link to the Outbox page (in the chat). */
+  /** A link to the Sandbox mail page (in the chat). */
   outboxHref?: string
 }
 
-/** An email rendered like an email (ui.md principle 4). It stays in the app: nothing is sent. */
+/** An email rendered like an email (ui.md principle 4), sent to Sandbox mail: no real inbox. */
 export function EmailCard({ email, chatHref, outboxHref }: Props) {
   const to = email.to_name ? `${email.to_name} <${email.to_email}>` : email.to_email
   return (
@@ -27,8 +27,8 @@ export function EmailCard({ email, chatHref, outboxHref }: Props) {
       </dl>
       <p className={styles.body}>{email.body}</p>
       <footer className={styles.footer}>
-        <span>Saved in the outbox · never sent</span>
-        {outboxHref && <a href={outboxHref}>Open the outbox</a>}
+        <span>Sent to Sandbox mail · no real inbox reached</span>
+        {outboxHref && <a href={outboxHref}>Open Sandbox mail</a>}
         {chatHref && <a href={chatHref}>Open the chat</a>}
       </footer>
     </article>

@@ -3,12 +3,12 @@
 **Status:** building  ·  **Last updated:** 2026-11-29  ·  **Plan:** [2026-11-29-m2-emailer](../plans/2026-11-29-m2-emailer.md)
 
 ## Purpose
-Writes one personalized B2B cold email for SSI from the chat's checked prospect brief. Code checks the draft and saves it to the in-app outbox; no email leaves the app (D-034).
+Writes one personalized B2B cold email for SSI from the chat's checked prospect brief. Code checks the draft and sends it to Sandbox mail, the in-app sandbox email client; no email leaves the app (D-034).
 
 ## Rubric value
 - **Completeness:** the first handoff from the main agent to a subagent, with a typed job and result, visible as a node in the graph with the code check's results.
 - **Business value:** a short, specific email a salesperson would send, built only on checked facts.
-- **Presentation:** an email card in the chat, and the Outbox page.
+- **Presentation:** an email card in the chat, and the Sandbox mail page.
 
 ## Model
 - `MODEL_EMAILER`, falling back to `MODEL_SUBAGENTS` (Haiku, D-027, D-032).
@@ -24,7 +24,7 @@ Generated with `/anthropic-skills:prompt-engineer` in M2-T3: `backend/app/agents
 - **What the Emailer sees** (code-built): the recipient, `lead_with`, the latest brief's company, fit services and checked facts and signals (id, text, quote, source domain), the SSI profile and the user's latest message.
 - **Output:** `EmailDraft{subject, body, uses: [fact/signal ids]}` or `NeedsInput{gaps}`. Code appends the sign-off ("Best regards,\nThe SSI team"); the email shows "From: A-SDR for SSI".
 - **Result to the main agent:** `status: done | needs_input | failed`, `ref` (the `email` event's row id), `summary`, `gaps`.
-- **Hands off to:** nobody. The saved `email` event is the outbox entry.
+- **Hands off to:** nobody. The saved `email` event is the email in Sandbox mail (the outbox).
 
 ## Tools and APIs
 None (D-049).
@@ -65,8 +65,8 @@ Cases 6–9 of the main agent's runner (`uv run python -m evals.main_agent --cas
 **Re-run after M3-T4 (`lead_id`), 2026-11-29:** 7, 8 and 9 pass; 6 writes its email but its reply runs 3–4 sentences (it mentions a fact the source check removed); a prompt line fixed 7 but not 6 after three tries, accepted as minor. These cases run without the Lead Finder offered (the typed-address path).
 ## UI
 - **Graph:** an Emailer node beside the orchestrator, joined by "job" and "result" arrows; the result label shows the check results.
-- **Chat:** an email card (From, To, Subject, body, "Saved in the outbox · never sent").
-- **Outbox page** (`#/outbox`): every visitor's emails, rows expanding in place, with the never-sent notice.
+- **Chat:** an email card (From, To, Subject, body, "Sent to Sandbox mail · no real inbox reached", "Open Sandbox mail").
+- **Sandbox mail page** (`#/outbox`): every visitor's emails, rows expanding in place, under the sandbox notice (no real inbox is reached).
 
 ## Failure modes and fallbacks
 | Failure | User sees | Fallback |
@@ -89,9 +89,10 @@ Checked against the offline tests, without the plan's live runs: the owner asked
 | Two browsers at once | Both get the same events | By design only: `RunHub` (runs.py, unchanged since M1) sends each event to every subscriber of the chat; no dedicated test |
 
 ## End-to-end check
-On the live URL in a private window: click a starter card. The brief appears, then the Emailer node works, then an email card; the email is listed on the Outbox page.
+On the live URL in a private window: click a starter card. The brief appears, then the Emailer node works, then an email card; the email is listed on the Sandbox mail page.
 
 ## Changelog
+- 2026-11-29: Sandbox mail (D-034): the success summary says "Sent to Sandbox mail", the prompt says code sends the email to Sandbox mail, and the cards and page say so.
 - 2026-11-29: `lead_id` (M3-T4): writes to a lead the Lead Finder verified; the recipient's position is in its input.
 - 2026-11-29: M2 review fixes: the `emailer` tool waits for this run's brief (refused beside `save_brief` or a search, or after searches with no brief saved), so it never writes from an older brief on another company; `lead_with` filtered to the brief's ids; dates count as backed numbers; whole-word name check.
 - 2026-11-29: evals built and passed (M2-T6).

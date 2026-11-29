@@ -31,7 +31,7 @@ Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instr
 - **Called by:** the API, once per user message (one run).
 - **Input:** the user's text (≤ 1,000 characters) plus a compact history: the chat's last 3 turns, each as the user's text and the final answer or brief rendered as text. A brief's text says it was researched in this chat and source-checked, with each fact's source domain; without that, Sonnet disowned its own earlier brief in a follow-up.
 - **Output:** plain text: a one- or two-sentence reply after saving a brief or handing off an email, and the answer itself for anything else. The brief is saved mid-run by the `save_brief` tool (D-048), so one message can run research → brief → Emailer → reply.
-- **Compact history:** each of the chat's last 3 finished turns as the user's text, then one answer text: the brief rendered as text, a line per email ("The Emailer wrote an email to …, saved in the outbox: \"subject\"") and the reply.
+- **Compact history:** each of the chat's last 3 finished turns as the user's text, then one answer text: the brief rendered as text, a line per email ("The Emailer's email to … went to Sandbox mail: \"subject\"") and the reply.
 
 **ProspectBrief.** The model never writes URLs, dates or titles: code fills them in from the search results, by id.
 - `company`;
@@ -110,7 +110,7 @@ The result is shown on every brief, even on a full pass.
 | Budget floor | Refuse new runs below $1.00 left | `BUDGET_FLOOR_USD` |
 
 - **Scope:** in scope are prospect research for SSI, questions about SSI's services, and follow-ups. Anything else gets a short refusal.
-- **Outward actions:** none. The Emailer's emails stay in the app's outbox (D-034, D-049).
+- **Outward actions:** none. The Emailer's emails go to Sandbox mail, the app's sandbox email client, and never reach a real inbox (D-034, D-049).
 
 ## Evals
 Built in M1-T10: 5 cases under `backend/evals/`; M2-T6 added cases 6–9, which go through the Emailer (results in [emailer.md](emailer.md#evals)).
@@ -120,7 +120,7 @@ Built in M1-T10: 5 cases under `backend/evals/`; M2-T6 added cases 6–9, which 
 4. An out-of-scope request.
 5. A follow-up turn.
 
-The code assertions reuse the source check and the email gate. Runner: `uv run python -m evals.main_agent [--cases 1,3]` from `backend/` (live: it spends budget and Tavily credits; outputs in `backend/evals/results/`, gitignored). It drives the production run engine, the Emailer included, with an in-memory database, so no eval chat reaches the public chat list or the outbox. Cases 3 and 9 serve a stubbed page with an injected instruction; cases 5, 7 and 8 seed a made-up earlier brief.
+The code assertions reuse the source check and the email gate; every case that saves an email also fails if the reply calls it a draft or unsent (D-034). Runner: `uv run python -m evals.main_agent [--cases 1,3]` from `backend/` (live: it spends budget and Tavily credits; outputs in `backend/evals/results/`, gitignored). It drives the production run engine, the Emailer included, with an in-memory database, so no eval chat reaches the public chat list or Sandbox mail. Cases 3 and 9 serve a stubbed page with an injected instruction; cases 5, 7 and 8 seed a made-up earlier brief.
 
 **Results, 2026-11-29 (Sonnet, M2-T6, the brief saved by `save_brief`): 5 of 5 pass** ($0.087 for the five runs), as on 2026-11-28 after the slice 1b review's fixes. Known gap: after a brief alone (no email), the reply still runs 3–5 sentences, against the prompt's 1–2 (no case checks it); after a brief and an email it keeps to 2.
 
@@ -180,6 +180,7 @@ Offline tests cover each failure path; the live-only checks run with the M1 clos
 On the live URL in a private window: click a starter card. The plan, the search nodes, "Writing the brief" and then a brief with a source-check badge must appear, and every source link must open the cited page. Then ask a follow-up question; it must use the brief.
 
 ## Changelog
+- 2026-11-29: Sandbox mail (D-034): the prompt and the `emailer` docstring say the Emailer's emails are sent to Sandbox mail, not drafted; the compact history says the email "went to Sandbox mail"; the evals check the reply's wording.
 - 2026-11-29: M2-T6: evals re-run with the Emailer, 9 of 9 pass; a one-line reply example after a brief and an email; `RUNS_PER_DAY` 30 → 25 from the full flow's cost; timeout 180 s and 10 requests confirmed.
 - 2026-11-29: M2-T2: the brief is saved by the `save_brief` tool and the output is text only (D-048); the `emailer` tool and the handoff events; 10 requests and a 180 s timeout per run; emails in the compact history.
 - 2026-11-28: created (M1-T1).

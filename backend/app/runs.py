@@ -270,8 +270,7 @@ class RunEngine:
                 # A lead's address stays out of the model's input; a typed one is the user's.
                 to = email.get("to_name") or email["to_email"]
                 answer.append(
-                    f"(The Emailer wrote an email to {to}, saved in the outbox: "
-                    f'"{email["subject"]}")'
+                    f'(The Emailer\'s email to {to} went to Sandbox mail: "{email["subject"]}")'
                 )
         close_answer()
         return messages
