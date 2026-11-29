@@ -18,7 +18,7 @@ from app.llm import LLMNotConfiguredError
 from app.run_errors import ErrorKind, friendly
 from app.runs import RunEngine
 from app.timers import TZ_MAX_CHARS
-from app.tools.leads import for_public
+from app.tools.leads import for_public, mask_addresses
 
 MAX_INPUT_CHARS: Final = 1000
 TITLE_CHARS: Final = 60
@@ -161,6 +161,15 @@ async def chat_events(chat_id: UUID, request: Request, after: int = 0) -> Respon
     )
 
 
+def _already_ran(timer: dict[str, Any]) -> JSONResponse:
+    """`timer_ran`, with the chat it ran in, so the browser can open it."""
+    ran_in = timer["ran_session_id"] or timer["session_id"]
+    return JSONResponse(
+        {"error_kind": "timer_ran", "message": friendly("timer_ran"), "chat_id": str(ran_in)},
+        status_code=409,
+    )
+
+
 def _iso(value: Any) -> str | None:
     return None if value is None else value.isoformat()
 
@@ -168,7 +177,8 @@ def _iso(value: Any) -> str | None:
 @router.get("/timers")
 async def list_timers(request: Request) -> Any:
     """Every visitor's timers (D-054: public): due ones, upcoming ones, then recently ran."""
-    db, _, _ = _parts(request)
+    db, engine, _ = _parts(request)
+    show_full = engine.settings.show_full_emails
     try:
         rows = await db.list_timers()
     except DatabaseUnavailableError:
@@ -179,7 +189,8 @@ async def list_timers(request: Request) -> Any:
             "chat_id": str(r["session_id"]),
             "chat_title": r["chat_title"],
             "label": r["label"],
-            "prompt": r["prompt"],
+            # Addresses masked, as in the chat's timer card (D-020, D-050).
+            "prompt": r["prompt"] if show_full else mask_addresses(r["prompt"]),
             "due_at": _iso(r["due_at"]),
             "status": r["status"],
             "ran_chat_id": None if r["ran_session_id"] is None else str(r["ran_session_id"]),
@@ -202,15 +213,7 @@ async def run_timer(timer_id: UUID, body: TimerRunIn, request: Request) -> Any:
             if timer is None or timer["expired"]:
                 return refuse("timer_not_found", 404)
             if timer["status"] != "pending":
-                ran_in = timer["ran_session_id"] or timer["session_id"]
-                return JSONResponse(
-                    {
-                        "error_kind": "timer_ran",
-                        "message": friendly("timer_ran"),
-                        "chat_id": str(ran_in),
-                    },
-                    status_code=409,
-                )
+                return _already_ran(timer)
             chat_id: UUID | None = None if timer["new_chat"] else timer["session_id"]
             if chat_id is not None:
                 await db.expire_stale_runs(message=friendly("interrupted"), session_id=chat_id)
@@ -224,8 +227,8 @@ async def run_timer(timer_id: UUID, body: TimerRunIn, request: Request) -> Any:
             if chat_id is None:
                 # Created before the claim; only a race between two servers can leave it empty.
                 chat_id = await db.create_session(timer["label"][:TITLE_CHARS])
-            if not await db.claim_timer(timer_id, chat_id):
-                return refuse("timer_ran", 409)
+            if not await db.claim_timer(timer_id, chat_id):  # another server won the race
+                return _already_ran(await db.get_timer(timer_id) or timer)
             scheduled = {
                 "timer_id": str(timer_id),
                 "label": timer["label"],

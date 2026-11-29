@@ -81,6 +81,19 @@ def test_leads_addresses_are_masked_on_the_way_out_unless_the_toggle_is_on() -> 
     typed = {"email": {"to_email": "sam@example.com"}}  # the user's own, left as typed
     assert for_public("email", typed, show_full=False) is typed
 
+    # A timer's prompt and its scheduled message are the agent's text: masked (M5-T9).
+    timer = {"label": "Follow-up", "prompt": "Email jane.doe@formlabs.com again"}
+    assert for_public("timer", timer, show_full=False)["prompt"] == (
+        "Email j•••@formlabs.com again"
+    )
+    note = {"text": "Email jane.doe@formlabs.com again", "scheduled": {"timer_id": "t"}}
+    assert for_public("user_message", note, show_full=False)["text"] == (
+        "Email j•••@formlabs.com again"
+    )
+    said = {"text": "Email sam@example.com"}  # the user's own message, left as typed
+    assert for_public("user_message", said, show_full=False) is said
+    assert for_public("timer", timer, show_full=True) is timer
+
 
 @pytest.mark.anyio
 async def test_extra_personal_fields_are_dropped_and_no_address_is_logged(

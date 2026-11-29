@@ -15,7 +15,7 @@ Mandatory for every Claude Code session. **CLAUDE.md is canonical** for the rule
 2. Its plan step → plan saved as `docs/plans/YYYY-MM-DD-<slug>.md`, with the milestone's tasks: each with an acceptance check, dependencies and the area it touches.
 3. Independent review of the spec and plan → revise → report to the owner what was applied, what was rejected, and why.
 4. Owner approves **before** any execution. Decline a skill's offer to start executing until then.
-5. Copy the task IDs into the roadmap's task table and set the milestone to `doing`.
+5. Replace the roadmap's task table with this milestone's task IDs (the previous milestone's rows go; its plan keeps them) and set the milestone to `doing`.
 
 **Off-plan medium task (plan mode)**
 1. Enter plan mode and write the plan to the plan file Claude Code provides (plan mode is otherwise read-only).

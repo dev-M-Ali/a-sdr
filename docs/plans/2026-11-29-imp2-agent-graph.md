@@ -45,7 +45,7 @@ chat state (reducer unchanged: plan, tools[], handoffs[], running, writing)
 | D-021 (edited in place, no new ID) | Gains: **"The agent graph alone uses metal and glow"**: dark metallic green borders, a soft breathing glow on the working agent, and a dark green job arrow with a shiny head and moving balls of light (owner, 2026-11-29). The rest of the UI stays flat. With reduced motion, the animations are off and the working agent keeps a static glow. |
 | D-025 (edited in place, no new ID) | Gains: **"The graph is a fixed star of five slots"**, with zoom buttons:<ul><li>Every built agent is shown from the start, idle until it gets a job.</li><li>One node per agent: a second job updates it ("done · 2 jobs"), and the earlier output stays in the chat.</li><li>Tool calls are chips with counters under the agent that made them; a chip's chevron opens the call details, and the nodes themselves stay unclickable.</li><li>Timers is a light tool node.</li><li>**The M7 slot stays empty until the Social Media Creator is built** (principle 6).</li></ul> |
 | ui.md (edited in place) | **Mood line (55):** "No neon or gradient washes. Only the agent graph uses metal borders and a glow on the working agent (D-021)."<br>**Layout graph bullets (46–48):** rewritten to match D-025, and the "Node states" line rewritten (working = glow and sheen, idle = dim metal with a dotted spoke).<br>**Reference mockup:** artboard F.<br>**Theme table:** gains the new tokens. |
-| Merge order (owner queue) | M5 merges first. This branch then merges `origin/main` into itself (no rebase), and its PR follows. M9 comes after both. |
+| Merge order | M5 merges first. This branch then merges `origin/main` into itself (no rebase), and its PR follows. M9 comes after both. Done: M5 merged on 2026-11-29 and `main` was merged in. |
 
 ## What changes for the visitor
 
@@ -180,7 +180,7 @@ Counters are per run: the reducer already clears `tools` and `handoffs` on each 
 
 | ID | Task | Files | Check |
 |---|---|---|---|
-| IMP2-T1 | Docs: this plan into `docs/plans/`; ui.md edits; D-021 and D-025 edited in place; roadmap IMP-2 row "doing"; owner-queue rows (merge order; `.env.local` into the worktree for one live run); the live test chat added to the M9 "delete test chats" carry-over | docs/ | The owner's approval recorded in the plan header |
+| IMP2-T1 | Docs: this plan into `docs/plans/`; ui.md edits; D-021 and D-025 edited in place; roadmap IMP-2 row "doing"; the merge order agreed with the owner | docs/ | The owner's approval recorded in the plan header |
 | IMP2-T2 | Layout pass (artboard F′ at 480) → `agents.ts`, `graphGeometry.ts`, `graphModel.ts`, tokens; tests first | frontend/src/theme.ts, frontend/src/components/graph/ | **Geometry:** the constraints above. **Model:** idle start; counters per tool and per run; two handoffs → one node with "2 jobs"; a failed call counted and marked; an unknown tool → an extra chip; Timers from `schedule_timer`; the orchestrator's chips leave it out |
 | IMP2-T3 | `GraphPanel` rewrite, `ToolChip`, `Arrow`, zoom buttons, CSS and keyframes, error boundary | frontend/src/components/ | **Component tests:** built agents idle on an empty chat; zoom −/+ change the stage scale, stop at their limits, and Fit resets; `web_search ×2` after two calls; a popover opens with both summaries, Escape closes it and focus returns; a ×0 chip isn't a button; no Social Media Creator; the `Now:` text is unchanged; a forced throw shows the fallback |
 | IMP2-T4 | Browser check | same | Local run (ports 8010/5180). Replays show the idle and done states at no cost. **One live cheap run** on a starter domain (lead cache hit, no Hunter credit; needs `.env.local`) shows working: tube, balls, glow. Screenshots at 1280, 1366, 1440 (sidebar open and closed), 1920, 768 and 375 wide, a 768-tall laptop, zoomed in and out, and reduced motion; sent to you |
@@ -237,7 +237,7 @@ A fresh reviewer read this plan, the code and artboard F.
 ## Built: what differed from the plan
 
 - **No artboard F′.** The 480-wide layout was tuned in the real app against the geometry tests (arrows meet the ring and cards, nothing overlaps), and the owner got screenshots instead.
-- **No live run for the working state.** A throwaway mock backend outside the repo replayed made-up chats, one never finishing, so the working look (tube, balls, glow) was checked at no cost; O-42 is no longer needed for that.
+- **No live run for the working state.** A throwaway mock backend outside the repo replayed made-up chats, one never finishing, so the working look (tube, balls, glow) was checked at no cost, with no `.env.local` in the worktree and no test chat left in the shared list.
 - **Chips are inline in `GraphPanel.tsx`** (no `ToolChip.tsx`).
 - **Text sizes are checked in the browser, not by a test** (jsdom has no layout). At the 13" fit (about 0.86–0.91) chip and label text renders at about 10 px; the zoom buttons enlarge it.
 - **Independent code review, applied:**

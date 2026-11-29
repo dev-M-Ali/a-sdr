@@ -40,6 +40,8 @@ const dueTime = (timer: Timer) => new Date(timer.due_at).getTime()
 export interface TimersView {
   /** Every listed timer, as the server sent it (null until the first answer). */
   timers: Timer[] | null
+  /** The last fetch failed (the list may be stale or missing). */
+  failed: boolean
   now: number
   /** Due, pending and not hidden: this browser's chats first. */
   due: Timer[]
@@ -67,6 +69,7 @@ export function useTimers({
   openChatId: string | null
 }): TimersView {
   const [timers, setTimers] = useState<Timer[] | null>(null)
+  const [failed, setFailed] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [hidden, setHidden] = useState(() => readIds(HIDDEN_KEY))
   const [mine, setMine] = useState(() => readIds(MINE_KEY))
@@ -81,7 +84,9 @@ export function useTimers({
     let cancelled = false
     lastFetch.current = Date.now()
     void listTimers().then((result) => {
-      if (cancelled || !result.ok) return
+      if (cancelled) return
+      setFailed(!result.ok)
+      if (!result.ok) return
       const at = Date.now()
       waiting.current = new Set(
         result.data.filter((t) => t.status === 'pending' && dueTime(t) > at).map((t) => t.id),
@@ -169,6 +174,7 @@ export function useTimers({
 
   return {
     timers,
+    failed,
     now,
     ...view,
     isMine,

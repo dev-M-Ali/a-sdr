@@ -224,12 +224,16 @@ class FakeDatabase:
         }
         return timer_id
 
-    async def count_live_timers(self) -> int:
+    async def count_live_timers(self, *, due_after: datetime | None = None) -> int:
         now = datetime.now(UTC)
-        return sum(1 for t in self.timers.values() if self._live(t, now))
+        return sum(
+            1
+            for t in self.timers.values()
+            if self._live(t, now) and (due_after is None or t["due_at"] > due_after)
+        )
 
     async def list_timers(
-        self, *, due: int = 20, upcoming: int = 20, ran: int = 10
+        self, *, due: int = 20, upcoming: int = 50, ran: int = 10
     ) -> list[dict[str, Any]]:
         now = datetime.now(UTC)
         timers = list(self.timers.values())

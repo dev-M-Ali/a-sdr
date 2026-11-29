@@ -13,6 +13,8 @@ interface Props {
   error: string | null
   onRun: (timer: Timer) => void
   onOpenChat: (chatId: string) => void
+  /** The panel opened: a stale error from an earlier run is cleared. */
+  onOpen?: () => void
 }
 
 function BellIcon() {
@@ -48,14 +50,23 @@ function Prompt({ text }: { text: string }) {
  * The timers bell in the header (ui.md, D-054): a badge for this browser's due timers, and a
  * panel listing every visitor's timers. Nothing runs unattended: Run starts the timer's prompt.
  */
-export function TimersBell({ view, canRun, runningId, error, onRun, onOpenChat }: Props) {
+export function TimersBell({ view, canRun, runningId, error, onRun, onOpenChat, onOpen }: Props) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const bell = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+
+  // Focus moves into the panel when it opens, and back to the bell on Escape.
+  useEffect(() => {
+    if (open) panel.current?.focus()
+  }, [open])
 
   useEffect(() => {
     if (!open) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key !== 'Escape') return
+      setOpen(false)
+      bell.current?.focus()
     }
     const onPointer = (event: MouseEvent) => {
       if (root.current && !root.current.contains(event.target as Node)) setOpen(false)
@@ -106,6 +117,7 @@ export function TimersBell({ view, canRun, runningId, error, onRun, onOpenChat }
   return (
     <div className={styles.bellWrap} ref={root}>
       <button
+        ref={bell}
         type="button"
         className={styles.bell}
         aria-label={label}
@@ -113,7 +125,10 @@ export function TimersBell({ view, canRun, runningId, error, onRun, onOpenChat }
         aria-haspopup="dialog"
         onClick={() => {
           setOpen((v) => !v)
-          if (!open) view.refresh()
+          if (!open) {
+            view.refresh()
+            onOpen?.()
+          }
         }}
       >
         <BellIcon />
@@ -124,7 +139,7 @@ export function TimersBell({ view, canRun, runningId, error, onRun, onOpenChat }
         )}
       </button>
       {open && (
-        <div className={styles.panel} role="dialog" aria-label="Timers">
+        <div className={styles.panel} role="dialog" aria-label="Timers" ref={panel} tabIndex={-1}>
           <div className={styles.panelHead}>
             <h2 className={styles.panelTitle}>Timers</h2>
             <span className={styles.panelNote}>Scheduled by the agents · run with a click</span>
@@ -134,7 +149,14 @@ export function TimersBell({ view, canRun, runningId, error, onRun, onOpenChat }
               {error}
             </p>
           )}
-          {view.timers === null ? (
+          {view.timers === null && view.failed ? (
+            <p className={styles.empty}>
+              Couldn't load the timers.{' '}
+              <button type="button" className={styles.link} onClick={view.refresh}>
+                Retry
+              </button>
+            </p>
+          ) : view.timers === null ? (
             <p className={styles.empty}>Loading timers…</p>
           ) : empty ? (
             <p className={styles.empty}>

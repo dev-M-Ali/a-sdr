@@ -317,11 +317,30 @@ async def test_running_a_timer_continues_its_chat_as_a_scheduled_message() -> No
     assert s.engine.started == [(chat, "Send L1 a follow-up email")]
     call = s.engine.calls[0]
     assert call["tz"] == "Asia/Karachi" and call["scheduled"]["timer_id"] == str(timer_id)
+    # Once the run has started, the claim stays: a run that fails later is never retried.
+    assert s.db.timers[timer_id]["status"] == "ran"
     # The first click wins; a second gets "already ran" with the chat to open.
     again = _run(s, timer_id)
     assert again.status_code == 409
     assert again.json()["error_kind"] == "timer_ran" and again.json()["chat_id"] == str(chat)
     assert len(s.engine.started) == 1
+
+
+@pytest.mark.anyio
+async def test_two_clicks_at_once_run_a_timer_once() -> None:
+    # One server's admission lock serialises these; the cross-server race is the concurrent
+    # claim_timer calls in test_db.py.
+    s = Setup()
+    s.engine.delay = 0.05
+    chat, timer_id = await _timer(s, -timedelta(minutes=1))
+    body = {"visitor_id": VISITOR, "tz": "UTC"}
+    transport = httpx2.ASGITransport(app=s.app)
+    async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
+        url = f"/api/timers/{timer_id}/run"
+        responses = await asyncio.gather(*(client.post(url, json=body) for _ in range(4)))
+    assert sorted(r.status_code for r in responses) == [202, 409, 409, 409]
+    assert {r.json()["error_kind"] for r in responses if r.status_code == 409} == {"timer_ran"}
+    assert s.engine.started == [(chat, "Send L1 a follow-up email")]
 
 
 @pytest.mark.anyio
@@ -369,6 +388,21 @@ async def test_timer_refusals_leave_it_pending() -> None:
     assert s.db.timers[timer_id]["status"] == "pending"
     s.engine.fail_start = False
     assert _run(s, timer_id).status_code == 202
+
+
+@pytest.mark.anyio
+async def test_the_bell_masks_addresses_in_timer_prompts() -> None:
+    s = Setup()
+    chat = await s.db.create_session("t")
+    await s.db.create_timer(
+        chat,
+        run_id=None,
+        label="Follow-up",
+        prompt="Email dana.cole@example.com again",
+        due_at=datetime.now(UTC) + timedelta(hours=1),
+        new_chat=False,
+    )
+    assert s.client.get("/api/timers").json()[0]["prompt"] == "Email d•••@example.com again"
 
 
 def test_a_message_carries_the_browsers_time_zone() -> None:

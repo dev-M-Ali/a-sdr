@@ -354,12 +354,15 @@ class Database:
 
         return await self._run(op)
 
-    async def count_live_timers(self) -> int:
+    async def count_live_timers(self, *, due_after: datetime | None = None) -> int:
+        """Live timers, or only those due after `due_after` (the global cap's count)."""
+
         def op(conn: psycopg.Connection[DictRow]) -> int:
             row = conn.execute(
                 "SELECT count(*) AS n FROM timers WHERE status = 'pending'"
-                " AND due_at > now() - make_interval(hours => %s)",
-                (TIMER_EXPIRY_H,),
+                " AND due_at > now() - make_interval(hours => %s)"
+                " AND (%s::timestamptz IS NULL OR due_at > %s)",
+                (TIMER_EXPIRY_H, due_after, due_after),
             ).fetchone()
             assert row is not None
             return int(row["n"])
@@ -367,7 +370,7 @@ class Database:
         return await self._run(op)
 
     async def list_timers(
-        self, *, due: int = 20, upcoming: int = 20, ran: int = 10
+        self, *, due: int = 20, upcoming: int = 50, ran: int = 10
     ) -> list[dict[str, Any]]:
         """Live timers already due (oldest first), then upcoming ones (soonest first), then those
         that ran in the last 24 h (newest first), each with its chat's title."""

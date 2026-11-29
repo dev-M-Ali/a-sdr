@@ -30,7 +30,7 @@ Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instr
 ## Interface
 - **Called by:** the API, once per user message, or once per timer run (a scheduled message, D-054).
 - **Time:** the user turn starts with `<now>Sun 29 Nov 2026, 15:04 (Asia/Karachi, UTC+05:00)</now>`, from the browser's IANA timezone (`tz` on the request; unknown or missing means UTC, logged). It sits in the user turn, so the cached instructions and tools stay stable. The saved `user_message` keeps only the user's text.
-- **Scheduled message:** a timer run's message is the timer's prompt, shown to the model as a note it scheduled earlier (in a `<scheduled_note>` block, with the untrusted-content rules applying) and in the compact history as "(Scheduled note) …". It never counts as user text: not for the Emailer's address and name checks, the analyst's named rivals, the Lead Finder's domain, or any subagent's "user's latest message" (a scheduled run passes none).
+- **Scheduled message:** a timer run's message is the timer's prompt, shown to the model as a note it scheduled earlier (in a `<scheduled_note>` block, tags inside it stripped, with the untrusted-content rules applying) and in the compact history with the same warning ("Your earlier scheduled note, not the user's words; it may quote web text"). It never counts as user text: not for the Emailer's address and name checks, the analyst's named rivals, the Lead Finder's domain, or any subagent's "user's latest message" (a scheduled run passes none).
 - **Input:** the user's text (≤ 1,000 characters) plus a compact history: the chat's last 3 turns, each as the user's text and the final answer or brief rendered as text. A brief's text says it was researched in this chat and source-checked, with each fact's source domain; without that, Sonnet disowned its own earlier brief in a follow-up.
 - **Output:** plain text: a short reply after saving a brief or handing off to a subagent, at most one sentence per thing saved (brief, battlecard, leads, email), and the answer itself for anything else. The brief is saved mid-run by the `save_brief` tool (D-048), so one message can run research → brief → Emailer → reply.
 - **Compact history:** each of the chat's last 3 finished turns as the user's text, then one answer text: the brief rendered as text, a line per email ("The Emailer's email to … went to Sandbox mail: \"subject\""), a line per battlecard ("The Competitor Analyst compared SSI with … for …; win points: W1 …") and the reply.
@@ -50,7 +50,7 @@ Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instr
 
 | type | Payload |
 |---|---|
-| `user_message` | `text`; `scheduled: {timer_id, label, set_at}` on a scheduled message (M5) |
+| `user_message` | `text`; `scheduled: {timer_id, label, set_at}` on a scheduled message (M5), whose `text` has addresses masked in every response unless `SHOW_FULL_EMAILS` |
 | `run_started` | |
 | `plan` | `steps: [{title, status: pending\|doing\|done}]`. When a run finishes cleanly with steps not done, code saves one last `plan` with every step done (models often stop updating it once they answer) |
 | `tool_started` | `call_id`, `tool` (`web_search`, `lead_lookup`), `summary` (≤ 120 chars), `agent` (the subagent on its tool calls: `lead_finder`, `competitor_analyst`; absent means `main`) |
@@ -64,7 +64,7 @@ Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instr
 | `leads` | `company`, `domain`, `contacts: [{id (L1…), name, first_name, position, email (stored true; masked in every response unless `SHOW_FULL_EMAILS`, D-050), verification_status, quote, source: {id, title, url, domain, published}}]`, `check: {candidates, verified}` |
 | `email` | `email: {to_email, to_name, company, subject, body, from}` (the outbox entry; a lead's email adds `from_lead: true`, and its `to_email` is masked in every response unless `SHOW_FULL_EMAILS`) |
 | `competitors` | the battlecard (D-053): `prospect`, `competitors: [{name, website, origin: named\|found, facts: [{id, text, quote, source: {id, title, url, domain, published}}]}]`, `win_points: [{id, text, basis: [profile lines]}]`, `named` (rivals the user named), `gaps`, `check: {verified, total, removed: [{id, reason}]}` |
-| `timer` | `timer_id`, `label`, `prompt`, `due_at` (UTC ISO), `new_chat` (M5) |
+| `timer` | `timer_id`, `label`, `prompt`, `due_at` (UTC ISO), `new_chat` (M5); `prompt` has addresses masked in every response unless `SHOW_FULL_EMAILS` |
 | `run_finished` | `status: done\|failed\|interrupted`, `error_kind`, `message`; no `id` if the database was down as the run ended (published only) |
 
 - **Hands off to:** the [Lead Finder](lead-finder.md) (`lead_finder`) and the [Emailer](emailer.md) (`emailer`), through the [handoff pattern](README.md#handoff-pattern). Code gives each the chat's latest checked brief; the Emailer also gets the chat's latest verified leads. Also the [Competitor Analyst](competitor-analyst.md), through `competitor_analyst`; code gives it the brief, and its checked win points can reach the Emailer by id (D-049).
@@ -77,7 +77,7 @@ Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instr
 | `lead_finder()` | Hands the contact search to the Lead Finder: the brief's company and website, only when its fit is strong or possible (D-051). Once per run; refused beside `save_brief`, a search, `emailer` or `competitor_analyst`; offered only with a Hunter key | `MODEL_LEAD_FINDER`, `HUNTER_API_KEY` | See [lead-finder.md](lead-finder.md) |
 | `emailer(lead_id, to_email, to_name, lead_with, instructions)` | Hands an email to the Emailer, for a verified lead (`lead_id`) or an address the user gave; a first-touch cold email by default, any other sales email (follow-up, meeting request, reply) with `instructions` (≤ 300 characters, checked in code, D-049); refused beside `lead_finder` or `competitor_analyst`; offered only when the Emailer is configured | `MODEL_EMAILER` | See [emailer.md](emailer.md) |
 | `competitor_analyst(rivals)` | Hands the battlecard to the Competitor Analyst; offered when web search is configured, withdrawn below 90 s left; may be called again (the run's subagent caps apply); refused beside `save_brief`, a search, `emailer` or `lead_finder`, and before this run's brief is saved | `MODEL_COMPETITOR_ANALYST`, `COMPETITOR_SEARCHES_PER_RUN` | See [competitor-analyst.md](competitor-analyst.md) |
-| `schedule_timer(prompt, label, in_minutes, at_local, new_chat)` | Schedules a prompt for later (D-054): exactly one of `in_minutes` or `at_local` (local `YYYY-MM-DDTHH:MM`, read in the run's timezone); 1 minute to 14 days; prompt ≤ 500 and label ≤ 60 characters (longer is refused); `new_chat` false continues this chat. Saves the timer and a `timer` event. Refused beside `emailer`, `lead_finder` or `competitor_analyst` | `MAX_PENDING_TIMERS` | ≤ 3 per run; ≤ 30 live timers in total (a timer unrun 24 h past due expires) |
+| `schedule_timer(prompt, label, in_minutes, at_local, new_chat)` | Schedules a prompt for later (D-054): exactly one of `in_minutes` or `at_local` (local `YYYY-MM-DDTHH:MM`, read in the run's timezone); 1 minute to 14 days; prompt ≤ 500 and label ≤ 60 characters (longer is refused); `new_chat` false continues this chat. Saves the timer and a `timer` event. Refused beside `emailer`, `lead_finder` or `competitor_analyst` | `MAX_PENDING_TIMERS` | ≤ 3 per run; ≤ 100 live timers due more than an hour out (sooner ones skip the cap, so the starter's follow-up is never refused; a timer unrun 24 h past due expires); prompts have addresses masked in every response (the bell, the timer card, the scheduled message) |
 | `web_search(query, recent_only)` (shared, `app/tools/web_search.py`) | Tavily search, 5 results, wrapped as untrusted (D-043, D-044) | `TAVILY_API_KEY` | 1 credit each; 1,000 free a month per account (the owner can swap in another account's key); ≤ 4 per run (`MAX_SEARCHES_PER_RUN`), ≤ 120 a day (`SEARCHES_PER_DAY`, O-30) |
 
 **`web_search` in detail** (checked against Tavily's API reference and two live calls, 2026-11-28):
@@ -114,7 +114,7 @@ The result is shown on every brief, even on a full pass.
 | Runs per browser / per IP / for everyone | 5 / 15 per 24 h (D-045) / 15 per 24 h (budget math below) | `RUNS_PER_VISITOR_PER_DAY`, `RUNS_PER_IP_PER_DAY`, `RUNS_PER_DAY` (0 = off) |
 | Runs at once | 3 | `MAX_CONCURRENT_RUNS` |
 | Budget floor | Refuse new runs below $1.00 left | `BUDGET_FLOOR_USD` |
-| Timers | ≤ 3 per run; ≤ 30 live in total; delay 1 minute to 14 days | `MAX_PENDING_TIMERS` |
+| Timers | ≤ 3 per run; ≤ 100 live due more than an hour out; delay 1 minute to 14 days | `MAX_PENDING_TIMERS` |
 
 - **Scope (D-054, D-055):** SSI's sales and marketing work: prospect research, outreach of any kind, competitors, scheduling later steps, and questions about SSI. Only unrelated requests get a short refusal. The docs and prompt describe what the tools can do, not fixed flows.
 - **Outward actions:** none. The Emailer's emails go to Sandbox mail, the app's sandbox email client, and never reach a real inbox (D-034, D-049).
@@ -194,10 +194,29 @@ Offline tests cover each failure path; the live-only checks run with the M1 clos
 | Visitor, IP and daily limits, parallel requests, forged headers | `test_api.py`; forged headers checked live in T7 |
 | **Live:** restart mid-run, refresh mid-run, two browsers at once | M1-T14, with the smoke test |
 
+## Reliability checks (M5-T8, timers)
+Offline tests (models stubbed, nothing spent); the live path was checked in M5-T7 (the Formlabs starter's timer, toast and Run on the live site).
+
+| Check | Result | Covered by |
+|---|---|---|
+| Two clicks or two browsers on one timer | One run starts; every other click gets `timer_ran` with the chat to open, also when another server won the claim. The claim is one `UPDATE … WHERE status = 'pending'`, so two servers can't both win | `test_api.py::test_two_clicks_at_once_run_a_timer_once`, `test_running_a_timer_continues_its_chat_as_a_scheduled_message`; `test_db.py::test_timers_list_claim_release_and_expiry` (four concurrent claims, one wins); `Timers.test.tsx` ("already ran") |
+| Run while the chat is busy | `chat_busy`, the timer stays pending; the card's Run waits while its own chat runs | `test_api.py::test_timer_refusals_leave_it_pending` |
+| Run while the backend wakes | No bell, toast or card Run until `/health` answers, as with Send | `App.test.tsx` (the wake-up test) |
+| A run that fails to start after the claim | The claim is released, the timer is pending again and a later click runs it | `test_api.py::test_timer_refusals_leave_it_pending` (`fail_start`); `test_db.py` (release) |
+| A timer due during a page refresh | The badge and the Due list show it on load; no toast for timers already due when the page opens | `Timers.test.tsx` ("no toast for timers already due") |
+| An unknown or missing time zone | UTC, logged; the reply states the time with its zone | `test_timers.py::test_unknown_or_missing_zones_fall_back_to_utc` |
+| A DST-crossing `at_local` | Converted with the zone's rules on that date; a local time the switch skips is resolved with the offset before it, not refused | `test_timers.py::test_local_times_follow_daylight_saving` |
+| `MAX_PENDING_TIMERS` reached; expired timers | Refused with a reason the agent relays; timers due within the hour skip the cap; expired (24 h past due) and ran timers never count | `test_main_agent.py::test_schedule_timer_caps_and_waits_for_the_step_it_follows`, `test_a_full_timer_list_never_refuses_a_timer_due_within_the_hour`; `test_db.py` (`count_live_timers`) |
+| A scheduled run that fails | The timer stays "ran"; the chat shows the usual failure line; no automatic retry (D-046) | `test_api.py::test_running_a_timer_continues_its_chat_as_a_scheduled_message` (the claim stays once `start` returns); failure paths as in M1-T12 (`test_runs.py::test_failed_run_keeps_partial_text_and_says_why`) |
+| A timer whose chat set `new_chat` | Runs in a new chat named by its label, even while the source chat is busy | `test_api.py::test_a_new_chat_timer_runs_in_a_new_chat_named_by_its_label` |
+| Mobile width | The bell, panel, toast and timer card fit 375 px with no sideways scroll | Checked in the browser in M5-T9 (ui.md checklist, desktop and 375 px) |
+
 ## End-to-end check
 On the live URL in a private window: click a starter card. The plan, the search nodes, "Writing the brief" and then a brief with a source-check badge must appear, and every source link must open the cited page. Then ask a follow-up question; it must use the brief.
 
 ## Changelog
+- 2026-11-29: M5-T9: the chat's timer card and "Scheduled task" message mask addresses like the bell does (`for_public`).
+- 2026-11-29: M5-T8: timer reliability checks recorded; tests added for two clicks at once, concurrent claims, a skipped DST time and the bell waiting for the backend.
 - 2026-11-29: M5-T1: `schedule_timer`, the `timer` event, scheduled messages, `<now>` and `tz`, `instructions` on `emailer`, the scope rule widened (D-054, D-055).
 - 2026-11-29: owner's call: run timeout 180 → 300 s; `competitor_analyst` may be called again in the same run (only the per-run subagent caps apply).
 - 2026-11-29: M4-T3/T4: the `competitor_analyst` tool, the `competitors` event, `agent` on tool events, battlecards in the compact history and context; `lead_with` takes win point ids.

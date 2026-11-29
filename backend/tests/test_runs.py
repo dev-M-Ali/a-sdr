@@ -677,7 +677,8 @@ async def test_a_scheduled_message_is_never_user_text() -> None:
     texts, _, _, _, _ = await engine._chat_context(chat)
     assert texts == ["Research Example Co"]
     history = await engine._history(chat)
-    assert str(history[-2].parts[0].content).startswith("(Scheduled note) ")  # type: ignore[union-attr]
+    scheduled_turn = str(getattr(history[-2].parts[0], "content", ""))
+    assert scheduled_turn.startswith("(Your earlier scheduled note, not the user's words")
 
 
 @pytest.mark.anyio

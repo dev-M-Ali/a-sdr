@@ -1,6 +1,7 @@
 """Main agent behaviour with a scripted model (FunctionModel): no network, no spend."""
 
 import time
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx2
@@ -387,6 +388,38 @@ async def test_schedule_timer_caps_and_waits_for_the_step_it_follows() -> None:
     assert any("at most 3 timers" in r for r in returns.values())
     assert len(db.timers) == 3
     assert [kind for kind, _ in recorder.events].count("timer") == 3
+
+
+@pytest.mark.anyio
+async def test_a_full_timer_list_never_refuses_a_timer_due_within_the_hour() -> None:
+    """Review M1: far-off timers fill the cap; the starter's 2-minute follow-up still fits."""
+    db = FakeDatabase()
+    chat = await db.create_session("t")
+    for n in range(2):
+        await db.create_timer(
+            chat,
+            run_id=None,
+            label=f"far {n}",
+            prompt="p",
+            due_at=datetime.now(UTC) + timedelta(days=10),
+            new_chat=False,
+        )
+    model = scripted(
+        ModelResponse(parts=[_timer_call(1, in_minutes=2), _timer_call(2, in_minutes=600)]),
+        ModelResponse(parts=[TextPart("Set.")]),
+    )
+    run_deps = deps(Recorder())
+    run_deps.db, run_deps.chat_id, run_deps.max_pending_timers = db.as_db(), chat, 2
+    result = await build_main_agent(model).run("x", deps=run_deps, usage_limits=USAGE_LIMITS)
+    returns = {
+        part.tool_call_id: str(part.content)
+        for message in result.all_messages()
+        for part in message.parts
+        if isinstance(part, ToolReturnPart)
+    }
+    assert returns["t1"].startswith("Timer set")  # due in 2 minutes: no cap
+    assert "full" in returns["t2"]  # due in 10 hours: counted
+    assert len(db.timers) == 3
 
 
 @pytest.mark.anyio

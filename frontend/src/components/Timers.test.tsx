@@ -134,6 +134,30 @@ describe('timers (M5)', () => {
     expect(screen.queryByText(/Timer due/)).toBeNull()
   })
 
+  it('says so with a Retry when the timers list fails, instead of loading forever', async () => {
+    let fail = true
+    const ok = backend([timer({})]).fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        fail && url.endsWith('/api/timers')
+          ? json({ error_kind: 'unavailable', message: 'Try again.' }, 503)
+          : ok(url, init),
+      ),
+    )
+    renderApp()
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    fireEvent.click(screen.getByRole('button', { name: 'Timers' }))
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    expect(screen.getByText(/Couldn't load the timers/)).toBeTruthy()
+    fail = false
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+      await vi.advanceTimersByTimeAsync(10)
+    })
+    expect(screen.getByText('Follow-up to Formlabs')).toBeTruthy()
+  })
+
   it('shows no toast for timers already due when the page opens', async () => {
     vi.stubGlobal('fetch', backend([timer({})]).fetch)
     renderApp()
@@ -177,6 +201,7 @@ describe('timer events', () => {
     expect(relativeTime(new Date(NOW + 3 * 86_400_000).toISOString(), NOW)).toBe('in 3 days')
     expect(relativeTime(new Date(NOW + 2 * 60_000).toISOString(), NOW)).toBe('in 2 min')
     expect(relativeTime(new Date(NOW - 5 * 60_000).toISOString(), NOW)).toBe('5 min ago')
-    expect(relativeTime(new Date(NOW + 10_000).toISOString(), NOW)).toBe('now')
+    expect(relativeTime(new Date(NOW + 10_000).toISOString(), NOW)).toBe('in under a minute')
+    expect(relativeTime(new Date(NOW - 10_000).toISOString(), NOW)).toBe('just now')
   })
 })
