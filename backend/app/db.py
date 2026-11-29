@@ -156,11 +156,13 @@ class Database:
 
         def op(conn: psycopg.Connection[DictRow]) -> list[dict[str, Any]]:
             return conn.execute(
-                "(SELECT id, title, created_at, recorded_label FROM sessions"
-                "  WHERE recorded_label IS NOT NULL ORDER BY created_at)"
+                "SELECT * FROM ("
+                " (SELECT id, title, created_at, recorded_label FROM sessions"
+                "  WHERE recorded_label IS NOT NULL)"
                 " UNION ALL"
                 " (SELECT id, title, created_at, recorded_label FROM sessions"
-                "  WHERE recorded_label IS NULL ORDER BY created_at DESC LIMIT %s)",
+                "  WHERE recorded_label IS NULL ORDER BY created_at DESC LIMIT %s)"
+                ") listed ORDER BY recorded_label IS NULL, created_at DESC",
                 (limit,),
             ).fetchall()
 

@@ -45,9 +45,10 @@ export default function App({ EventSourceImpl }: Props = {}) {
   const { route, openChat, openOutbox } = useChatRoute()
   const chatId = route.page === 'chat' ? route.chatId : null
   const [chats, setChats] = useState<ChatSummary[] | null>(null)
+  const [chatsFailed, setChatsFailed] = useState(false)
   // The recorded run (D-057): the backend lists recorded chats first.
   const recordedChat = chats?.find((c) => c.recorded) ?? null
-  const openRecorded = chatId !== null && recordedChat?.id === chatId ? recordedChat : null
+  const openRecorded = chats?.find((c) => c.id === chatId && c.recorded) ?? null
   const chat = useChatStream(chatId, {
     EventSourceImpl,
     enabled: ready,
@@ -82,7 +83,9 @@ export default function App({ EventSourceImpl }: Props = {}) {
     let cancelled = false
     const load = () => {
       void listChats().then((result) => {
-        if (!cancelled && result.ok) setChats(result.data)
+        if (cancelled) return
+        if (result.ok) setChats(result.data)
+        setChatsFailed(!result.ok)
       })
     }
     load()
@@ -251,7 +254,11 @@ export default function App({ EventSourceImpl }: Props = {}) {
               timers={timerActions}
               errorKind={errorKind}
               recording={{
-                status: chats === null ? 'loading' : recordedChat ? 'ready' : 'none',
+                status: recordedChat
+                  ? 'ready'
+                  : chats === null && !chatsFailed
+                    ? 'loading'
+                    : 'none',
                 onWatch: () => recordedChat && select(recordedChat.id),
               }}
               recordedChat={

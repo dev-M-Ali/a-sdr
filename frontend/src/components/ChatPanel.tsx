@@ -278,28 +278,28 @@ export function ChatPanel({
         </div>
       ) : (
         <form className={styles.composer} onSubmit={onSubmit}>
-        <textarea
-          className={styles.input}
-          aria-label="Message A-SDR"
-          placeholder={
-            ready
-              ? 'e.g. "Research Acme Corp (acme.com) and email the right decision-maker"'
-              : 'Waiting for the agents to wake up…'
-          }
-          value={text}
-          maxLength={MAX_INPUT_CHARS}
-          rows={2}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={onKeyDown}
-        />
-        <div className={styles.composerRow}>
-          <span className={styles.counter}>
-            {text.length}/{MAX_INPUT_CHARS}
-          </span>
-          <button type="submit" className={styles.send} disabled={disabled || !text.trim()}>
-            Send
-          </button>
-        </div>
+          <textarea
+            className={styles.input}
+            aria-label="Message A-SDR"
+            placeholder={
+              ready
+                ? 'e.g. "Research Acme Corp (acme.com) and email the right decision-maker"'
+                : 'Waiting for the agents to wake up…'
+            }
+            value={text}
+            maxLength={MAX_INPUT_CHARS}
+            rows={2}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={onKeyDown}
+          />
+          <div className={styles.composerRow}>
+            <span className={styles.counter}>
+              {text.length}/{MAX_INPUT_CHARS}
+            </span>
+            <button type="submit" className={styles.send} disabled={disabled || !text.trim()}>
+              Send
+            </button>
+          </div>
         </form>
       )}
       <p className={styles.privacy}>

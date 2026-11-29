@@ -344,6 +344,9 @@ async def test_recorded_chats_list_first_refuse_busy_pins_and_unpin(test_url: st
     assert await db.session_recorded(uuid4()) is None
 
     assert await db.set_recorded(uuid4(), "x") == "not_found"
+    run = await db.create_run(recording, timeout_s=60)
+    assert await db.set_recorded(recording, "Demo") == "busy"  # a running run
+    assert await db.finish_run(run, status="done", usage={})
     timer = await db.create_timer(
         recording,
         run_id=None,

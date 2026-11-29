@@ -295,6 +295,54 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: 'Watch a recorded run instead' })).toBeNull()
   })
 
+  it('offers the recorded run under a live run that failed on budget, and opens it', async () => {
+    const other = '7c1d2e3f-aaaa-4bbb-8ccc-dddddddddddd'
+    vi.stubGlobal(
+      'fetch',
+      backend({ chats: [RECORDED], post: () => json({ chat_id: other, run_id: 'r1' }, 202) }),
+    )
+    renderApp()
+    await act(async () => {})
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message A-SDR' }), {
+      target: { value: 'Research Example Co' },
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    })
+    const source = FakeEventSource.instances.at(-1)!
+    await act(async () => {
+      source.emit({ id: 1, run_id: 'r1', type: 'user_message', text: 'Research Example Co' })
+      source.emit({
+        id: 2,
+        run_id: 'r1',
+        type: 'run_finished',
+        status: 'failed',
+        error_kind: 'budget',
+        message: "The demo's AI budget is used up.",
+      })
+    })
+    expect(screen.getByText("The demo's AI budget is used up.")).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Watch a recorded run instead' }))
+    })
+    expect(window.location.hash).toBe(`#/chat/${CHAT}`)
+  })
+
+  it('hides the recorded-run button when the chat list fails to load', async () => {
+    const base = backend()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        url.endsWith('/api/chats') && init?.method !== 'POST'
+          ? json({ error_kind: 'unavailable', message: 'Down.' }, 503)
+          : base(url, init),
+      ),
+    )
+    renderApp()
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: /Watch a recorded run/ })).toBeNull()
+  })
+
   it('toggles the chats sidebar', async () => {
     vi.stubGlobal('fetch', backend())
     renderApp()

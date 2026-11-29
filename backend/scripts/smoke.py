@@ -103,9 +103,9 @@ def replays_a_finished_run(url: str, timeout: float = 45) -> bool:
                 line = response.readline()
                 if not line:
                     return False
-                if line.startswith(b"data:") and b'"type": "run_finished"' in line:
+                if line.startswith(b"data:") and json.loads(line[5:]).get("type") == "run_finished":
                     return True
-    except urllib.error.URLError, TimeoutError, ConnectionError:
+    except urllib.error.URLError, TimeoutError, ConnectionError, ValueError:
         pass
     return False
 

@@ -63,7 +63,7 @@ About 5 runs, ≈ $0.25–0.30; with retakes ≤ $0.60. Turns 2–4 get one dry 
 6. Works at 375 px; keyboard reachable.
 
 ### Docs (T1)
-D-057 and the D-040 edit in decisions.md; ui.md (empty state, sidebar, recording view, fallback); main-agent.md's error table and status list (`409 recorded_chat`, its "Recorded runs (M6)" rows made real) and emailer.md's row; README Features (the recorded run, D-035); roadmap (tasks, NOW/NEXT, the M6 row, IMP-2 marked done: PR #18 merged); M9's clean-up line keeps recorded chats; CLAUDE.md repo layout names `pin_recorded`.
+D-057 and the D-040 edit in decisions.md; ui.md (empty state, sidebar, recording view, fallback); main-agent.md's error table and status list (`409 recorded_chat`, its "Recorded runs (M6)" rows made real) and emailer.md's row; README Features (the recorded run, D-035) in T5, once the recording is live; roadmap (tasks, NOW/NEXT, the M6 row, IMP-2 marked done: PR #18 merged); M9's clean-up line keeps recorded chats; CLAUDE.md repo layout names `pin_recorded`.
 
 ### Misc, done on this branch (owner's requests)
 - **IMP-3 (2026-11-29):** the working agent's glow is more dramatic: the `glow` token (theme.ts) is a dark ring, a strong inner glow and two widening blooms; the breathe is deeper and faster (opacity 0.35↔1, scale 1↔1.05, 1.8 s); the working card sits above its neighbours; the floor gutter is 30 px in both places (`.scroller` padding and `FLOOR_PADDING`) so the halo isn't clipped. Reduced motion keeps a steady glow. ui.md updated. Checked in the browser with a simulated working card (no budget).
@@ -85,7 +85,7 @@ D-057 and the D-040 edit in decisions.md; ui.md (empty state, sidebar, recording
 | M6-T2 | Backend: flag, list order, refusal, pin script, smoke check | backend/migrations/, backend/app/, backend/scripts/, backend/tests/ | Tests: recorded chats first and never pushed off; a message refused with `recorded_chat` before limits count; the script pins, unpins and refuses a busy chat. All backend gates pass |
 | M6-T3 | Frontend core (items 1–6 above) | frontend/ | Tests for each, including the graph sum, the timer "Ran", a refused admission and a failed `run_finished`; gates pass; browser check at desktop and 375 px |
 | M6-T4 | Ship (independent code review first; the owner opens the PR) | any | Smoke test passes on the live URL (the recording check skips) |
-| M6-T5 | Dry run, then record the scripted chat and pin it | live data | Every turn shows its chain (above), the follow-up in the same chat; replays fully on the live URL with the whole team on the graph, leads masked; `smoke.py --expect-recorded` passes; **the owner reads the outputs** ("output a salesperson would actually send") |
+| M6-T5 | Dry run, then record the scripted chat and pin it | live data | Every turn shows its chain (above), the follow-up in the same chat; replays fully on the live URL with the whole team on the graph, leads masked; `smoke.py --expect-recorded` passes; README Features and Status name the recorded run; **the owner reads the outputs** ("output a salesperson would actually send") |
 | M6-T6 | Reliability checks | any | Refresh during the replay; the replay while the backend wakes; a live run refused locally (`MAX_CONCURRENT_RUNS=0` → `busy`) shows the fallback and it opens; posting to the recording is refused; two visitors open it at once |
 | M6-T7 | Polish, close, owner's live sign-off | frontend/, docs/ | [Definition of done](../workflow.md#5-definition-of-done) |
 
