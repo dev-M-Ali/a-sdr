@@ -358,3 +358,40 @@ async def test_the_analyst_is_not_offered_without_web_search() -> None:
     deps.search = None
     await build_main_agent(responses(seen=seen)).run("hi", deps=deps)
     assert ANALYST_TOOL not in [tool.name for tool in seen[0].function_tools]
+
+
+# --- reliability checks (M4-T9) ---
+
+
+@pytest.mark.anyio
+async def test_the_daily_search_cap_reached_mid_analysis_keeps_what_was_found() -> None:
+    fake = FakeTavily(found(LISTICLE))
+
+    async def today() -> int:  # the day's searches so far: the cap is hit after the first
+        return len(fake.requests)
+
+    ctx = Ctx(search=make_search(fake, per_day=1, today=today))
+    model = script(search("retail software firms"), search("more firms"), battlecard(ENDAVA))
+    outcome = await CompetitorAnalyst(model, searches_per_run=4)(ctx, [], call_id="h1")
+    assert len(fake.requests) == 1  # the second search was refused without calling Tavily
+    assert outcome.status == "done"  # the battlecard rests on the first search's results
+    assert [c["name"] for c in ctx.of("competitors")[0]["competitors"]] == ["Endava"]
+
+
+@pytest.mark.anyio
+async def test_a_search_outage_in_the_analyst_ends_the_run_with_a_reply() -> None:
+    seen: list[AgentInfo] = []
+    deps = main_deps()
+    deps.brief = dict(BRIEF)
+
+    async def failing_analyst(ctx: MainDeps, rivals: list[str], *, call_id: str) -> HandoffResult:
+        ctx.search = None  # what the analyst does on SearchUnavailableError
+        return HandoffResult(status="failed", summary="No battlecard: web search is unavailable.")
+
+    deps.competitor_analyst = failing_analyst  # type: ignore[assignment]
+    result = await build_main_agent(responses([ToolCallPart(ANALYST_TOOL, {})], seen=seen)).run(
+        "Who competes with us for Gymshark?", deps=deps
+    )
+    assert result.output == "Done."  # the run ends with the main agent's reply
+    assert deps.brief == BRIEF  # the brief stays
+    assert "web_search" not in [tool.name for tool in seen[-1].function_tools]

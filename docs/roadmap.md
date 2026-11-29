@@ -2,8 +2,8 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M3 done 2026-11-29 (PRs #8 and #9, [plan](plans/2026-11-29-m3-lead-finder.md)): research → brief → Lead Finder (verified decision-maker, masked email) → Emailer → Sandbox mail in one message; reliability checks recorded, independent review fixed, smoke test passes, owner signed off. M3 dev spend $0.73 of the $1.00 cap the owner set (total $1.78 of the $5 dev cap). IMP-1 Sandbox mail done 2026-11-29 (PR #11; live, smoke test passes). M4 doing on branch `M4-competitor-analyst` (built in parallel, D-023; [2026-11-29-m4-competitor-analyst](plans/2026-11-29-m4-competitor-analyst.md)): T1–T8 done: evals 14–17 and the merged-code re-run pass; battlecard UI; independent review fixed; 4a merged (PR #13), smoke test passes, live starter card gives brief, battlecard, lead and an email opening on a win point. M4 dev spend about $0.87.
-**NEXT:** M4-T9 reliability checks, then T10 polish and T11 close. Carry-overs: delete test chats before submission (M9; keep the starter domains' `lead_cache` rows, D-050). Known minor: the reply after a brief sometimes runs 3 sentences.
+**NOW:** M3 done 2026-11-29 (PRs #8 and #9, [plan](plans/2026-11-29-m3-lead-finder.md)): research → brief → Lead Finder (verified decision-maker, masked email) → Emailer → Sandbox mail in one message; reliability checks recorded, independent review fixed, smoke test passes, owner signed off. M3 dev spend $0.73 of the $1.00 cap the owner set (total $1.78 of the $5 dev cap). IMP-1 Sandbox mail done 2026-11-29 (PR #11; live, smoke test passes). M4 doing on branch `M4-competitor-analyst` (built in parallel, D-023; [2026-11-29-m4-competitor-analyst](plans/2026-11-29-m4-competitor-analyst.md)): T1–T9 done (reliability checks recorded): evals 14–17 and the merged-code re-run pass; battlecard UI; independent review fixed; 4a merged (PR #13), smoke test passes, live starter card gives brief, battlecard, lead and an email opening on a win point. M4 dev spend about $0.87.
+**NEXT:** M4-T10 polish, then T11 close (final review, owner sign-off). Carry-overs: delete test chats before submission (M9; keep the starter domains' `lead_cache` rows, D-050). Known minor: the reply after a brief sometimes runs 3 sentences.
 **WAITING ON OWNER:** O-16 (organizer questions). Optional: confirm Hunter's credit count in its dashboard (≈10 used means 1 credit per lookup).
 
 Update these three lines whenever a task starts or finishes.
@@ -97,7 +97,7 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M4-T6 | Merge `origin/main` (after M3) | [Plan](plans/2026-11-29-m4-competitor-analyst.md#tasks) | T5, M3 on `main` | any | M4 | done |
 | M4-T7 | UI | [Plan](plans/2026-11-29-m4-competitor-analyst.md#ui-uimd-built-after-m3-is-merged-in) | T6 | frontend/ | M4 | done |
 | M4-T8 | Ship 4a | [Plan](plans/2026-11-29-m4-competitor-analyst.md#tasks) | T7 | any | M4 | done |
-| M4-T9 | Reliability checks | [Plan](plans/2026-11-29-m4-competitor-analyst.md#tasks) | T8 | any | M4 | todo |
+| M4-T9 | Reliability checks | [Plan](plans/2026-11-29-m4-competitor-analyst.md#tasks) | T8 | any | M4 | done |
 | M4-T10 | Polish | [Plan](plans/2026-11-29-m4-competitor-analyst.md#tasks) | T9 | frontend/, docs/, README.md, CLAUDE.md | M4 | todo |
 | M4-T11 | Close M4 | [Plan](plans/2026-11-29-m4-competitor-analyst.md#tasks) | T10 | any | M4 | todo |
 

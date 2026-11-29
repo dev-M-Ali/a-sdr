@@ -81,6 +81,17 @@ Runner: `uv run python -m evals.main_agent --cases 14,15,16,17` from `backend/` 
 
 **Caps (M4-T6):** a battlecard chain costs about $0.05–0.06, takes 35–42 s, and uses 4–5 searches and 8–9 requests in all. **Every agent in one run** (the Gymshark starter card, T7, local): brief, battlecard (3 rivals, 4 of 4 facts), Lead Finder (1 verified) and an email that opened on SSI's edge and named no rival: $0.10, about 80–90 s locally (each database call is a slow round trip from here), 12 requests in all (the main agent's own about 6, within `REQUEST_LIMIT` 12), 6 searches.
 
+## Reliability checks (M4-T9)
+Checked against the offline tests (Tavily and the models stubbed, nothing spent), as in M2-T8 and M3-T8; the live path was checked on the Gymshark starter card in M4-T7 and M4-T8.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Refresh mid-handoff | `competitors` is a public kind, replayed like every other event, none lost or doubled; the analyst's tool events carry `agent: competitor_analyst`, so the replay redraws its node and searches | `test_a_battlecard_reaches_the_next_turns_history_context_and_replay`, `test_stream_loses_nothing_published_during_the_replay`, `test_stream_sends_an_event_once_when_it_is_both_saved_and_live` (test_runs.py); the tag: `test_a_checked_battlecard_is_saved_as_a_competitors_event`; events.test.ts, GraphPanel.test.tsx |
+| Tavily failing mid-analysis | The handoff is `failed` ("web search is unavailable"), the main agent's search is withdrawn too, the brief stays, and the run ends with the main agent's reply | `test_a_search_outage_fails_the_handoff_and_stops_the_main_agents_searches`, `test_a_search_outage_in_the_analyst_ends_the_run_with_a_reply` (added in T9) |
+| Daily search cap reached mid-analysis | The next search is refused without calling Tavily ("today's search limit"); the analyst finishes from what it already found | `test_the_daily_search_cap_reached_mid_analysis_keeps_what_was_found` (added in T9), `test_daily_cap_says_so_without_searching` (test_web_search.py) |
+| Near the deadline | The analyst is withdrawn below 90 s left (the other tools below 60 s, and on the last request), so no late handoff starts; its requests end 15 s before the deadline. One still running at the deadline is cut by the run's timeout: the run ends as timed out with a notice, no crash (as the Lead Finder, D-046). Measured chains take 35–90 s of the 300 s | `test_the_analyst_is_withdrawn_below_90_seconds`, `test_tools_withdrawn_on_the_last_allowed_request` (test_main_agent.py), `test_run_timeout` (test_runs.py) |
+| A battlecard, then an email in a later message using a W id | The win point reaches the Emailer with its profile lines; a battlecard on another company is ignored; an email naming a rival goes back | `test_a_chosen_win_point_reaches_the_emailer_with_its_profile_lines`, `test_a_battlecard_on_another_company_is_ignored`, `test_an_email_naming_a_rival_goes_back` (test_emailer.py); live: eval case 17 (passed twice) |
+
 ## UI
 - **Graph:** a Competitor Analyst node beside the orchestrator; its searches hang off it.
 - **Chat:** a battlecard, "Likely competitors for this work": a block per rival (name, website, "named by you" or "found by search", facts with source chips), "How SSI wins" with "Based on SSI's public profile", the check badge and gaps.
@@ -96,6 +107,7 @@ Runner: `uv run python -m evals.main_agent --cases 14,15,16,17` from `backend/` 
 On the live URL in a private window: click the Gymshark starter card. The brief, then the Competitor Analyst node with its searches, then a battlecard whose source links open the cited pages, then an email that opens on a win point and names no rival.
 
 ## Changelog
+- 2026-11-29: reliability checks recorded (M4-T9).
 - 2026-11-29: M4-T8: merged (PR #13), smoke test passes; live Gymshark card: brief, battlecard (Deloitte, Zitec, Vaimo; 4 of 4 facts), lead, and an email opening on Smart Pods that names no rival.
 - 2026-11-29: M4-T8 independent review fixes: name matching (multi-word names, capitalised single word; SSI only by its name; user-named rivals by their first identifying word, deduped); searches capped per run across calls; the check splits removed facts from dropped rivals and win points.
 - 2026-11-29: M4-T7: battlecard card and graph node; the Gymshark starter card runs the full chain; gaps are limited to rivals and win points (a live run listed "no email was drafted" while the Emailer was still to run).
