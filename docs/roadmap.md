@@ -3,7 +3,7 @@
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
 **NOW:** M3 done 2026-11-29 (PRs #8 and #9, [plan](plans/2026-11-29-m3-lead-finder.md)): research → brief → Lead Finder (verified decision-maker, masked email) → Emailer → Sandbox mail in one message; reliability checks recorded, independent review fixed, smoke test passes, owner signed off. M3 dev spend $0.73 of the $1.00 cap the owner set (total $1.78 of the $5 dev cap). IMP-1 Sandbox mail done 2026-11-29 (PR #11; live, smoke test passes). M4 merged to `main` (PRs #13 and #14; built in parallel, D-023; [2026-11-29-m4-competitor-analyst](plans/2026-11-29-m4-competitor-analyst.md)): T1–T10 done (reliability checks recorded, polish): evals 14–17 and the merged-code re-run pass; battlecard UI; independent review fixed; 4a merged (PR #13), smoke test passes, live starter card gives brief, battlecard, lead and an email opening on a win point. M4 dev spend about $0.87, past the plan's $0.50 target: the owner asked for the merged-code eval re-run ($0.22) after seeing it would pass the target; the two full-chain runs (local T7, live T8) were $0.10 each. Key total about $2.80 of $25 (the last reading, $22.30 left, came before the live run), within the $5 dev cap.
-**NEXT:** M5 (Timers, D-054) plan approved 2026-11-29 ([plan](plans/2026-11-29-m5-timers.md)); building 5a on branch `M5-timers` (T1 first). M4-T11 close: smoke test and owner sign-off left. Carry-overs: delete test chats before submission (M9; keep the starter domains' `lead_cache` rows, D-050). Known minor: the reply after a brief sometimes runs 3 sentences.
+**NEXT:** IMP-2 agent graph (metallic five-slot star, tool chips, zoom; [plan](plans/2026-11-29-imp2-agent-graph.md)) built on branch `Improvement-1-agent-graph`, merging after M5 (O-41). M5 (Timers, D-054) plan approved 2026-11-29 ([plan](plans/2026-11-29-m5-timers.md)); building 5a on branch `M5-timers` (T1 first). M4-T11 close: smoke test and owner sign-off left. Carry-overs: delete test chats before submission (M9, including IMP-2's live check chat; keep the starter domains' `lead_cache` rows, D-050). Known minor: the reply after a brief sometimes runs 3 sentences.
 **WAITING ON OWNER:** O-40 (searches per day, deferred), M4 sign-off on the live app; O-16 (organizer questions). Optional: confirm Hunter's credit count in its dashboard (≈10 used means 1 credit per lookup).
 
 Update these three lines whenever a task starts or finishes.
@@ -45,6 +45,8 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-22 | Make the GitHub repo public, right before submitting; check it opens in a private window | action | M9 | todo | D-028 |
 | O-23 | Optional: a git `pre-push` hook that runs the secret scan, so "before every push" (D-029) doesn't rely on memory. It is persistent config, so the owner decides and installs it; Claude can write the hook file | decision | nothing | todo | Suggested by the M0 code review |
 | O-40 | Searches per day for the merged app: a run using every agent can reach 11 searches (main 4, Lead Finder 3, Competitor Analyst 4), so 15 runs need ~165 against `SEARCHES_PER_DAY` 120. Options: another Tavily key and ~300; `RUNS_PER_DAY` ~10–15; or accept refused late searches ("not found", never a crash) | decision | nothing hard (refused searches degrade) | todo | Deferred by the owner (2026-11-29); `SEARCHES_PER_DAY` stays 120 meanwhile. [M4 plan](plans/2026-11-29-m4-competitor-analyst.md#owner-actions) |
+| O-41 | Merge order: M5 first; then IMP-2 (branch `Improvement-1-agent-graph`, cut from `M5-timers`) merges `origin/main` into itself and opens its PR; M9 after both (workflow §6) | decision | IMP-2 PR | todo | Proposed in the [IMP-2 plan](plans/2026-11-29-imp2-agent-graph.md) |
+| O-42 | Copy `.env.local` into the IMP-2 worktree (`.claude/worktrees/improvement-1-agent-graph/`, its root), for one live cheap run that shows the graph's working state. Claude never handles the values | action | IMP2-T4 live check | todo | A replay can't show "working" (a finished run marks working calls failed) |
 
 ## Milestones
 
@@ -84,6 +86,7 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M3-T9 | Polish | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T8 | frontend/, docs/, README.md, CLAUDE.md | M3 | done |
 | M3-T10 | Close M3 | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T9 | any | M3 | done |
 | IMP-1 | Sandbox mail: the agents send to a sandbox email client (copy, prompts, eval check, rules edited in place) | [Plan](plans/2026-11-29-improvement-sandbox-mail.md) | owner approval | frontend/, backend/app/, backend/evals/, docs/, README.md | Improvement-sandbox-mail | done |
+| IMP-2 | Agent graph as a metallic five-slot star (artboard F): tool chips with counters and details, Timers node, zoom buttons; frontend only. Merges after M5 (O-41) | [Plan](plans/2026-11-29-imp2-agent-graph.md) | owner approval | frontend/, docs/ | Improvement-1-agent-graph | doing |
 
 ### M4 tasks (in parallel with M3, D-023)
 
