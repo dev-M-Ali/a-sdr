@@ -19,7 +19,10 @@ Listed as each one ships (plan: [roadmap](docs/roadmap.md#milestones)).
   A-SDR plans the research, searches the web and writes a prospect brief: what the company does,
   recent signals, its fit with SSI's services and an opening line for a salesperson. Code checks
   every quote against the search result it cites, removes what it can't find, and shows the
-  count on the brief ("Source check: 6 of 6 facts verified").
+  count on the brief ("Source check: 6 of 6 facts verified"). In a follow-up, when you need
+  something the brief lacks (the company's website before outreach, or a figure such as
+  revenue), A-SDR searches for it and adds it to the brief, checked the same way; the updated
+  card marks what is new.
 - **Cold emails from the brief, by a second agent:** the main agent hands the brief and the
   contact (a lead the Lead Finder verified, or an address you give) to the Emailer, a subagent
   that writes a short, specific first email from the checked facts only. Code checks every draft (length, no links or placeholders, no hype, every

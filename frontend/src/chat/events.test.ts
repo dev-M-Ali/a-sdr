@@ -66,6 +66,28 @@ describe('chatReducer', () => {
     })
   })
 
+  it('adds an updated brief as a new card that says it was updated', () => {
+    const brief = {
+      company: 'Acme',
+      website: 'acme.example',
+      about: [],
+      signals: [],
+      fit: { explanation: 'x', based_on: [], verdict: 'possible' as const, ssi_services: [] },
+      angle: '',
+      gaps: [],
+    }
+    const check = { verified: 0, total: 0, removed: [] }
+    const state = apply([
+      ...textRun,
+      { id: 5, run_id: run, type: 'brief', brief, check },
+      { id: 6, run_id: run, type: 'brief', brief, check, updated: true },
+    ])
+    expect(state.items.slice(-2)).toEqual([
+      { kind: 'brief', id: 5, brief, check },
+      { kind: 'brief', id: 6, brief, check, updated: true },
+    ])
+  })
+
   it('adds a battlecard from a competitors event, without the named list', () => {
     const fact = {
       id: 'C1',

@@ -22,7 +22,7 @@ from pydantic_ai.output import ToolOutput
 from pydantic_ai.usage import RunUsage, UsageLimits
 
 from app.agents.handoff import Emit, HandoffResult, Handoffs, StopGuard, hand_off
-from app.checks.sources import has_words, public_source, quote_in_source
+from app.checks.sources import has_words, names_company, public_source, quote_in_source
 from app.tools.leads import Leads, LeadsCapReachedError, LeadsUnavailableError, clean_domain
 from app.tools.web_search import (
     SearchUnavailableError,
@@ -257,15 +257,6 @@ def build_lead_finder_agent(model: Model) -> Agent[FinderDeps, Verified | NoneVe
     return agent
 
 
-def _names_company(domain: str, company: str) -> bool:
-    """Whether the domain's first label goes with the company's name (formlabs.com for
-    Formlabs, flyzipline.com for Zipline), so "Node.js" or another company's site never is."""
-    label = domain.split(".")[0].replace("-", "")
-    words = [w for w in re.findall(r"[a-z0-9]+", company.lower()) if len(w) >= 3]
-    compact = "".join(re.findall(r"[a-z0-9]+", company.lower()))
-    return bool(label) and (label in compact or any(word in label for word in words))
-
-
 def find_domain(brief: dict[str, Any], user_texts: list[str]) -> str | None:
     """The brief's website, else a domain in the user's latest message that goes with the
     brief's company (the starter cards include one)."""
@@ -275,7 +266,7 @@ def find_domain(brief: dict[str, Any], user_texts: list[str]) -> str | None:
     company = str(brief.get("company") or "")
     latest = user_texts[-1] if user_texts else ""
     for match in reversed(_DOMAIN_IN_TEXT.findall(latest)):
-        if (domain := clean_domain(match)) and _names_company(domain, company):
+        if (domain := clean_domain(match)) and names_company(domain, company):
             return domain
     return None
 
@@ -304,7 +295,7 @@ class LeadFinder:
             missing = HandoffResult(
                 status="needs_input",
                 summary=f"No lookup: {company}'s website isn't known.",
-                gaps=[f"{company}'s website domain, from the user"],
+                gaps=[f"{company}'s website domain: not known, so ask the user"],
             )
         elif verdict not in QUALIFIED_FITS:  # D-051: no credit spent on a weak fit
             missing = HandoffResult(
