@@ -5,7 +5,7 @@ writes personalized cold emails, creates social posts, analyses competitors and 
 and shows every agent's steps as it works. Built for SSI's Agent-A-Thon 2026.
 
 > **Status:** in development. The main agent, live web search, the Lead Finder, the Competitor Analyst, the Emailer
-> (which sends to Sandbox mail) and timers are live; the other agents are being added one at a time. The full
+> (which sends to Sandbox mail), timers and a recorded demo run are live; the other agents are being added one at a time. The full
 > README, with the architecture diagram, comes with the final submission.
 
 ## Features
@@ -50,6 +50,12 @@ Listed as each one ships (plan: [roadmap](docs/roadmap.md#milestones)).
   clicks Run, once, under the usual limits.
 - **Emails beyond the first touch:** the Emailer writes any sales email the main agent asks for
   (a follow-up or a meeting request, for example), with the same code checks.
+- **A recorded run, one click away:** "Watch a recorded run", right below the starter cards,
+  opens a real multi-turn chat (research, a battlecard, the decision-maker, an email, follow-up
+  questions and a follow-up email on a timer) that replays instantly without spending budget,
+  with every turn's work summed on the graph. It is pinned on top of the chat list, read-only,
+  and offered whenever a live run is refused or fails on our side (budget, daily caps, a busy
+  gateway).
 - **Safe with web content:** search results reach the agent framed as untrusted text; planted
   instructions are ignored, and the page carrying them isn't cited (one of the live evals in
   `backend/evals/`).
