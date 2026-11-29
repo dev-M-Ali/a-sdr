@@ -380,7 +380,7 @@ class Database:
                 " WHERE h.run_id IN ("
                 "   SELECT id FROM runs WHERE session_id = %s AND status = 'done'"
                 "   ORDER BY created_at DESC LIMIT %s)"
-                " AND h.kind IN ('user_message', 'message', 'brief', 'email')"
+                " AND h.kind IN ('user_message', 'message', 'brief', 'leads', 'email')"
                 " ORDER BY h.id",
                 (session_id, turns),
             ).fetchall()

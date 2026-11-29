@@ -63,6 +63,7 @@ PUBLIC_KINDS: Final = frozenset(
         "handoff_started",
         "handoff_finished",
         "email",
+        "leads",
         "run_finished",
     }
 )
@@ -257,6 +258,12 @@ class RunEngine:
                 answer.append(data["text"])
             elif kind == "brief":
                 answer.append(brief_as_text(data["brief"]))
+            elif kind == "leads":
+                found = "; ".join(
+                    f"{c['name']}, {c['position']} ({c['id']}, {c['email']})"
+                    for c in data["contacts"]
+                )
+                answer.append(f"(The Lead Finder verified on the web: {found})")
             elif kind == "email":
                 email = data["email"]
                 answer.append(
@@ -266,16 +273,22 @@ class RunEngine:
         close_answer()
         return messages
 
-    async def _chat_context(self, chat_id: UUID) -> tuple[list[str], dict[str, Any] | None]:
-        """This chat's user messages (for the Emailer's address check) and its latest brief."""
+    async def _chat_context(
+        self, chat_id: UUID
+    ) -> tuple[list[str], dict[str, Any] | None, list[dict[str, Any]] | None]:
+        """This chat's user messages (for the Emailer's address check), its latest brief and
+        its latest verified leads (for `emailer(lead_id=…)` in a later turn)."""
         texts: list[str] = []
         brief: dict[str, Any] | None = None
+        leads: list[dict[str, Any]] | None = None
         for row in await self.db.read_events(chat_id):
             if row["kind"] == "user_message":
                 texts.append(row["data"]["text"])
             elif row["kind"] == "brief":
                 brief = row["data"]["brief"]
-        return texts, brief
+            elif row["kind"] == "leads":
+                leads = row["data"]["contacts"]
+        return texts, brief, leads
 
     def _stream_handler(
         self, chat_id: UUID, run_id: UUID, streamed: list[str]
@@ -323,7 +336,7 @@ class RunEngine:
         try:
             await self.save(chat_id, run_id, "run_started", {})
             history = await self._history(chat_id)
-            deps.user_texts, deps.brief = await self._chat_context(chat_id)
+            deps.user_texts, deps.brief, deps.leads = await self._chat_context(chat_id)
             async with asyncio.timeout(timeout):
                 result = await agent.run(
                     text,

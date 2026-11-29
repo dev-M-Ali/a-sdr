@@ -47,6 +47,7 @@ class Ctx:
         default_factory=lambda: ["Research Acme and email their rep, Sam Taylor (sam@example.com)"]
     )
     handoffs: Handoffs = field(default_factory=lambda: Handoffs(max_calls=6, max_gap_rounds=2))
+    leads: list[dict[str, Any]] | None = None
     events: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
 
     async def emit(self, kind: str, data: dict[str, Any]) -> dict[str, Any]:
@@ -217,3 +218,34 @@ async def test_a_failure_becomes_a_failed_handoff_but_a_budget_error_ends_the_ru
     with pytest.raises(ModelHTTPError):
         await Emailer(drafts(budget))(ctx, JOB, call_id="c1")
     assert ctx.kinds() == ["handoff_started", "handoff_finished"]
+
+
+LEAD = {
+    "id": "L1",
+    "name": "Jane Doe",
+    "first_name": "Jane",
+    "position": "Chief Technology Officer",
+    "email": "j•••@acme.example",
+}
+
+
+@pytest.mark.anyio
+async def test_a_verified_lead_is_written_to_with_the_address_code_holds() -> None:
+    ctx = Ctx(user_texts=["Research Acme and email the right decision-maker"], leads=[LEAD])
+    seen: list[str] = []
+    job = EmailJob(lead_id="l1", lead_with=["G1"])
+    result = await Emailer(drafts({**GOOD, "body": BODY.replace("Sam", "Jane")}, seen=seen))(
+        ctx, job, call_id="c1"
+    )
+    assert result.status == "done"
+    email = ctx.events[1][1]["email"]
+    assert email["to_email"] == LEAD["email"] and email["to_name"] == "Jane Doe"
+    assert '"greeting": "Hi Jane,"' in seen[0] and "Chief Technology Officer" in seen[0]
+
+
+@pytest.mark.anyio
+async def test_an_unknown_lead_id_is_refused_without_a_model_call() -> None:
+    ctx = Ctx(leads=[LEAD])
+    result = await Emailer(drafts())(ctx, EmailJob(lead_id="L7"), call_id="c1")
+    assert result.status == "needs_input" and "L7" in result.summary
+    assert "email" not in ctx.kinds()

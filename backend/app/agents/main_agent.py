@@ -39,7 +39,7 @@ INSTRUCTIONS: Final = f"{PROMPT.strip()}\n\n<ssi_profile>\n{SSI_PROFILE.strip()}
 BRIEF_TOOL: Final = "save_brief"
 EMAILER_TOOL: Final = "emailer"
 LEAD_FINDER_TOOL: Final = "lead_finder"
-REQUEST_LIMIT: Final = 10
+REQUEST_LIMIT: Final = 12
 USAGE_LIMITS: Final = UsageLimits(request_limit=REQUEST_LIMIT, total_tokens_limit=150_000)
 MAX_TOKENS: Final = 12_000
 WITHDRAW_TOOLS_BELOW_S: Final = 60.0
@@ -168,21 +168,24 @@ async def save_brief(ctx: RunContext[MainDeps], brief: ProspectBrief) -> str:
 
 async def emailer(
     ctx: RunContext[MainDeps],
-    to_email: str,
+    lead_id: str | None = None,
+    to_email: str | None = None,
     to_name: str | None = None,
     lead_with: list[str] | None = None,
 ) -> str:
     """Hand the cold email to the Emailer, who writes it from this chat's latest brief.
 
-    Use it when the user asks you to email the prospect and has given the recipient's address
-    in this chat. Call it after save_brief has returned (or when the chat already has a brief).
-    Code checks the draft and saves the email to the app's outbox; nothing is sent. The user
-    sees the email, so don't repeat it. If the result says something is missing, ask the user
-    for it or fix it, then call again.
+    Give either lead_id (a lead the Lead Finder verified in this chat) or to_email (an address
+    the user gave in this chat), not both. Call it after save_brief has returned (or when the
+    chat already has a brief), and after lead_finder has returned when you use a lead. Code
+    checks the draft and saves the email to the app's outbox; nothing is sent. The user sees
+    the email, so don't repeat it. If the result says something is missing, ask the user for
+    it or fix it, then call again.
 
     Args:
+        lead_id: The lead's id from lead_finder's result, such as L1.
         to_email: The recipient's address exactly as the user wrote it.
-        to_name: The recipient's name, only if the user wrote it.
+        to_name: The recipient's name, only if the user wrote it (not needed with lead_id).
         lead_with: The brief's fact or signal ids (F1, G2...) the email should open with.
     """
     deps = ctx.deps
@@ -203,7 +206,7 @@ async def emailer(
         return (
             "Not handed off: wait for lead_finder's result, then call emailer with the lead's id."
         )
-    job = EmailJob(to_email=to_email, to_name=to_name, lead_with=lead_with or [])
+    job = EmailJob(to_email=to_email, to_name=to_name, lead_with=lead_with or [], lead_id=lead_id)
     result = await deps.emailer(deps, job, call_id=ctx.tool_call_id or EMAILER_TOOL)
     return result.for_model()
 

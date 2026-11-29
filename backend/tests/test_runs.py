@@ -18,7 +18,7 @@ from app.agents.main_agent import BRIEF_TOOL, build_main_agent
 from app.config import Settings
 from app.db import DatabaseUnavailableError
 from app.run_errors import friendly
-from app.runs import RunEngine
+from app.runs import PUBLIC_KINDS, RunEngine
 from app.tools.web_search import WebSearch
 from tests.fake_db import FakeDatabase
 from tests.fake_tavily import FakeTavily, found, make_search, result
@@ -517,3 +517,32 @@ async def test_a_follow_up_email_uses_the_chats_earlier_brief() -> None:
 
     assert len(saved(db, "email")) == 1
     assert saved(db, "email")[0]["email"]["to_name"] is None  # no name was given
+
+
+@pytest.mark.anyio
+async def test_leads_reach_the_next_turns_history_and_the_emailers_context() -> None:
+    engine, db = make_engine(streamed_model(["ok"]))
+    chat = await db.create_session("leads")
+    run = await db.create_run(chat, timeout_s=60)
+    contact = {
+        "id": "L1",
+        "name": "Jane Doe",
+        "position": "CTO",
+        "email": "j•••@formlabs.com",
+    }
+    await db.append_event(chat, run_id=run, agent="main", kind="user_message", data={"text": "x"})
+    await db.append_event(
+        chat,
+        run_id=run,
+        agent="main",
+        kind="leads",
+        data={"company": "Formlabs", "domain": "formlabs.com", "contacts": [contact]},
+    )
+    await db.finish_run(run, status="done", usage={})
+
+    history = await engine._history(chat)
+    answer = str(history[1].parts[0].content)  # type: ignore[union-attr]
+    assert "Lead Finder verified" in answer and "Jane Doe, CTO (L1" in answer
+    _, _, leads = await engine._chat_context(chat)
+    assert leads == [contact]
+    assert "leads" in PUBLIC_KINDS  # so a refresh replays the leads card

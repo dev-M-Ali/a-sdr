@@ -222,9 +222,9 @@ async def test_tools_withdrawn_on_the_last_allowed_request() -> None:
     plan = ModelResponse(
         parts=[ToolCallPart("plan_update", {"steps": [{"title": "x", "status": "doing"}]})]
     )
-    model = scripted(*([plan] * 9), ModelResponse(parts=[TextPart("done")]), seen=seen)
+    model = scripted(*([plan] * 11), ModelResponse(parts=[TextPart("done")]), seen=seen)
     await build_main_agent(model).run("hi", deps=deps(Recorder()), usage_limits=USAGE_LIMITS)
-    assert [bool(info.function_tools) for info in seen] == [True] * 9 + [False]
+    assert [bool(info.function_tools) for info in seen] == [True] * 11 + [False]
 
 
 @pytest.mark.anyio
