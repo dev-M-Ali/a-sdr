@@ -4,9 +4,9 @@ A multi-agent AI web app that does a company's outbound sales and marketing work
 writes personalized cold emails, creates social posts, analyses competitors and plans campaigns,
 and shows every agent's steps as it works. Built for SSI's Agent-A-Thon 2026.
 
-> **Status:** in development. The main agent, live web search and the Emailer with its in-app
-> outbox are live; the other agents are being added one at a time. The full README, with the
-> architecture diagram, comes with the final submission.
+> **Status:** in development. The main agent, live web search, the Lead Finder and the Emailer
+> with its in-app outbox are live; the other agents are being added one at a time. The full
+> README, with the architecture diagram, comes with the final submission.
 
 ## Features
 
@@ -20,12 +20,18 @@ Listed as each one ships (plan: [roadmap](docs/roadmap.md#milestones)).
   recent signals, its fit with SSI's services and an opening line for a salesperson. Code checks
   every quote against the search result it cites, removes what it can't find, and shows the
   count on the brief ("Source check: 6 of 6 facts verified").
-- **Cold emails from the brief, by a second agent:** add the rep's email address and the main
-  agent hands the brief to the Emailer, a subagent that writes a short, specific first email from
-  the checked facts only. Code checks every draft (length, no links or placeholders, no hype, every
+- **Cold emails from the brief, by a second agent:** the main agent hands the brief and the
+  contact (a lead the Lead Finder verified, or an address you give) to the Emailer, a subagent
+  that writes a short, specific first email from the checked facts only. Code checks every draft (length, no links or placeholders, no hype, every
   number backed by a cited fact) and sends a failing one back for a fix. The handoff shows on the
   "Agents at work" graph, the email appears in the chat, and every email is listed on the Outbox
   page. Emails stay in the app and are never sent.
+- **The right person to write to, found and checked:** when the brief rates the company a fit,
+  the main agent hands it to the Lead Finder, a third agent that asks Hunter.io for the company's
+  decision-makers, checks each one's role on the web and moves to the next when the web doesn't
+  confirm it. Code accepts a contact only with a quote naming them from a page about the company.
+  A leads card shows the person, the source and a masked address, and the Emailer then writes to
+  them. A weak fit spends no lookup; without a verified contact, A-SDR asks for an address.
 - **Safe with web content:** search results reach the agent framed as untrusted text; planted
   instructions are ignored, and the page carrying them isn't cited (one of the live evals in
   `backend/evals/`).

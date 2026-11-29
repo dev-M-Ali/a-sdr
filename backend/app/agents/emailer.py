@@ -176,8 +176,9 @@ class Emailer:
             wanted = job.lead_id.strip().upper()
             lead = next((item for item in ctx.leads or [] if item.get("id") == wanted), None)
         if lead is not None:
-            # A verified lead: name, position and address (masked unless SHOW_FULL_EMAILS)
-            # come from Hunter through code, never from the main agent (D-052).
+            # A verified lead: name, position and true address (masked in every response
+            # unless SHOW_FULL_EMAILS) come from Hunter through code, never from the main
+            # agent (D-052).
             address, name, position = lead["email"], lead["name"], lead.get("position")
         else:
             address = (job.to_email or "").strip().lower()

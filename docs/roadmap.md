@@ -2,9 +2,9 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M3 doing ([2026-11-29-m3-lead-finder](plans/2026-11-29-m3-lead-finder.md)): T1–T6 done; evals 10–13 pass with the owner's `LEAD_DEPARTMENTS` filter (Zipline card dropped: Hunter has no contacts); `RUNS_PER_DAY` 25 → 15 (a lead run costs $0.07–0.095). T7 (ship 3a) under way.
-**NEXT:** T7: independent code review, the owner opens the PR, merge, live check; then T8–T10. Carry-overs: delete test chats before submission (M9; keep the starter domains' `lead_cache` rows, D-050). Known minor: the reply after a brief sometimes runs 3 sentences.
-**WAITING ON OWNER:** O-12 (`HUNTER_API_KEY` in Render before the merge), O-27 (open the M3 PR), O-16 (organizer questions).
+**NOW:** M3 3a shipped 2026-11-29 (PR #8, [plan](plans/2026-11-29-m3-lead-finder.md)): code review fixed, smoke test passes, live starter card gives brief → verified decision-maker (masked email) → email in the outbox. M3 dev spend $0.73 of the $1.00 cap the owner set (total $1.78 of the $5 dev cap).
+**NEXT:** M3-T10 close (independent code review of the final diff, merge, smoke test, owner sign-off). T8 reliability checks and T9 polish done. Carry-overs: delete test chats before submission (M9; keep the starter domains' `lead_cache` rows, D-050). Known minor: the reply after a brief sometimes runs 3 sentences.
+**WAITING ON OWNER:** O-27 (open the M3-T10 PR), O-16 (organizer questions). Optional: confirm Hunter's credit count in its dashboard (≈10 used means 1 credit per lookup).
 
 Update these three lines whenever a task starts or finishes.
 
@@ -32,7 +32,7 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-29 | Give a visitor their run back when it fails on our side? Proposed: yes for the per-browser and per-IP counts when the kind is `busy`, `rate_limit`, `unavailable`, `interrupted` or `search_unavailable`; no for `timeout`, `max_tokens` and `refusal`; the daily cap for everyone keeps counting every run, so the budget stays protected | decision | M1-T12 (a small change if yes) | done | Owner 2026-11-28: the easiest option, so no refunds and no code (D-046) |
 | O-30 | Searches for judging: keep `SEARCHES_PER_DAY` 30 (so `RUNS_PER_DAY` 15), or set 60 and 30 for December? | decision | before judging (env vars in Render, or new defaults) | done | Owner 2026-11-28: `SEARCHES_PER_DAY` 120 (more Tavily accounts are available), so `RUNS_PER_DAY` 30 (the LLM figure). Every limit is an env var, tunable in Render without a code change ([budget math](agents/main-agent.md#evals)) |
 | O-14 | Web-search provider: **Tavily** (D-043). Create the account, put `TAVILY_API_KEY` in `.env.local`, and in Render **when slice 1b ships** | action | M1 slice 1b | done | Done 2026-11-28: the key is in `.env.local` and Render (`/health` reports `search: configured`). Comparison: [M1 plan](plans/2026-11-28-m1-main-agent.md) |
-| O-12 | Lead data source: **Hunter.io** (D-050). Put `HUNTER_API_KEY` in `.env.local`, and in Render before M3-T7 | action | M3-T2 live check; M3-T7 | todo | Provider decided 2026-11-29 ([M3 plan](plans/2026-11-29-m3-lead-finder.md)); the key is the remaining action |
+| O-12 | Lead data source: **Hunter.io** (D-050). Put `HUNTER_API_KEY` in `.env.local`, and in Render before M3-T7 | action | M3-T2 live check; M3-T7 | done | Provider decided 2026-11-29 ([M3 plan](plans/2026-11-29-m3-lead-finder.md)); done 2026-11-29: key in `.env.local` and Render |
 | O-25 | Who M2's emails go to, and the outbox's personal-data notice | decision | M2 plan | done | For M2, the user types the rep's address in the chat; any address is accepted; notices on the composer and outbox ([M2 plan](plans/2026-11-29-m2-emailer.md#emailer-docsagentsemailermd)). M3's Lead Finder replaces it |
 | O-13 | Dummy sender email account and the judges' address | action | nothing | dropped | No email leaves the app (D-034) |
 | O-15 | Image approach for social posts | decision | M6 | todo | [OQ-4](decisions.md#open-questions) |
@@ -78,9 +78,9 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M3-T4 | Emailer + main agent edits | [Plan](plans/2026-11-29-m3-lead-finder.md#emailer-change-emailermd) | T3 | backend/app/agents/, backend/app/runs.py, backend/app/db.py | M3 | done |
 | M3-T5 | UI | [Plan](plans/2026-11-29-m3-lead-finder.md#ui-uimd) | T4 | frontend/ | M3 | done |
 | M3-T6 | Evals + cost | [Plan](plans/2026-11-29-m3-lead-finder.md#testing-and-evals) | T5 | backend/evals/, docs/agents/ | M3 | done |
-| M3-T7 | Ship 3a | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T6 | any | M3 | doing |
-| M3-T8 | Reliability checks | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T7 | any | M3 | todo |
-| M3-T9 | Polish | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T8 | frontend/, docs/, README.md, CLAUDE.md | M3 | todo |
+| M3-T7 | Ship 3a | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T6 | any | M3 | done |
+| M3-T8 | Reliability checks | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T7 | any | M3 | done |
+| M3-T9 | Polish | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T8 | frontend/, docs/, README.md, CLAUDE.md | M3 | done |
 | M3-T10 | Close M3 | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T9 | any | M3 | todo |
 
 **Planning steps** (like writing a milestone plan) have no task row and need no claim. **Claiming a task:** set it to `doing` with your session name (the session's title) and commit it. One session at a time (D-023), so the roadmap is edited on the working branch. Details: [workflow.md §6](workflow.md#6-parallel-sessions).
