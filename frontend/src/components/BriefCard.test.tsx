@@ -56,6 +56,22 @@ describe('BriefCard', () => {
     ).toBeTruthy()
   })
 
+  it('marks an updated brief and the items its update added', () => {
+    const added = { ...brief.about[0], id: 'F2', text: 'Revenue was 80 million euros.', new: true }
+    const { container } = render(
+      <BriefCard brief={{ ...brief, about: [...brief.about, added] }} check={check} updated />,
+    )
+    expect(screen.getByText('Updated')).toBeTruthy()
+    expect(screen.getAllByText('New')).toHaveLength(1)
+    expect(container.querySelector('li')?.textContent).not.toContain('New') // F1 was there before
+  })
+
+  it('shows no update marks on a freshly researched brief', () => {
+    render(<BriefCard brief={brief} check={check} />)
+    expect(screen.queryByText('Updated')).toBeNull()
+    expect(screen.queryByText('New')).toBeNull()
+  })
+
   it('links only web sources, opening them safely in a new tab', () => {
     render(<BriefCard brief={brief} check={check} />)
     const links = screen.getAllByRole('link')

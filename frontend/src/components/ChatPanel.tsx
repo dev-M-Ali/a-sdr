@@ -158,7 +158,14 @@ export function ChatPanel({
                     </p>
                   )
                 case 'brief':
-                  return <BriefCard key={item.id} brief={item.brief} check={item.check} />
+                  return (
+                    <BriefCard
+                      key={item.id}
+                      brief={item.brief}
+                      check={item.check}
+                      updated={item.updated}
+                    />
+                  )
                 case 'battlecard':
                   return <BattlecardCard key={item.id} battlecard={item.battlecard} />
                 case 'leads':

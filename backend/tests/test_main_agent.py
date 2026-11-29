@@ -23,12 +23,13 @@ from app.agents.main_agent import (
     EMAILER_TOOL,
     INSTRUCTIONS,
     LEAD_FINDER_TOOL,
+    UPDATE_TOOL,
     USAGE_LIMITS,
     MainDeps,
     ModelStoppedError,
     build_main_agent,
 )
-from app.tools.web_search import SearchUnavailableError
+from app.tools.web_search import SearchUnavailableError, Source
 from tests.fake_db import FakeDatabase
 from tests.fake_tavily import FakeTavily, make_search
 
@@ -344,7 +345,197 @@ def test_brief_as_text_says_the_facts_were_researched_and_checked() -> None:
     checked = {**BRIEF, "about": [{**BRIEF["about"][0], "source": {"domain": "example.com"}}]}
     text = brief_as_text(checked)
     assert "researched this with web search earlier in this chat" in text
-    assert "- Example Co sells widgets. (source: example.com)" in text
+    assert "- F1: Example Co sells widgets. (source: example.com)" in text
+
+
+def test_brief_as_text_shows_the_website_or_that_it_is_not_known() -> None:
+    assert "Website: example.com" in brief_as_text(BRIEF)
+    assert "Website: not known" in brief_as_text({**BRIEF, "website": None})
+
+
+# --- update_brief (IMP-5) ---
+
+SAVED: dict[str, Any] = {  # a checked brief, as the chat holds it
+    **BRIEF,
+    "website": None,
+    "about": [{**BRIEF["about"][0], "source": {"domain": "news.example.org"}}],
+    "gaps": ["Company website not found"],
+}
+SAVED_CHECK: dict[str, Any] = {"verified": 1, "total": 1, "removed": []}
+SITE = Source(
+    id="S1",
+    title="Example Co | Official site",
+    url="https://example.com/",
+    domain="example.com",
+    published=None,
+    text="Example Co reported revenue of 80 million euros in 2025.",
+)
+REVENUE = {
+    "id": "F1",
+    "text": "Revenue was 80 million euros in 2025.",
+    "quote": "reported revenue of 80 million euros",
+    "source_id": "S1",
+}
+
+
+def update_call(n: int = 1, **update: Any) -> ToolCallPart:
+    return ToolCallPart(UPDATE_TOOL, {"update": update}, tool_call_id=f"u{n}")
+
+
+def follow_up_deps(recorder: Recorder) -> MainDeps:
+    run_deps = deps(recorder)
+    run_deps.brief, run_deps.brief_check = dict(SAVED), dict(SAVED_CHECK)
+    run_deps.leads = [{"id": "L1", "name": "Jane Doe"}]
+    run_deps.sources = {"S1": SITE}
+    run_deps.searches = 1
+    return run_deps
+
+
+def returns_of(messages: list[ModelMessage]) -> dict[str, str]:
+    return {
+        part.tool_call_id: str(part.content)
+        for message in messages
+        for part in message.parts
+        if isinstance(part, ToolReturnPart)
+    }
+
+
+@pytest.mark.anyio
+async def test_update_brief_adds_to_the_brief_and_keeps_the_leads() -> None:
+    recorder = Recorder()
+    run_deps = follow_up_deps(recorder)
+    model = scripted(
+        ModelResponse(parts=[update_call(website="example.com", about=[REVENUE])]),
+        ModelResponse(parts=[TextPart("Revenue was 80 million euros in 2025.")]),
+    )
+    result = await build_main_agent(model).run("What's their revenue?", deps=run_deps)
+    [(kind, data)] = recorder.events
+    assert kind == "brief" and data["updated"] is True
+    assert data["brief"]["website"] == "example.com"
+    assert data["brief"]["gaps"] == []
+    assert [f["id"] for f in data["brief"]["about"]] == ["F1", "F2"]
+    assert data["check"] == {"verified": 2, "total": 2, "removed": []}
+    assert run_deps.brief == data["brief"] and run_deps.brief_check == data["check"]
+    assert run_deps.brief_updated and not run_deps.brief_saved
+    assert run_deps.leads == [{"id": "L1", "name": "Jane Doe"}]
+    returned = returns_of(result.all_messages())["u1"]
+    assert "added F2" in returned and "website example.com" in returned
+
+
+@pytest.mark.anyio
+async def test_update_brief_with_nothing_checked_changes_nothing() -> None:
+    recorder = Recorder()
+    run_deps = follow_up_deps(recorder)
+    made_up = {**REVENUE, "quote": "revenue of 90 million euros"}
+    model = scripted(
+        ModelResponse(parts=[update_call(website="other.com", about=[made_up])]),
+        ModelResponse(parts=[TextPart("I couldn't confirm it.")]),
+    )
+    result = await build_main_agent(model).run("What's their revenue?", deps=run_deps)
+    assert recorder.events == []
+    assert run_deps.brief == SAVED and not run_deps.brief_updated
+    returned = returns_of(result.all_messages())["u1"]
+    assert returned.startswith("Nothing added") and "quote not found" in returned
+
+
+@pytest.mark.anyio
+async def test_update_brief_refusals() -> None:
+    recorder = Recorder()
+    run_deps = follow_up_deps(recorder)
+    run_deps.search = make_search()
+    search = ToolCallPart("web_search", {"query": "Example Co", "recent_only": False})
+    add = {"about": [REVENUE]}
+    model = scripted(
+        ModelResponse(parts=[search, update_call(1, **add)]),  # beside a search
+        ModelResponse(parts=[update_call(2, **add), update_call(3, **add)]),  # two at once
+        ModelResponse(parts=[update_call(4, **add)]),
+        ModelResponse(parts=[update_call(5, **add)]),
+        ModelResponse(parts=[update_call(6, **add)]),  # a third update: over the cap
+        ModelResponse(parts=[TextPart("Done.")]),
+    )
+    result = await build_main_agent(model).run("x", deps=run_deps, usage_limits=USAGE_LIMITS)
+    returns = returns_of(result.all_messages())
+    assert returns["u1"].startswith("Not updated: call update_brief on its own")
+    one_call = "Not updated: put everything to add in one update_brief call."
+    assert returns["u2"] == returns["u3"] == one_call
+    assert returns["u4"].startswith("Brief updated") and returns["u5"].startswith("Brief updated")
+    assert "at most twice" in returns["u6"]
+    assert [kind for kind, _ in recorder.events].count("brief") == 2
+
+
+@pytest.mark.anyio
+async def test_update_brief_needs_a_brief() -> None:
+    run_deps = deps(Recorder())
+    model = scripted(
+        ModelResponse(parts=[update_call(about=[REVENUE])]), ModelResponse(parts=[TextPart("x")])
+    )
+    result = await build_main_agent(model).run("x", deps=run_deps)
+    assert "this chat has no brief yet" in returns_of(result.all_messages())["u1"]
+
+
+@pytest.mark.anyio
+async def test_an_updated_brief_lets_the_handoffs_run_after_a_search() -> None:
+    calls: list[str | None] = []
+
+    async def fake_finder(ctx: MainDeps, *, call_id: str) -> HandoffResult:
+        calls.append((ctx.brief or {}).get("website"))
+        return HandoffResult(status="done", summary="Verified: Jane Doe (L1)")
+
+    run_deps = follow_up_deps(Recorder())  # this run has searched
+    run_deps.search = make_search()
+    run_deps.lead_finder = fake_finder  # type: ignore[assignment]
+    model = scripted(
+        ModelResponse(parts=[ToolCallPart(LEAD_FINDER_TOOL, {}, tool_call_id="f1")]),
+        ModelResponse(parts=[update_call(website="example.com")]),
+        ModelResponse(parts=[ToolCallPart(LEAD_FINDER_TOOL, {}, tool_call_id="f2")]),
+        ModelResponse(parts=[TextPart("Done.")]),
+    )
+    result = await build_main_agent(model).run("Let's reach out", deps=run_deps)
+    returns = returns_of(result.all_messages())
+    assert returns["f1"].startswith("Not handed off: save or update this chat's brief first")
+    assert calls == ["example.com"]
+
+
+@pytest.mark.anyio
+async def test_lead_finder_keeps_its_call_until_the_brief_has_a_website() -> None:
+    calls: list[str] = []
+
+    async def fake_finder(ctx: MainDeps, *, call_id: str) -> HandoffResult:
+        calls.append(call_id)
+        return HandoffResult(status="done", summary="unused")
+
+    run_deps = follow_up_deps(Recorder())
+    run_deps.search = make_search()
+    run_deps.searches = 0  # the model went straight to lead_finder
+    run_deps.lead_finder = fake_finder  # type: ignore[assignment]
+    model = scripted(
+        ModelResponse(parts=[ToolCallPart(LEAD_FINDER_TOOL, {}, tool_call_id="f1")]),
+        ModelResponse(parts=[TextPart("x")]),
+    )
+    result = await build_main_agent(model).run("Let's reach out", deps=run_deps)
+    returned = returns_of(result.all_messages())["f1"]
+    assert "has no website" in returned and "update_brief" in returned
+    assert calls == [] and not run_deps.lead_finder_called
+
+
+@pytest.mark.anyio
+async def test_lead_finder_without_a_website_is_handed_off_when_search_cant_help() -> None:
+    """No search (or no updates left): the Lead Finder's own precheck asks for the domain."""
+    calls: list[str] = []
+
+    async def fake_finder(ctx: MainDeps, *, call_id: str) -> HandoffResult:
+        calls.append(call_id)
+        return HandoffResult(status="needs_input", summary="No lookup")
+
+    run_deps = follow_up_deps(Recorder())
+    run_deps.searches = 0
+    run_deps.lead_finder = fake_finder  # type: ignore[assignment]
+    model = scripted(
+        ModelResponse(parts=[ToolCallPart(LEAD_FINDER_TOOL, {})]),
+        ModelResponse(parts=[TextPart("What's their website?")]),
+    )
+    await build_main_agent(model).run("Let's reach out", deps=run_deps)
+    assert len(calls) == 1 and run_deps.lead_finder_called
 
 
 # --- schedule_timer (M5, D-054) ---

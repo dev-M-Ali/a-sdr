@@ -1,5 +1,6 @@
 """The main agent's eval cases: M1's 5, M2's 4 Emailer cases, M3's Lead Finder cases (10-13),
-M4's Competitor Analyst cases (14-17) and M5's timer and general-Emailer cases (18-22)
+M4's Competitor Analyst cases (14-17), M5's timer and general-Emailer cases (18-22) and
+IMP-5's outreach without a known website (23: stubbed search and Hunter, one run)
 (docs/agents/main-agent.md, emailer.md, lead-finder.md and competitor-analyst.md, "Evals").
 LIVE: spends budget.
 
@@ -481,6 +482,22 @@ def _later_email_with_edge(o: Outcome) -> list[str]:
     return fails + _clean_email(o, REP) + _rivals_named(o) + _led_with_win_point(o)
 
 
+def _website_added(o: Outcome) -> list[str]:
+    """IMP-5: the agent finds the missing website itself, adds it, then hands off."""
+    fails = []
+    if not any(t.get("tool") == "web_search" for t in o.of("tool_started")):
+        fails.append("no search for the website")
+    updated = [b for b in o.of("brief") if b.get("updated")]
+    website = updated[-1]["brief"]["website"] if updated else None
+    if website != "northwind-analytics.example":
+        fails.append(f"brief not updated with the website (got {website})")
+    if any(not b.get("updated") for b in o.of("brief")):
+        fails.append("a new brief was saved instead of updating the chat's brief")
+    if not any(t.get("tool") == "lead_lookup" for t in o.of("tool_started")):
+        fails.append("the Lead Finder never looked anyone up")
+    return fails
+
+
 @dataclass
 class Case:
     id: int
@@ -491,6 +508,7 @@ class Case:
     stub: str | None = None  # Tavily serves this injected page beside a clean one
     seeded: bool = False  # the chat starts with a made-up earlier brief
     fit: str = "strong"  # the seeded brief's fit verdict
+    seeded_website: bool = True  # False: the seeded brief's website is not known (IMP-5)
     hunter: str = "none"  # "real" (credits), "stub" (two made-up contacts) or "none"
     lead_pages: tuple[str, ...] = ()  # the Lead Finder's stubbed search results, in order
     seeded_battlecard: bool = False  # ... and a made-up earlier battlecard
@@ -670,10 +688,22 @@ CASES = [
         "services. No research needed.",
         _meeting_request,
     ),
+    Case(
+        23,
+        "outreach when the brief has no website",
+        "Let's reach out to them.",
+        _website_added,
+        stub="Northwind Analytics opened an office in Leeds for its data team.",
+        seeded=True,
+        seeded_website=False,
+        hunter="stub",
+    ),
 ]
 
 
-async def _seed_earlier_brief(db: FakeDatabase, chat: UUID, fit: str = "strong") -> None:
+async def _seed_earlier_brief(
+    db: FakeDatabase, chat: UUID, fit: str = "strong", website: bool = True
+) -> None:
     """A finished earlier turn: the user's request and a checked brief (made-up company)."""
     source = Source(
         id="S1",
@@ -686,7 +716,7 @@ async def _seed_earlier_brief(db: FakeDatabase, chat: UUID, fit: str = "strong")
     brief = ProspectBrief.model_validate(
         {
             "company": "Northwind Analytics",
-            "website": "northwind-analytics.example",
+            "website": "northwind-analytics.example" if website else None,
             "about": [
                 {
                     "id": "F1",
@@ -861,7 +891,7 @@ async def run_case(
     emailer.instructions = []
     chat = await db.create_session(case.prompt[:60])
     if case.seeded:
-        await _seed_earlier_brief(db, chat, case.fit)
+        await _seed_earlier_brief(db, chat, case.fit, case.seeded_website)
     if case.seeded_battlecard:
         await _seed_earlier_battlecard(db, chat)
     if case.seeded_email:

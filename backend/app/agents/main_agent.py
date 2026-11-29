@@ -24,12 +24,12 @@ from pydantic_ai.models.anthropic import AnthropicModelSettings
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import UsageLimits
 
-from app.agents.brief import ProspectBrief
+from app.agents.brief import BriefUpdate, ProspectBrief
 from app.agents.competitor_analyst import CompetitorAnalyst
 from app.agents.emailer import Emailer, EmailJob
 from app.agents.handoff import Handoffs, ModelStoppedError, StopGuard
-from app.agents.lead_finder import LeadFinder
-from app.checks.sources import check_brief
+from app.agents.lead_finder import QUALIFIED_FITS, LeadFinder, find_domain
+from app.checks.sources import check_brief, merge_brief
 from app.db import Database, DatabaseUnavailableError
 from app.timers import (
     MAX_LABEL_CHARS,
@@ -45,6 +45,7 @@ from app.tools.web_search import Emit, Source, WebSearch, offer_web_search, web_
 __all__ = [
     "BRIEF_TOOL",
     "TIMER_TOOL",
+    "UPDATE_TOOL",
     "USAGE_LIMITS",
     "MainDeps",
     "ModelStoppedError",
@@ -57,6 +58,8 @@ SSI_PROFILE: Final = (_HERE / "ssi_profile.md").read_text(encoding="utf-8")
 INSTRUCTIONS: Final = f"{PROMPT.strip()}\n\n<ssi_profile>\n{SSI_PROFILE.strip()}\n</ssi_profile>"
 
 BRIEF_TOOL: Final = "save_brief"
+UPDATE_TOOL: Final = "update_brief"
+UPDATES_PER_RUN: Final = 2
 EMAILER_TOOL: Final = "emailer"
 LEAD_FINDER_TOOL: Final = "lead_finder"
 ANALYST_TOOL: Final = "competitor_analyst"
@@ -89,7 +92,10 @@ class MainDeps:
     # words, never user text: D-054).
     latest_user_text: str = ""
     brief: dict[str, Any] | None = None  # the chat's latest checked brief (this run's, once saved)
+    brief_check: dict[str, Any] | None = None  # that brief's source check
     brief_saved: bool = False
+    brief_updated: bool = False  # update_brief added to the chat's brief in this run
+    updates: int = 0
     battlecard: dict[str, Any] | None = None  # the chat's latest battlecard (this run's, saved)
     leads: list[dict[str, Any]] | None = None  # the chat's latest verified leads (this run's)
     emails: list[dict[str, Any]] = field(default_factory=list)  # the chat's sent emails (M5)
@@ -168,6 +174,17 @@ async def plan_update(ctx: RunContext[MainDeps], steps: list[PlanStep]) -> str:
     return "Plan shown to the user."
 
 
+NOT_SAVED: Final = (
+    "Not handed off: save or update this chat's brief first (save_brief for new research, "
+    "update_brief to add to it), on its own,"
+)
+
+
+def _unsaved_research(deps: MainDeps) -> bool:
+    """This run searched, but its findings aren't in the brief yet."""
+    return bool(deps.searches) and not (deps.brief_saved or deps.brief_updated)
+
+
 def _sibling(ctx: RunContext[MainDeps], tool_name: str) -> bool:
     """Whether the response that made this call also called `tool_name` (parallel calls)."""
     last = ctx.messages[-1] if ctx.messages else None
@@ -196,7 +213,7 @@ async def save_brief(ctx: RunContext[MainDeps], brief: ProspectBrief) -> str:
         )
     checked, check = check_brief(brief, deps.sources)
     await deps.emit("brief", {"brief": checked, "check": check})
-    deps.brief, deps.brief_saved = checked, True
+    deps.brief, deps.brief_check, deps.brief_saved = checked, check, True
     deps.leads = None  # leads found for an earlier brief are not this one's
     note = (
         f"Brief saved and shown to the user: {check['verified']} of {check['total']} facts "
@@ -204,6 +221,63 @@ async def save_brief(ctx: RunContext[MainDeps], brief: ProspectBrief) -> str:
     )
     if check["removed"]:
         note += f" {len(check['removed'])} removed because their quote wasn't found."
+    return note
+
+
+async def update_brief(ctx: RunContext[MainDeps], update: BriefUpdate) -> str:
+    """Add what this run's searches found to the chat's saved brief on the same company: its
+    website, new facts or signals, and gaps found or still missing. The user sees the updated
+    brief card.
+
+    Use it when a follow-up needs something the brief lacks (its website before lead_finder, a
+    figure the user asks about), instead of a new save_brief, which would replace the brief and
+    the chat's leads. Call it once, on its own, after your searches have returned. Code checks
+    every quote and the website against this run's results; fit and angle stay as researched.
+
+    Args:
+        update: What to add.
+    """
+    deps = ctx.deps
+    if deps.brief is None:
+        return "Not updated: this chat has no brief yet. Research the company and save_brief."
+    if any(
+        _sibling(ctx, tool)
+        for tool in (SEARCH_TOOL, BRIEF_TOOL, EMAILER_TOOL, LEAD_FINDER_TOOL, ANALYST_TOOL)
+    ):
+        return (
+            "Not updated: call update_brief on its own, after your searches have returned, "
+            "so every item can be checked against its result."
+        )
+    last = ctx.messages[-1] if ctx.messages else None
+    calls = (
+        sum(isinstance(p, ToolCallPart) and p.tool_name == UPDATE_TOOL for p in last.parts)
+        if isinstance(last, ModelResponse)
+        else 0
+    )
+    if calls > 1:
+        return "Not updated: put everything to add in one update_brief call."
+    if deps.updates >= UPDATES_PER_RUN:
+        return "Not updated: a run can update the brief at most twice. Carry on with what it has."
+    deps.updates += 1  # reserved before any await: a response's tool calls run in parallel
+    merged, check, added, notes = merge_brief(deps.brief, deps.brief_check, update, deps.sources)
+    website_added = merged["website"] != deps.brief.get("website")
+    if not added and not website_added:
+        return "Nothing added, so the brief is unchanged: " + "; ".join(
+            notes or ["the update had no facts, signals or website"]
+        )
+    deps.brief, deps.brief_check = merged, check
+    await deps.emit("brief", {"brief": merged, "check": check, "updated": True})
+    deps.brief_updated = True
+    done = []
+    if added:
+        done.append("added " + ", ".join(added))
+    if website_added:
+        done.append(f"website {merged['website']}")
+    note = f"Brief updated and shown to the user: {'; '.join(done)}."
+    if merged["gaps"]:
+        note += " Gaps now: " + "; ".join(merged["gaps"]) + "."
+    if notes:
+        note += " Notes: " + "; ".join(notes) + "."
     return note
 
 
@@ -243,13 +317,11 @@ async def emailer(
     # company, while this run's research or save_brief is still in flight.
     if (
         _sibling(ctx, BRIEF_TOOL)
+        or _sibling(ctx, UPDATE_TOOL)
         or _sibling(ctx, SEARCH_TOOL)
-        or (deps.searches and not deps.brief_saved)
+        or _unsaved_research(deps)
     ):
-        return (
-            "Not handed off: save this run's brief with save_brief first, on its own, then call "
-            "emailer so the email is written from it."
-        )
+        return f"{NOT_SAVED} then call emailer so the email is written from it."
     if _sibling(ctx, LEAD_FINDER_TOOL):
         return (
             "Not handed off: wait for lead_finder's result, then call emailer with the lead's id."
@@ -277,8 +349,9 @@ async def lead_finder(ctx: RunContext[MainDeps]) -> str:
     Use it when the user wants outreach but gave no recipient's address. Call it on its own,
     after save_brief has returned (or when the chat already has a brief). Code takes the
     company and website from the brief and only searches when the brief rates SSI's fit strong
-    or possible. The user sees the leads card, so don't repeat it. On success, call emailer
-    with the lead's id (L1). If the result says something is missing, tell the user.
+    or possible; when the brief has no website, find it and add it with update_brief first.
+    The user sees the leads card, so don't repeat it. On success, call emailer with the lead's
+    id (L1). If the result says something is missing, tell the user.
     """
     deps = ctx.deps
     if deps.lead_finder is None:  # not offered then, so only a stray call gets here
@@ -288,14 +361,25 @@ async def lead_finder(ctx: RunContext[MainDeps]) -> str:
         return f"Already done in this run. Leads: {found or 'none verified'}."
     if (
         _sibling(ctx, BRIEF_TOOL)
+        or _sibling(ctx, UPDATE_TOOL)
         or _sibling(ctx, SEARCH_TOOL)
         or _sibling(ctx, EMAILER_TOOL)
         or _sibling(ctx, ANALYST_TOOL)
-        or (deps.searches and not deps.brief_saved)
+        or _unsaved_research(deps)
     ):
+        return f"{NOT_SAVED} then call lead_finder on its own."
+    if (
+        deps.brief is not None
+        and (deps.brief.get("fit") or {}).get("verdict") in QUALIFIED_FITS
+        and find_domain(deps.brief, [deps.latest_user_text]) is None
+        and deps.search is not None
+        and deps.updates < UPDATES_PER_RUN
+    ):
+        # Without a website the Lead Finder can't look anyone up: keep its one call for later.
         return (
-            "Not handed off: save this run's brief with save_brief first, on its own, then call "
-            "lead_finder on its own."
+            f"Not handed off: {deps.brief.get('company') or 'the company'}'s brief has no "
+            "website. Search for its official site, add it with update_brief, then call "
+            "lead_finder. If search can't find it, ask the user for it."
         )
     deps.lead_finder_called = True
     result = await deps.lead_finder(deps, call_id=ctx.tool_call_id or LEAD_FINDER_TOOL)
@@ -326,15 +410,13 @@ async def competitor_analyst(ctx: RunContext[MainDeps], rivals: list[str] | None
         return "The Competitor Analyst isn't available right now. Tell the user."
     if (
         _sibling(ctx, BRIEF_TOOL)
+        or _sibling(ctx, UPDATE_TOOL)
         or _sibling(ctx, SEARCH_TOOL)
         or _sibling(ctx, EMAILER_TOOL)
         or _sibling(ctx, LEAD_FINDER_TOOL)
-        or (deps.searches and not deps.brief_saved)
+        or _unsaved_research(deps)
     ):
-        return (
-            "Not handed off: save this run's brief with save_brief first, on its own, then call "
-            "competitor_analyst on its own."
-        )
+        return f"{NOT_SAVED} then call competitor_analyst on its own."
     result = await deps.competitor_analyst(
         deps, rivals or [], call_id=ctx.tool_call_id or ANALYST_TOOL
     )
@@ -465,6 +547,7 @@ def build_main_agent(model: Model) -> Agent[MainDeps, str]:
     agent.tool(plan_update)
     agent.tool(prepare=offer_web_search)(web_search)
     agent.tool(save_brief)
+    agent.tool(update_brief)
     agent.tool(prepare=offer_lead_finder)(lead_finder)
     agent.tool(prepare=offer_competitor_analyst)(competitor_analyst)
     agent.tool(prepare=offer_emailer)(emailer)

@@ -23,6 +23,8 @@ export interface CheckedFact {
   text: string
   quote: string
   source: SourceRef
+  /** Added by the latest update_brief. */
+  new?: boolean
 }
 
 export interface CheckedSignal extends CheckedFact {
@@ -149,7 +151,7 @@ export type PublicEvent =
   | (Saved & { type: 'writing' })
   | { type: 'text_delta'; run_id: string; text: string; id?: undefined }
   | (Saved & { type: 'message'; text: string; partial: boolean })
-  | (Saved & { type: 'brief'; brief: Brief; check: SourceCheck })
+  | (Saved & { type: 'brief'; brief: Brief; check: SourceCheck; updated?: boolean })
   | (Saved & { type: 'handoff_started'; call_id: string; agent: string; summary: string })
   | (Saved & {
       type: 'handoff_finished'
@@ -182,7 +184,7 @@ export type PublicEvent =
 export type ChatItem =
   | { kind: 'user'; id: number; text: string; scheduled?: boolean }
   | { kind: 'assistant'; id: number; text: string; partial: boolean }
-  | { kind: 'brief'; id: number; brief: Brief; check: SourceCheck }
+  | { kind: 'brief'; id: number; brief: Brief; check: SourceCheck; updated?: boolean }
   | { kind: 'email'; id: number; email: Email }
   | { kind: 'leads'; id: number; leads: LeadsResult }
   | { kind: 'battlecard'; id: number; battlecard: Battlecard }
@@ -310,7 +312,13 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         ...next,
         items: [
           ...state.items,
-          { kind: 'brief', id: event.id, brief: event.brief, check: event.check },
+          {
+            kind: 'brief',
+            id: event.id,
+            brief: event.brief,
+            check: event.check,
+            ...(event.updated ? { updated: true } : {}),
+          },
         ],
         streaming: '',
         writing: false,

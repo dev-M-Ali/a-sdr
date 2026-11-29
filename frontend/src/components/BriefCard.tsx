@@ -28,6 +28,7 @@ export function Fact({ fact, label }: { fact: CheckedFact; label?: string }) {
   return (
     <li className={styles.fact}>
       <p>
+        {fact.new && <span className={styles.new}>New</span>}
         {label && <span className={styles.kind}>{label}</span>}
         {fact.text}
       </p>
@@ -48,14 +49,26 @@ export function Fact({ fact, label }: { fact: CheckedFact; label?: string }) {
   )
 }
 
-/** A prospect brief as a clean report (ui.md principle 4), every fact with its source. */
-export function BriefCard({ brief, check }: { brief: Brief; check: SourceCheck }) {
+/** A prospect brief as a clean report (ui.md principle 4), every fact with its source. An
+ * updated brief (update_brief) says so, and marks what the update added. */
+export function BriefCard({
+  brief,
+  check,
+  updated = false,
+}: {
+  brief: Brief
+  check: SourceCheck
+  updated?: boolean
+}) {
   const { fit } = brief
   return (
     <article className={styles.card} aria-label={`Prospect brief: ${brief.company}`}>
       <header className={styles.header}>
         <div>
-          <p className={styles.eyebrow}>Prospect brief</p>
+          <p className={styles.eyebrow}>
+            Prospect brief
+            {updated && <span className={styles.updated}>Updated</span>}
+          </p>
           <h3 className={styles.company}>{brief.company}</h3>
           {brief.website && (
             <a
