@@ -39,13 +39,45 @@ def find_emails(texts: Iterable[str]) -> set[str]:
     return {match.lower() for text in texts for match in _EMAIL.findall(text)}
 
 
+def text_issues(text: str) -> list[str]:
+    """The link, address and banned-phrase rules, shared with the competitor check's win points."""
+    issues: list[str] = []
+    if _URL.search(text):
+        issues.append("Remove every link: the email must contain no URL.")
+    if _EMAIL.search(text):
+        issues.append("Remove the email address from the text: code adds the recipient.")
+    lowered = text.lower()
+    banned = [phrase for phrase in BANNED if phrase in lowered]
+    if banned:
+        issues.append("Drop these phrases: " + ", ".join(f'"{p}"' for p in banned) + ".")
+    return issues
+
+
+def unbacked_numbers(text: str, allowed: str) -> list[str]:
+    """Numbers in `text` (meeting lengths aside) that don't appear in `allowed`, sorted."""
+    allowed_numbers = {n.replace(",", "") for n in _NUMBER.findall(allowed)}
+    return sorted(
+        {
+            n
+            for n in _NUMBER.findall(_MEETING_LENGTH.sub("", text))
+            if n.replace(",", "") not in allowed_numbers
+        }
+    )
+
+
 def check_draft(
-    subject: str, body: str, uses: list[str], facts: dict[str, str], ssi: str
+    subject: str,
+    body: str,
+    uses: list[str],
+    facts: dict[str, str],
+    ssi: str,
+    wins: dict[str, str] | None = None,
 ) -> list[str]:
     """The issues with a draft (empty when it passes).
 
-    `facts` maps each brief fact or signal id to its text and quote; `ssi` is the SSI profile.
-    Numbers in the body must appear in a cited fact or in the profile, so no metric is invented.
+    `facts` maps each brief fact or signal id to its text and quote; `ssi` is the SSI profile;
+    `wins` maps each chosen win point id (D-049) to its text and profile lines. Numbers in the
+    body must appear in a cited fact or win point or in the profile, so no metric is invented.
     """
     issues: list[str] = []
     subject = subject.strip()
@@ -55,31 +87,19 @@ def check_draft(
     if not MIN_WORDS <= words <= MAX_WORDS:
         issues.append(f"The body has {words} words; keep it between {MIN_WORDS} and {MAX_WORDS}.")
     text = f"{subject}\n{body}"
-    if _URL.search(text):
-        issues.append("Remove every link: the email must contain no URL.")
-    if _EMAIL.search(text):
-        issues.append("Remove the email address from the text: code adds the recipient.")
+    issues.extend(text_issues(text))
     placeholder = _PLACEHOLDER.search(text)
     if placeholder:
         issues.append(f'Replace the placeholder "{placeholder.group(0)}" with real words.')
-    lowered = text.lower()
-    banned = [phrase for phrase in BANNED if phrase in lowered]
-    if banned:
-        issues.append("Drop these phrases: " + ", ".join(f'"{p}"' for p in banned) + ".")
-    unknown = [fact_id for fact_id in uses if fact_id not in facts]
+    wins = wins or {}
+    unknown = [fact_id for fact_id in uses if fact_id not in facts and fact_id not in wins]
     if unknown:
         issues.append("These ids aren't in the brief: " + ", ".join(unknown) + ".")
     if not any(fact_id in facts for fact_id in uses):
         issues.append("Cite in uses at least one brief fact or signal the email relies on.")
-    allowed = " ".join([ssi, *(facts[f] for f in uses if f in facts)])
-    allowed_numbers = {n.replace(",", "") for n in _NUMBER.findall(allowed)}
-    invented = sorted(
-        {
-            n
-            for n in _NUMBER.findall(_MEETING_LENGTH.sub("", text))
-            if n.replace(",", "") not in allowed_numbers
-        }
-    )
+    cited = [facts.get(f) or wins.get(f) or "" for f in uses]
+    allowed = " ".join([ssi, *cited])
+    invented = unbacked_numbers(text, allowed)
     if invented:
         issues.append(
             "These numbers aren't in the facts you cited: "

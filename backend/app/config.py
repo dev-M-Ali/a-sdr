@@ -51,11 +51,12 @@ class Settings(BaseSettings):
     model_subagents: ModelAlias = "claude-haiku"
     model_emailer: ModelAlias | None = None
     model_lead_finder: ModelAlias | None = None
+    model_competitor_analyst: ModelAlias | None = None
     # Run limits (M1 plan, D-040, D-045; docs/agents/main-agent.md). For the visitor, IP and
     # daily limits and the budget floor, 0 turns the limit off. The timeout and the daily caps
     # come from M2-T6's measurements and O-30 (the agent doc's "Budget math"). Every one is an
     # env var, so the host's settings can retune it without a code change.
-    run_timeout_s: float = 180.0
+    run_timeout_s: float = 300.0  # owner, 2026-11-29: room for research, battlecard and email
     runs_per_visitor_per_day: int = 5
     runs_per_ip_per_day: int = 15
     runs_per_day: int = 15
@@ -73,6 +74,8 @@ class Settings(BaseSettings):
     lead_departments: str = "it,executive"  # Hunter's department filter (owner, 2026-11-29)
     # Off (the default): leads' addresses are stored true and masked in every response (D-050).
     show_full_emails: bool = False
+    # Competitor Analyst (M4, D-053): its own searches per call, counted toward the daily cap.
+    competitor_searches_per_run: int = 4
 
     @property
     def is_production(self) -> bool:

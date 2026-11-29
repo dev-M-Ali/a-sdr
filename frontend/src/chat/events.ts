@@ -78,6 +78,31 @@ export interface LeadsResult {
   check: { candidates: number; verified: number }
 }
 
+/** One rival firm on a battlecard, with facts checked against its sources (D-053). */
+export interface Competitor {
+  name: string
+  website: string | null
+  origin: 'named' | 'found'
+  facts: CheckedFact[]
+}
+
+/** A "how SSI wins" point, based on lines of SSI's public profile. */
+export interface WinPoint {
+  id: string
+  text: string
+  basis: string[]
+}
+
+/** The Competitor Analyst's checked battlecard for a prospect (D-053). */
+export interface Battlecard {
+  prospect: string
+  competitors: Competitor[]
+  win_points: WinPoint[]
+  gaps: string[]
+  /** `removed` counts facts only; rivals and win points the check left out are `dropped`. */
+  check: SourceCheck & { dropped?: { id: string; reason: string }[] }
+}
+
 export type HandoffStatus = 'working' | 'ok' | 'needs_input' | 'failed'
 
 interface Saved {
@@ -119,6 +144,7 @@ export type PublicEvent =
     })
   | (Saved & { type: 'email'; email: Email })
   | (Saved & { type: 'leads' } & LeadsResult)
+  | (Saved & { type: 'competitors'; named?: string[] } & Battlecard)
   | {
       // No id when the database was down as the run finished: it was only published.
       id?: number
@@ -135,6 +161,7 @@ export type ChatItem =
   | { kind: 'brief'; id: number; brief: Brief; check: SourceCheck }
   | { kind: 'email'; id: number; email: Email }
   | { kind: 'leads'; id: number; leads: LeadsResult }
+  | { kind: 'battlecard'; id: number; battlecard: Battlecard }
   | { kind: 'notice'; id: number; text: string }
 
 export interface ToolCall {
@@ -283,6 +310,21 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         items: [
           ...state.items,
           { kind: 'leads', id: event.id, leads: { company, domain, contacts, check } },
+        ],
+        streaming: '',
+      }
+    }
+    case 'competitors': {
+      const { prospect, competitors, win_points, gaps, check } = event
+      return {
+        ...next,
+        items: [
+          ...state.items,
+          {
+            kind: 'battlecard',
+            id: event.id,
+            battlecard: { prospect, competitors, win_points, gaps, check },
+          },
         ],
         streaming: '',
       }

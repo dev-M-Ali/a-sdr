@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.agents.competitor_analyst import CompetitorAnalyst
 from app.agents.emailer import Emailer
 from app.agents.lead_finder import LeadFinder
 from app.agents.main_agent import build_main_agent
@@ -104,6 +105,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             subagent_model(settings.model_emailer, settings, client=build_client(settings))
         ),
         lead_finder_factory=lead_finder_factory,
+        analyst_factory=lambda: CompetitorAnalyst(
+            subagent_model(
+                settings.model_competitor_analyst, settings, client=build_client(settings)
+            ),
+            searches_per_run=settings.competitor_searches_per_run,
+        ),
     )
     limits = Limits(
         settings,

@@ -56,4 +56,37 @@ describe('GraphPanel', () => {
     expect(main.textContent).not.toContain('Looking up')
     expect(screen.getByText(/Now: Lead Finder: Looking up/)).toBeTruthy()
   })
+
+  it('shows the Competitor Analyst with its own searches, amber when it needs input', () => {
+    render(
+      <GraphPanel
+        running={false}
+        writing={false}
+        plan={[]}
+        tools={[
+          {
+            callId: 't1',
+            tool: 'web_search',
+            agent: 'competitor_analyst',
+            summary: 'Acme competitors',
+            status: 'ok',
+          },
+        ]}
+        handoffs={[
+          {
+            callId: 'h1',
+            agent: 'competitor_analyst',
+            job: "Battlecard: Acme's likely competitors",
+            status: 'needs_input',
+            result: "Couldn't verify any competitor for Acme this time.",
+          },
+        ]}
+      />,
+    )
+    expect(screen.getByText('Competitor Analyst')).toBeTruthy()
+    expect(screen.getByText('needs input')).toBeTruthy()
+    const own = screen.getByRole('list', { name: 'Competitor Analyst tool calls' })
+    expect(own.textContent).toContain('Acme competitors')
+    expect(screen.queryByRole('list', { name: 'Tool calls' })).toBeNull()
+  })
 })

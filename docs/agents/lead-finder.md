@@ -101,6 +101,7 @@ Checked against the offline tests (Hunter and the models stubbed, no credits spe
 On the live URL in a private window: click a starter card. The brief appears, then the Lead Finder node works, then a leads card, then the Emailer node and an email to that contact, listed on the Sandbox mail page.
 
 ## Changelog
+- 2026-11-29: case 10's masking check reads the address as it leaves the backend (`for_public`), not the stored one (M4-T6).
 - 2026-11-29: the leads card's note says emails go to Sandbox mail only (D-034).
 - 2026-11-29: reliability checks recorded (M3-T8).
 - 2026-11-29: M3 code review fixes: a lead must belong to the current brief's company (the Emailer refuses others; a new brief or search clears earlier leads); a Hunter 451 caches the domain as done; the domain fallback reads only the latest message and must match the company; quotes saying the person left are rejected; duplicate ids saved once; a verified contact survives a later failed lookup; no address in the compact history.

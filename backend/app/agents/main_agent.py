@@ -22,6 +22,7 @@ from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import UsageLimits
 
 from app.agents.brief import ProspectBrief
+from app.agents.competitor_analyst import CompetitorAnalyst
 from app.agents.emailer import Emailer, EmailJob
 from app.agents.handoff import Handoffs, ModelStoppedError, StopGuard
 from app.agents.lead_finder import LeadFinder
@@ -39,10 +40,13 @@ INSTRUCTIONS: Final = f"{PROMPT.strip()}\n\n<ssi_profile>\n{SSI_PROFILE.strip()}
 BRIEF_TOOL: Final = "save_brief"
 EMAILER_TOOL: Final = "emailer"
 LEAD_FINDER_TOOL: Final = "lead_finder"
+ANALYST_TOOL: Final = "competitor_analyst"
 REQUEST_LIMIT: Final = 12
 USAGE_LIMITS: Final = UsageLimits(request_limit=REQUEST_LIMIT, total_tokens_limit=150_000)
 MAX_TOKENS: Final = 12_000
 WITHDRAW_TOOLS_BELOW_S: Final = 60.0
+# The analyst is the longest subagent (up to 8 requests and 4 searches), so it goes first.
+WITHDRAW_ANALYST_BELOW_S: Final = 90.0
 MAX_CONSECUTIVE_TOOL_FAILURES: Final = 3
 MAX_REQUEST_TIMEOUT_S: Final = 90.0
 MAX_PLAN_STEPS: Final = 6
@@ -57,16 +61,19 @@ class MainDeps:
     deadline: float  # time.monotonic() value at which the run times out
     search: WebSearch | None = None  # None without a search key: the tool isn't offered
     emailer: Emailer | None = None  # None: the tool isn't offered
+    competitor_analyst: CompetitorAnalyst | None = None  # None: the tool isn't offered
     lead_finder: LeadFinder | None = None  # None (no Hunter key): the tool isn't offered
     handoffs: Handoffs = field(default_factory=lambda: Handoffs(max_calls=6, max_gap_rounds=2))
     user_texts: list[str] = field(default_factory=list)  # this chat's user messages, oldest first
     brief: dict[str, Any] | None = None  # the chat's latest checked brief (this run's, once saved)
     brief_saved: bool = False
+    battlecard: dict[str, Any] | None = None  # the chat's latest battlecard (this run's, saved)
     leads: list[dict[str, Any]] | None = None  # the chat's latest verified leads (this run's)
     lead_finder_called: bool = False
     sources: dict[str, Source] = field(default_factory=dict)
     plan: list[dict[str, str]] = field(default_factory=list)  # the last plan shown
     searches: int = 0
+    analyst_searches: int = 0  # the Competitor Analyst's, across its calls in this run
     consecutive_tool_failures: int = 0
 
     def remaining(self) -> float:
@@ -87,6 +94,8 @@ class RunGuard(StopGuard):
             or deps.consecutive_tool_failures >= MAX_CONSECUTIVE_TOOL_FAILURES
         ):
             return []
+        if deps.remaining() < WITHDRAW_ANALYST_BELOW_S:
+            return [tool for tool in tool_defs if tool.name != ANALYST_TOOL]
         return tool_defs
 
 
@@ -187,7 +196,8 @@ async def emailer(
         lead_id: The lead's id from lead_finder's result, such as L1.
         to_email: The recipient's address exactly as the user wrote it.
         to_name: The recipient's name, only if the user wrote it (not needed with lead_id).
-        lead_with: The brief's fact or signal ids (F1, G2...) the email should open with.
+        lead_with: The brief's fact or signal ids (F1, G2...) the email should open with,
+            plus a battlecard win point's id (W1...) to lead with SSI's edge.
     """
     deps = ctx.deps
     if deps.emailer is None:  # not offered then, so only a stray call gets here
@@ -206,6 +216,11 @@ async def emailer(
     if _sibling(ctx, LEAD_FINDER_TOOL):
         return (
             "Not handed off: wait for lead_finder's result, then call emailer with the lead's id."
+        )
+    if _sibling(ctx, ANALYST_TOOL):
+        return (
+            "Not handed off: wait for competitor_analyst's result, then call emailer, with a "
+            "win point's id in lead_with if one fits."
         )
     job = EmailJob(to_email=to_email, to_name=to_name, lead_with=lead_with or [], lead_id=lead_id)
     result = await deps.emailer(deps, job, call_id=ctx.tool_call_id or EMAILER_TOOL)
@@ -232,6 +247,7 @@ async def lead_finder(ctx: RunContext[MainDeps]) -> str:
         _sibling(ctx, BRIEF_TOOL)
         or _sibling(ctx, SEARCH_TOOL)
         or _sibling(ctx, EMAILER_TOOL)
+        or _sibling(ctx, ANALYST_TOOL)
         or (deps.searches and not deps.brief_saved)
     ):
         return (
@@ -247,6 +263,54 @@ async def offer_lead_finder(
     ctx: RunContext[MainDeps], tool_def: ToolDefinition
 ) -> ToolDefinition | None:
     return tool_def if ctx.deps.lead_finder is not None else None
+
+
+async def competitor_analyst(ctx: RunContext[MainDeps], rivals: list[str] | None = None) -> str:
+    """Hand the battlecard to the Competitor Analyst: up to 3 firms likely to compete with SSI
+    for this prospect's work, checked facts on each, and win points from SSI's profile.
+
+    Use it when the user asks about competitors, positioning or how SSI wins. Call it on its
+    own, after save_brief has returned (or when the chat already has a brief). The user sees the
+    battlecard, so don't repeat it. Its result lists the win points: to email afterwards, put
+    the best fitting one's id (W1...) in emailer's lead_with with the brief's facts.
+
+    Args:
+        rivals: Rival firms the user named, exactly as the user wrote them; leave empty to let
+            the analyst find them.
+    """
+    deps = ctx.deps
+    if deps.competitor_analyst is None:  # not offered then, so only a stray call gets here
+        return "The Competitor Analyst isn't available right now. Tell the user."
+    if (
+        _sibling(ctx, BRIEF_TOOL)
+        or _sibling(ctx, SEARCH_TOOL)
+        or _sibling(ctx, EMAILER_TOOL)
+        or _sibling(ctx, LEAD_FINDER_TOOL)
+        or (deps.searches and not deps.brief_saved)
+    ):
+        return (
+            "Not handed off: save this run's brief with save_brief first, on its own, then call "
+            "competitor_analyst on its own."
+        )
+    result = await deps.competitor_analyst(
+        deps, rivals or [], call_id=ctx.tool_call_id or ANALYST_TOOL
+    )
+    note = _win_points_note(deps.battlecard) if result.status == "done" else ""
+    return result.for_model() + note
+
+
+def _win_points_note(battlecard: dict[str, Any] | None) -> str:
+    points = (battlecard or {}).get("win_points") or []
+    if not points:
+        return ""
+    return "\nwin points: " + "; ".join(f"{w['id']} {w['text']}" for w in points)
+
+
+async def offer_competitor_analyst(
+    ctx: RunContext[MainDeps], tool_def: ToolDefinition
+) -> ToolDefinition | None:
+    deps = ctx.deps
+    return tool_def if deps.competitor_analyst is not None and deps.search is not None else None
 
 
 async def offer_emailer(
@@ -269,6 +333,7 @@ def build_main_agent(model: Model) -> Agent[MainDeps, str]:
     agent.tool(prepare=offer_web_search)(web_search)
     agent.tool(save_brief)
     agent.tool(prepare=offer_lead_finder)(lead_finder)
+    agent.tool(prepare=offer_competitor_analyst)(competitor_analyst)
     agent.tool(prepare=offer_emailer)(emailer)
 
     @agent.instructions

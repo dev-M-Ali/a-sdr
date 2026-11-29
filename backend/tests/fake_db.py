@@ -181,5 +181,5 @@ class FakeDatabase:
             {"run_id": e["run_id"], "kind": e["kind"], "data": e["data"]}
             for e in self.events
             if e["run_id"] in done
-            and e["kind"] in ("user_message", "message", "brief", "leads", "email")
+            and e["kind"] in ("user_message", "message", "brief", "leads", "email", "competitors")
         ]

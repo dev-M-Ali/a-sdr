@@ -1,5 +1,6 @@
 import type { Brief, CheckedFact, SourceCheck, Verdict } from '../chat/events'
 import styles from './BriefCard.module.css'
+import { checkLine } from './checkLine'
 
 const VERDICTS: Record<Verdict, string> = {
   strong: 'Strong fit',
@@ -22,7 +23,7 @@ function safeUrl(url: string): string | null {
   return /^https?:\/\//i.test(url) ? url : null
 }
 
-function Fact({ fact, label }: { fact: CheckedFact; label?: string }) {
+export function Fact({ fact, label }: { fact: CheckedFact; label?: string }) {
   const url = safeUrl(fact.source.url)
   return (
     <li className={styles.fact}>
@@ -45,13 +46,6 @@ function Fact({ fact, label }: { fact: CheckedFact; label?: string }) {
       </details>
     </li>
   )
-}
-
-function checkLine(check: SourceCheck): string {
-  const line = `Source check: ${check.verified} of ${check.total} facts verified`
-  if (check.removed.length === 0) return line
-  const reasons = [...new Set(check.removed.map((r) => r.reason))].join('; ')
-  return `${line} · ${check.removed.length} removed (${reasons})`
 }
 
 /** A prospect brief as a clean report (ui.md principle 4), every fact with its source. */

@@ -1,0 +1,69 @@
+/* The card itself uses BriefCard's styles; these are the battlecard's own parts. */
+
+.note {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.rival {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.rivalHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.rivalName {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.origin {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.named {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.found {
+  border: 1px solid var(--card-border);
+  color: var(--muted);
+}
+
+.wins {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wins > li > p {
+  color: var(--body);
+}
+
+.basis {
+  margin: 6px 0 0;
+  padding: 6px 10px 6px 24px;
+  border-left: 2px solid var(--ring);
+  background: var(--bg);
+  color: var(--body);
+}

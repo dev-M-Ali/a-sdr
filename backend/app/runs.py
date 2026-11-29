@@ -32,7 +32,9 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.usage import RunUsage
 
+from app.agents.battlecard import battlecard_as_text
 from app.agents.brief import brief_as_text
+from app.agents.competitor_analyst import CompetitorAnalyst
 from app.agents.emailer import Emailer
 from app.agents.handoff import Handoffs
 from app.agents.lead_finder import LeadFinder
@@ -65,6 +67,7 @@ PUBLIC_KINDS: Final = frozenset(
         "handoff_finished",
         "email",
         "leads",
+        "competitors",
         "run_finished",
     }
 )
@@ -162,6 +165,7 @@ class RunEngine:
         search: WebSearch | None = None,
         emailer_factory: Callable[[], Emailer] | None = None,
         lead_finder_factory: Callable[[], LeadFinder] | None = None,
+        analyst_factory: Callable[[], CompetitorAnalyst] | None = None,
     ) -> None:
         self.db = db
         self.settings = settings
@@ -173,6 +177,8 @@ class RunEngine:
         self._emailer: Emailer | None = None
         self._lead_finder_factory = lead_finder_factory
         self._lead_finder: LeadFinder | None = None
+        self._analyst_factory = analyst_factory
+        self._analyst: CompetitorAnalyst | None = None
         self._tasks: dict[UUID, tuple[UUID, asyncio.Task[None]]] = {}
         self._closing = False
         # Parallel tool calls save events at once; one save at a time keeps the ids committed
@@ -196,6 +202,8 @@ class RunEngine:
             self._emailer = self._emailer_factory()
         if self._lead_finder is None and self._lead_finder_factory is not None:
             self._lead_finder = self._lead_finder_factory()
+        if self._analyst is None and self._analyst_factory is not None:
+            self._analyst = self._analyst_factory()
         return self._agent
 
     # --- events ---
@@ -265,6 +273,8 @@ class RunEngine:
                     f"{c['name']}, {c['position']} ({c['id']})" for c in data["contacts"]
                 )
                 answer.append(f"(The Lead Finder verified on the web: {found})")
+            elif kind == "competitors":
+                answer.append(battlecard_as_text(data))
             elif kind == "email":
                 email = data["email"]
                 # A lead's address stays out of the model's input; a typed one is the user's.
@@ -277,12 +287,16 @@ class RunEngine:
 
     async def _chat_context(
         self, chat_id: UUID
-    ) -> tuple[list[str], dict[str, Any] | None, list[dict[str, Any]] | None]:
-        """This chat's user messages (for the Emailer's address check), its latest brief and
-        its latest verified leads (for `emailer(lead_id=…)` in a later turn)."""
+    ) -> tuple[
+        list[str], dict[str, Any] | None, list[dict[str, Any]] | None, dict[str, Any] | None
+    ]:
+        """This chat's user messages (for the Emailer's address check), its latest brief, its
+        latest verified leads (for `emailer(lead_id=…)` in a later turn) and its latest
+        battlecard (for win point ids in a later turn, D-049)."""
         texts: list[str] = []
         brief: dict[str, Any] | None = None
         leads: list[dict[str, Any]] | None = None
+        battlecard: dict[str, Any] | None = None
         for row in await self.db.read_events(chat_id):
             if row["kind"] == "user_message":
                 texts.append(row["data"]["text"])
@@ -291,7 +305,9 @@ class RunEngine:
             elif row["kind"] == "leads":
                 company = row["data"].get("company")
                 leads = [{"company": company, **c} for c in row["data"]["contacts"]]
-        return texts, brief, leads
+            elif row["kind"] == "competitors":
+                battlecard = row["data"]
+        return texts, brief, leads, battlecard
 
     def _stream_handler(
         self, chat_id: UUID, run_id: UUID, streamed: list[str]
@@ -327,6 +343,7 @@ class RunEngine:
             search=self.search,
             emailer=self._emailer,
             lead_finder=self._lead_finder,
+            competitor_analyst=self._analyst,
             handoffs=Handoffs(
                 max_calls=self.settings.max_subagent_calls_per_run,
                 max_gap_rounds=self.settings.max_gap_rounds_per_run,
@@ -339,7 +356,9 @@ class RunEngine:
         try:
             await self.save(chat_id, run_id, "run_started", {})
             history = await self._history(chat_id)
-            deps.user_texts, deps.brief, deps.leads = await self._chat_context(chat_id)
+            deps.user_texts, deps.brief, deps.leads, deps.battlecard = await self._chat_context(
+                chat_id
+            )
             async with asyncio.timeout(timeout):
                 result = await agent.run(
                     text,

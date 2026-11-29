@@ -80,7 +80,7 @@ This is the only copy. A slice or feature is done when:
 
 ## 6. Parallel sessions
 
-Parallel sessions are allowed (D-023). Each works in its own git worktree and branch.
+Parallel sessions are allowed (D-023). Each works in its own git worktree and branch. M3 and M4, two new agents, were built in parallel as an exception to the "not a second new agent" rule below (D-023, D-003).
 
 - **Roadmap and decisions on the branch:** each session edits roadmap.md and decisions.md on its own branch, with its session named on its task rows; the merge keeps both sides. When sessions overlap, reserve a block of decision IDs for each so they don't clash.
 - **Merge order, agreed up front:** the owner and the sessions agree which branch merges first. A later branch merges `origin/main` into itself and resolves the conflicts there, before its PR. Sessions may touch the same files under that order; after each merge, check that the earlier branch's changes survived (for example, grep for wording it replaced).

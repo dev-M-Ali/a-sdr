@@ -66,6 +66,24 @@ describe('chatReducer', () => {
     })
   })
 
+  it('adds a battlecard from a competitors event, without the named list', () => {
+    const fact = {
+      id: 'C1',
+      text: 'Builds data platforms.',
+      quote: 'Rival One builds data platforms',
+      source: { id: 'S7', title: 'About', url: 'https://rival.example', domain: 'rival.example', published: null },
+    }
+    const battlecard = {
+      prospect: 'Acme',
+      competitors: [{ name: 'Rival One', website: null, origin: 'found' as const, facts: [fact] }],
+      win_points: [{ id: 'W1', text: 'SSI ships IoT and AI together.', basis: ['Smart Pods'] }],
+      gaps: [],
+      check: { verified: 1, total: 1, removed: [] },
+    }
+    const state = apply([...textRun, { id: 5, run_id: run, type: 'competitors', named: [], ...battlecard }])
+    expect(state.items.at(-1)).toEqual({ kind: 'battlecard', id: 5, battlecard })
+  })
+
   it('ends a run with its message and clears the live text', () => {
     const state = apply([
       ...textRun,

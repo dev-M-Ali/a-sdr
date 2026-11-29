@@ -12,12 +12,13 @@ import { useBackendStatus } from './useBackendStatus'
 
 const SIDEBAR_ID = 'chat-sidebar'
 const WIDE = '(min-width: 900px)'
-// Real mid-size companies from three of SSI's industries, none listed as a client on SSI's
+// Real mid-size companies from two of SSI's industries, none listed as a client on SSI's
 // website (checked 2026-11-28, M1 plan). Each names what the company does, so a shared name
-// can't make the agent ask "which one?". The contacts are made up, on example.com (M2 plan).
+// can't make the agent ask "which one?". The Lead Finder finds the contact (M3); the Gymshark
+// card also runs the Competitor Analyst (M4).
 const STARTERS = [
   'Research Formlabs (formlabs.com), the 3D printer maker, and email the right decision-maker',
-  'Research Gymshark (gymshark.com), the fitness apparel brand, and email the right decision-maker',
+  'Research Gymshark (gymshark.com), the fitness apparel brand, show who SSI competes with for their work, and email the right decision-maker leading with our edge',
 ]
 
 const isWide = () => (typeof window.matchMedia === 'function' ? window.matchMedia(WIDE).matches : true)
