@@ -317,3 +317,5 @@ Roadmap (tasks, owner queue); decisions (D-060…D-063; D-003, D-023 and D-049 a
 
 - **`competitor_analyst` may be called again in the same run** (the "one call per run" rule above is dropped). The run's subagent caps still bound it: 6 subagent calls in all, 2 re-calls after `needs_input`. Each call saves a new battlecard; the latest one counts.
 - **`RUN_TIMEOUT_S` default 180 → 300 s**, for longer chains. Tools are still withdrawn below 60 s left (the analyst below 90 s). T6 keeps 300 s unless the owner changes it.
+- **Decision IDs, under the owner's edit-in-place rule** (rules change in place, with no superseding decisions or "Amended by" notes): D-060 (parallel sessions) was folded into D-023 and D-003; D-063 (win points to the Emailer) into D-049; D-061 and D-062 became one decision, **D-053**, with the Security exception edited in place in engineering.md. This plan keeps the original IDs as the record of what was approved.
+- **Eval case numbers:** M3 also used case 13, so M4's cases are **14–17** (they were 13–16 above).

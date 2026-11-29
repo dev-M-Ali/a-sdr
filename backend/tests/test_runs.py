@@ -2,8 +2,8 @@
 
 import asyncio
 import json
-from collections.abc import AsyncIterator
-from typing import Any
+from collections.abc import AsyncGenerator, AsyncIterator
+from typing import Any, cast
 from uuid import UUID
 
 import httpx2
@@ -18,7 +18,7 @@ from app.agents.main_agent import BRIEF_TOOL, build_main_agent
 from app.config import Settings
 from app.db import DatabaseUnavailableError
 from app.run_errors import friendly
-from app.runs import RunEngine
+from app.runs import PUBLIC_KINDS, RunEngine
 from app.tools.web_search import WebSearch
 from tests.fake_db import FakeDatabase
 from tests.fake_tavily import FakeTavily, found, make_search, result
@@ -427,10 +427,10 @@ async def test_stale_run_shows_as_interrupted_in_the_stream() -> None:
     assert event["type"] == "run_finished" and event["error_kind"] == "interrupted"
 
 
-def test_settings_defaults_from_the_m2_t6_measurements() -> None:
+def test_settings_defaults_from_the_m3_t6_measurements() -> None:
     settings = Settings(_env_file=None)
     # 300 s: the owner's choice for M4's longer chains (main-agent.md, budget math).
-    assert (settings.run_timeout_s, settings.runs_per_day) == (300.0, 25)
+    assert (settings.run_timeout_s, settings.runs_per_day) == (300.0, 15)
     assert settings.searches_per_day == 120  # O-30
 
 
@@ -521,6 +521,73 @@ async def test_a_follow_up_email_uses_the_chats_earlier_brief() -> None:
 
 
 @pytest.mark.anyio
+async def test_leads_reach_the_next_turns_history_and_the_emailers_context() -> None:
+    engine, db = make_engine(streamed_model(["ok"]))
+    chat = await db.create_session("leads")
+    run = await db.create_run(chat, timeout_s=60)
+    contact = {
+        "id": "L1",
+        "name": "Jane Doe",
+        "position": "CTO",
+        "email": "j•••@formlabs.com",
+    }
+    await db.append_event(chat, run_id=run, agent="main", kind="user_message", data={"text": "x"})
+    await db.append_event(
+        chat,
+        run_id=run,
+        agent="main",
+        kind="leads",
+        data={"company": "Formlabs", "domain": "formlabs.com", "contacts": [contact]},
+    )
+    await db.finish_run(run, status="done", usage={})
+
+    history = await engine._history(chat)
+    answer = str(history[1].parts[0].content)  # type: ignore[union-attr]
+    assert "Lead Finder verified" in answer and "Jane Doe, CTO (L1)" in answer
+    assert "formlabs.com" not in answer  # no address reaches the model
+    _, _, leads, _ = await engine._chat_context(chat)
+    assert leads == [{"company": "Formlabs", **contact}]  # the Emailer checks the company
+    assert "leads" in PUBLIC_KINDS  # so a refresh replays the leads card
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("show_full", "shown"),
+    [(False, "j\u2022\u2022\u2022@formlabs.com"), (True, "jane.doe@formlabs.com")],
+)
+async def test_the_stream_masks_leads_addresses_live_and_in_the_replay(
+    show_full: bool, shown: str
+) -> None:
+    db = FakeDatabase()
+    engine = RunEngine(
+        db=db.as_db(),
+        settings=Settings(_env_file=None, show_full_emails=show_full),
+        agent_factory=lambda: build_main_agent(streamed_model(["ok"])),
+    )
+    chat = await db.create_session("t")
+    run = await db.create_run(chat, timeout_s=60)
+    contacts = [{"id": "L1", "name": "Jane Doe", "email": "jane.doe@formlabs.com"}]
+    data = {"company": "Formlabs", "domain": "formlabs.com", "contacts": contacts}
+    sub = engine.hub.subscribe(chat)
+    await engine.save(chat, run, "leads", data)  # live
+    live = sub.queue.get_nowait()
+    assert live is not None and live["contacts"][0]["email"] == shown
+    assert db.events[-1]["data"]["contacts"][0]["email"] == "jane.doe@formlabs.com"  # stored
+    await db.finish_run(run, status="done", usage={})
+    engine.hub.unsubscribe(chat, sub)
+
+    # The replay after a refresh (stream is an async generator, so it can be closed).
+    stream = cast(AsyncGenerator[str], engine.stream(chat, after_id=0))
+    replayed = ""
+    async for chunk in stream:
+        replayed += chunk
+        if "leads" in chunk:
+            break
+    await stream.aclose()
+    assert shown in replayed and ("jane.doe@" in replayed) is show_full
+
+
+@pytest.mark.anyio
 async def test_a_battlecard_reaches_the_next_turns_history_context_and_replay() -> None:
     engine, db = make_engine(streamed_model(["unused"]))
     chat = await db.create_session("t")
@@ -546,6 +613,6 @@ async def test_a_battlecard_reaches_the_next_turns_history_context_and_replay() 
     answer = str(history[1].parts[0].content)  # type: ignore[union-attr]
     assert "compared SSI with Endava and Globant for Gymshark" in answer
     assert "W1 Smart Pods add a team." in answer
-    _, _, battlecard = await engine._chat_context(chat)
+    _, _, _, battlecard = await engine._chat_context(chat)
     assert battlecard is not None and battlecard["prospect"] == "Gymshark"
     assert "competitors" in runs.PUBLIC_KINDS

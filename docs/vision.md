@@ -28,10 +28,10 @@ Prospecting, researching leads, writing personalized emails, keeping social chan
 
 | # | Capability | Type | What it does |
 |---|---|---|---|
-| 1 | **Email Scraper** (lead finder) | Subagent | Finds leads for cold emailing, using Outscraper or similar with access to a set of its verified scrapers. |
+| 1 | **Lead Finder** (email scraper) | Subagent | Finds a qualified company's decision-makers through Hunter.io and checks each on the web; emails are masked (D-050…D-052). |
 | 2 | **Emailer** | Subagent | Writes each personalized email in full, every field included (recipient, subject, body, …), and "sends" it into the app's outbox: an in-app email client, with a notice that nothing is really sent (D-034). |
 | 3 | **Social Media Creator** | Subagent | Creates social posts: text plus image(s). No video. Whether it also publishes is open. **(proposed)** It produces ready-to-post drafts, and timers remind the user to post. |
-| 4 | **Competitor Analyst** | Subagent | Competitor analysis: a battlecard of SSI's likely competitors for a prospect, with sourced facts and "how SSI wins" points that can steer the email (D-061, D-063). |
+| 4 | **Competitor Analyst** | Subagent | Competitor analysis: a battlecard of SSI's likely competitors for a prospect, with sourced facts and "how SSI wins" points that can steer the email (D-053, D-049). |
 | 5 | **Campaign Strategist** | Expert subagent | Uses all relevant information to build an effective campaign plan: what to advertise or campaign about, which platforms, suggested ads and budget. **The user sets these up manually.** |
 | 6 | **Timers** | Plain function, not an agent | Starts a new session or sends a notification at a set time. Usable by the main agent, the Campaign Strategist and the Social Media Creator. |
 | 7 | More | TBD | Only after 1–6 are done. |

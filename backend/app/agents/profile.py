@@ -1,5 +1,5 @@
 """SSI's public profile with its bullets numbered P1…, so a win point can cite what it rests on
-(contract: docs/agents/competitor-analyst.md; plan: M4; D-061)."""
+(contract: docs/agents/competitor-analyst.md; plan: M4; D-053)."""
 
 from pathlib import Path
 from typing import Final

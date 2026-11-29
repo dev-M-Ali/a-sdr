@@ -1,6 +1,6 @@
 # Agents
 
-Each agent has a contract doc here, created from [_template.md](_template.md) when work on it starts (e.g. `email-scraper.md`). These docs are the **interfaces between agents**: a session building one agent reads the docs of the agents it calls or is called by, not their code.
+Each agent has a contract doc here, created from [_template.md](_template.md) when work on it starts (e.g. `lead-finder.md`). These docs are the **interfaces between agents**: a session building one agent reads the docs of the agents it calls or is called by, not their code.
 
 ## Roster
 
@@ -8,9 +8,9 @@ Each agent has a contract doc here, created from [_template.md](_template.md) wh
 |---|---|---|---|
 | Main agent (A-SDR) | Talks to the user, plans, delegates to subagents, combines results; uses the shared web search tool. In M1, alone: the prospect deep-dive (D-041) | building | [main-agent.md](main-agent.md) |
 | Emailer | Writes a personalized cold email (all fields) from the checked brief; code saves it to the in-app outbox, and no email leaves the app (D-034) | building | [emailer.md](emailer.md) |
-| Email Scraper | Finds leads for cold emailing via Outscraper or similar verified scrapers | planned | TBD |
+| Lead Finder | Finds a qualified company's decision-maker through Hunter.io, checks them on the web, returns masked contacts (D-050…D-052) | building | [lead-finder.md](lead-finder.md) |
 | Social Media Creator | Creates posts: text plus image(s), no video | planned | TBD |
-| Competitor Analyst | Writes a battlecard: SSI's likely competitors for a prospect, sourced facts on each, and "how SSI wins" points; uses the shared web search (D-061) | building | [competitor-analyst.md](competitor-analyst.md) |
+| Competitor Analyst | Writes a battlecard: SSI's likely competitors for a prospect, sourced facts on each, and "how SSI wins" points; uses the shared web search (D-053) | building | [competitor-analyst.md](competitor-analyst.md) |
 | Campaign Strategist | Plans campaigns: what to promote, platforms, suggested ads, budget | planned | TBD |
 | Timers *(function, not an agent)* | Starts a new session or sends a notification at a set time | planned | TBD |
 

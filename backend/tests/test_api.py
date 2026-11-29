@@ -109,6 +109,21 @@ async def test_outbox_lists_every_chats_emails_newest_first() -> None:
     assert isinstance(listed[0]["id"], int)
 
 
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("show_full", "shown"), [(False, "j•••@acme.example"), (True, "jane@acme.example")]
+)
+async def test_outbox_masks_a_leads_address_unless_the_toggle_is_on(
+    show_full: bool, shown: str
+) -> None:
+    s = Setup(show_full_emails=show_full)
+    chat = await s.db.create_session("t")
+    email = {"to_email": "jane@acme.example", "subject": "Hi", "body": "Hi", "from_lead": True}
+    await s.db.append_event(chat, agent="main", kind="email", data={"email": email})
+    assert s.client.get("/api/outbox").json()[0]["to_email"] == shown
+    assert s.db.events[-1]["data"]["email"]["to_email"] == "jane@acme.example"  # stored true
+
+
 @pytest.mark.parametrize(
     ("text", "status", "kind"), [("x" * 1001, 413, "input_too_long"), ("   ", 422, "other")]
 )

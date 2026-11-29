@@ -1,4 +1,4 @@
-"""The competitor check (M4, D-062): code only, no model."""
+"""The competitor check (M4, D-053): code only, no model."""
 
 from typing import Any
 

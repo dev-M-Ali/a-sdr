@@ -1,4 +1,4 @@
-"""The battlecard the Competitor Analyst returns (D-061).
+"""The battlecard the Competitor Analyst returns (D-053).
 
 Contract: docs/agents/competitor-analyst.md.
 

@@ -148,6 +148,12 @@ def main() -> int:
         health.get("search") == "configured" or (args.local and health.get("search") == "missing"),
         health.get("search", "?"),
     )
+    # The Lead Finder (M3) needs the Hunter key live; a local server may run without it.
+    report.check(
+        "backend lead search is configured",
+        health.get("leads") == "configured" or (args.local and health.get("leads") == "missing"),
+        health.get("leads", "?"),
+    )
 
     # 1b. Chat API, without starting a run (no spend).
     status, _, body = fetch(f"{backend}/api/chats")

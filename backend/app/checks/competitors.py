@@ -1,4 +1,4 @@
-"""The competitor check on every battlecard (D-062; docs/agents/competitor-analyst.md).
+"""The competitor check on every battlecard (D-053; docs/agents/competitor-analyst.md).
 
 Code only. A fact is kept when its quote is word for word in the cited result and names the
 rival (or the result is the rival's own site, a domain code derives from the name, never the

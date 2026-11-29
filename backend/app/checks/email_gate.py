@@ -76,7 +76,7 @@ def check_draft(
     """The issues with a draft (empty when it passes).
 
     `facts` maps each brief fact or signal id to its text and quote; `ssi` is the SSI profile;
-    `wins` maps each chosen win point id (D-063) to its text and profile lines. Numbers in the
+    `wins` maps each chosen win point id (D-049) to its text and profile lines. Numbers in the
     body must appear in a cited fact or win point or in the profile, so no metric is invented.
     """
     issues: list[str] = []

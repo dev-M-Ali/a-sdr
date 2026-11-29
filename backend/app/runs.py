@@ -37,11 +37,13 @@ from app.agents.brief import brief_as_text
 from app.agents.competitor_analyst import CompetitorAnalyst
 from app.agents.emailer import Emailer
 from app.agents.handoff import Handoffs
+from app.agents.lead_finder import LeadFinder
 from app.agents.main_agent import BRIEF_TOOL, USAGE_LIMITS, MainDeps, ModelStoppedError
 from app.config import Settings
 from app.db import Database, DatabaseUnavailableError
 from app.llm import classify_llm_error
 from app.run_errors import ErrorKind, friendly
+from app.tools.leads import for_public
 from app.tools.web_search import SearchUnavailableError, WebSearch
 
 logger = logging.getLogger("app.runs")
@@ -64,6 +66,7 @@ PUBLIC_KINDS: Final = frozenset(
         "handoff_started",
         "handoff_finished",
         "email",
+        "leads",
         "competitors",
         "run_finished",
     }
@@ -88,13 +91,13 @@ def error_kind(exc: BaseException) -> ErrorKind:
     return "other"
 
 
-def public_event(row: dict[str, Any]) -> dict[str, Any]:
+def public_event(row: dict[str, Any], *, show_full_emails: bool = False) -> dict[str, Any]:
     run_id = row.get("run_id")
     return {
         "id": row["id"],
         "type": row["kind"],
         "run_id": None if run_id is None else str(run_id),
-        **row["data"],
+        **for_public(row["kind"], row["data"], show_full=show_full_emails),
     }
 
 
@@ -161,6 +164,7 @@ class RunEngine:
         agent_factory: Callable[[], MainAgent],
         search: WebSearch | None = None,
         emailer_factory: Callable[[], Emailer] | None = None,
+        lead_finder_factory: Callable[[], LeadFinder] | None = None,
         analyst_factory: Callable[[], CompetitorAnalyst] | None = None,
     ) -> None:
         self.db = db
@@ -171,6 +175,8 @@ class RunEngine:
         self._agent: MainAgent | None = None
         self._emailer_factory = emailer_factory
         self._emailer: Emailer | None = None
+        self._lead_finder_factory = lead_finder_factory
+        self._lead_finder: LeadFinder | None = None
         self._analyst_factory = analyst_factory
         self._analyst: CompetitorAnalyst | None = None
         self._tasks: dict[UUID, tuple[UUID, asyncio.Task[None]]] = {}
@@ -194,6 +200,8 @@ class RunEngine:
             self._agent = self._agent_factory()
         if self._emailer is None and self._emailer_factory is not None:
             self._emailer = self._emailer_factory()
+        if self._lead_finder is None and self._lead_finder_factory is not None:
+            self._lead_finder = self._lead_finder_factory()
         if self._analyst is None and self._analyst_factory is not None:
             self._analyst = self._analyst_factory()
         return self._agent
@@ -208,7 +216,8 @@ class RunEngine:
                 chat_id, run_id=run_id, agent=AGENT, kind=kind, data=data
             )
             event = {"id": event_id, "type": kind, "run_id": str(run_id), **data}
-            self.hub.publish(chat_id, event)
+            shown = for_public(kind, data, show_full=self.settings.show_full_emails)
+            self.hub.publish(chat_id, {**event, **shown})
         return event
 
     def _publish_delta(self, chat_id: UUID, run_id: UUID, text: str, streamed: list[str]) -> None:
@@ -259,12 +268,19 @@ class RunEngine:
                 answer.append(data["text"])
             elif kind == "brief":
                 answer.append(brief_as_text(data["brief"]))
+            elif kind == "leads":
+                found = "; ".join(
+                    f"{c['name']}, {c['position']} ({c['id']})" for c in data["contacts"]
+                )
+                answer.append(f"(The Lead Finder verified on the web: {found})")
             elif kind == "competitors":
                 answer.append(battlecard_as_text(data))
             elif kind == "email":
                 email = data["email"]
+                # A lead's address stays out of the model's input; a typed one is the user's.
+                to = email.get("to_name") or email["to_email"]
                 answer.append(
-                    f"(The Emailer wrote an email to {email['to_email']}, saved in the outbox: "
+                    f"(The Emailer wrote an email to {to}, saved in the outbox: "
                     f'"{email["subject"]}")'
                 )
         close_answer()
@@ -272,20 +288,27 @@ class RunEngine:
 
     async def _chat_context(
         self, chat_id: UUID
-    ) -> tuple[list[str], dict[str, Any] | None, dict[str, Any] | None]:
-        """This chat's user messages (for the Emailer's address check), its latest brief and its
-        latest battlecard (for win point ids in a later turn, D-063)."""
+    ) -> tuple[
+        list[str], dict[str, Any] | None, list[dict[str, Any]] | None, dict[str, Any] | None
+    ]:
+        """This chat's user messages (for the Emailer's address check), its latest brief, its
+        latest verified leads (for `emailer(lead_id=…)` in a later turn) and its latest
+        battlecard (for win point ids in a later turn, D-049)."""
         texts: list[str] = []
         brief: dict[str, Any] | None = None
+        leads: list[dict[str, Any]] | None = None
         battlecard: dict[str, Any] | None = None
         for row in await self.db.read_events(chat_id):
             if row["kind"] == "user_message":
                 texts.append(row["data"]["text"])
             elif row["kind"] == "brief":
                 brief = row["data"]["brief"]
+            elif row["kind"] == "leads":
+                company = row["data"].get("company")
+                leads = [{"company": company, **c} for c in row["data"]["contacts"]]
             elif row["kind"] == "competitors":
                 battlecard = row["data"]
-        return texts, brief, battlecard
+        return texts, brief, leads, battlecard
 
     def _stream_handler(
         self, chat_id: UUID, run_id: UUID, streamed: list[str]
@@ -320,6 +343,7 @@ class RunEngine:
             deadline=time.monotonic() + timeout,
             search=self.search,
             emailer=self._emailer,
+            lead_finder=self._lead_finder,
             competitor_analyst=self._analyst,
             handoffs=Handoffs(
                 max_calls=self.settings.max_subagent_calls_per_run,
@@ -333,7 +357,9 @@ class RunEngine:
         try:
             await self.save(chat_id, run_id, "run_started", {})
             history = await self._history(chat_id)
-            deps.user_texts, deps.brief, deps.battlecard = await self._chat_context(chat_id)
+            deps.user_texts, deps.brief, deps.leads, deps.battlecard = await self._chat_context(
+                chat_id
+            )
             async with asyncio.timeout(timeout):
                 result = await agent.run(
                     text,
@@ -401,13 +427,14 @@ class RunEngine:
 
     async def stream(self, chat_id: UUID, after_id: int) -> AsyncIterator[str]:
         sub = self.hub.subscribe(chat_id)  # first, so nothing published during the replay is lost
+        show_full = self.settings.show_full_emails
         try:
             await self.db.expire_stale_runs(message=friendly("interrupted"), session_id=chat_id)
             last = after_id
             for row in await self.db.read_events(chat_id, after_id=after_id):
                 last = row["id"]
                 if row["kind"] in PUBLIC_KINDS:
-                    yield sse(public_event(row))
+                    yield sse(public_event(row, show_full_emails=show_full))
             remote = await self._running_elsewhere(chat_id)
             quiet_since = time.monotonic()
             while not self._closing and not sub.overflowed:
@@ -422,7 +449,7 @@ class RunEngine:
                             last = row["id"]
                             if row["kind"] in PUBLIC_KINDS:
                                 quiet_since = time.monotonic()
-                                yield sse(public_event(row))
+                                yield sse(public_event(row, show_full_emails=show_full))
                         await self.db.expire_stale_runs(
                             message=friendly("interrupted"), session_id=chat_id
                         )

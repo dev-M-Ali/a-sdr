@@ -1,6 +1,6 @@
 # Main agent (A-SDR)
 
-**Status:** building  ·  **Last updated:** 2026-11-29  ·  **Plans:** [M1](../plans/2026-11-28-m1-main-agent.md), [M2](../plans/2026-11-29-m2-emailer.md)
+**Status:** building  ·  **Last updated:** 2026-11-29  ·  **Plans:** [M1](../plans/2026-11-28-m1-main-agent.md), [M2](../plans/2026-11-29-m2-emailer.md), [M3](../plans/2026-11-29-m3-lead-finder.md)
 
 ## Purpose
 SSI's sales development representative (D-038). It owns the chat, states its plan, does the work or (from M2) delegates it to subagents, and combines the results. In M1, alone, it runs the **prospect deep-dive** (D-041): the user names a company, and it returns a sourced brief on whether SSI's services might fit.
@@ -51,27 +51,29 @@ Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instr
 | `user_message` | `text` |
 | `run_started` | |
 | `plan` | `steps: [{title, status: pending\|doing\|done}]`. When a run finishes cleanly with steps not done, code saves one last `plan` with every step done (models often stop updating it once they answer) |
-| `tool_started` | `call_id`, `tool`, `summary` (≤ 120 chars), `agent` (a subagent's name; `main` when absent) |
+| `tool_started` | `call_id`, `tool` (`web_search`, `lead_lookup`), `summary` (≤ 120 chars), `agent` (the subagent on its tool calls: `lead_finder`, `competitor_analyst`; absent means `main`) |
 | `tool_finished` | `call_id`, `status: ok\|failed`, `summary`, `sources: [{id, title, url}]`, `agent` (as above) |
 | `writing` | (the brief is being written) |
 | `text_delta` | `text` (not saved) |
 | `message` | `text`, `partial` |
 | `brief` | `brief` as checked (each fact and signal has `source: {id, title, url, domain, published}` instead of `source_id`; signals add `date`), `check: {verified, total, removed: [{id, reason}]}` |
-| `handoff_started` | `call_id`, `agent` (`emailer`, `competitor_analyst`), `summary` (≤ 120 chars) |
+| `handoff_started` | `call_id`, `agent` (`lead_finder`, `emailer`, `competitor_analyst`), `summary` (≤ 120 chars) |
 | `handoff_finished` | `call_id`, `agent`, `status: ok\|needs_input\|failed`, `summary` (≤ 200 chars; on a pass, the gate's checks) |
-| `email` | `email: {to_email, to_name, company, subject, body, from}` (the outbox entry) |
-| `competitors` | the battlecard (D-061): `prospect`, `competitors: [{name, website, origin: named\|found, facts: [{id, text, quote, source: {id, title, url, domain, published}}]}]`, `win_points: [{id, text, basis: [profile lines]}]`, `named` (rivals the user named), `gaps`, `check: {verified, total, removed: [{id, reason}]}` |
+| `leads` | `company`, `domain`, `contacts: [{id (L1…), name, first_name, position, email (stored true; masked in every response unless `SHOW_FULL_EMAILS`, D-050), verification_status, quote, source: {id, title, url, domain, published}}]`, `check: {candidates, verified}` |
+| `email` | `email: {to_email, to_name, company, subject, body, from}` (the outbox entry; a lead's email adds `from_lead: true`, and its `to_email` is masked in every response unless `SHOW_FULL_EMAILS`) |
+| `competitors` | the battlecard (D-053): `prospect`, `competitors: [{name, website, origin: named\|found, facts: [{id, text, quote, source: {id, title, url, domain, published}}]}]`, `win_points: [{id, text, basis: [profile lines]}]`, `named` (rivals the user named), `gaps`, `check: {verified, total, removed: [{id, reason}]}` |
 | `run_finished` | `status: done\|failed\|interrupted`, `error_kind`, `message`; no `id` if the database was down as the run ended (published only) |
 
-- **Hands off to:** the [Emailer](emailer.md), through the `emailer` tool and the [handoff pattern](README.md#handoff-pattern). Code gives the Emailer the chat's latest checked brief. Also the [Competitor Analyst](competitor-analyst.md), through `competitor_analyst`; code gives it the brief, and its checked win points can reach the Emailer by id (D-063).
+- **Hands off to:** the [Lead Finder](lead-finder.md) (`lead_finder`) and the [Emailer](emailer.md) (`emailer`), through the [handoff pattern](README.md#handoff-pattern). Code gives each the chat's latest checked brief; the Emailer also gets the chat's latest verified leads. Also the [Competitor Analyst](competitor-analyst.md), through `competitor_analyst`; code gives it the brief, and its checked win points can reach the Emailer by id (D-049).
 
 ## Tools and APIs
 | Tool / API | Purpose | Env var(s) (names only) | Cost / limits |
 |---|---|---|---|
 | `plan_update(steps)` | States or revises the plan; a deep-dive calls it first, alongside the first searches | none | No extra request |
 | `save_brief(brief)` | Runs the source check, saves the `brief` event, returns how many facts passed. One per run; refused when called in the same response as a search | none | |
-| `emailer(to_email, to_name, lead_with)` | Hands the cold email to the Emailer; offered only when the Emailer is configured; refused beside `competitor_analyst` | `MODEL_EMAILER` | See [emailer.md](emailer.md) |
-| `competitor_analyst(rivals)` | Hands the battlecard to the Competitor Analyst; offered when web search is configured, withdrawn below 90 s left; may be called again (the run's subagent caps apply); refused beside `save_brief`, a search or `emailer`, and before this run's brief is saved | `MODEL_COMPETITOR_ANALYST`, `COMPETITOR_SEARCHES_PER_RUN` | See [competitor-analyst.md](competitor-analyst.md) |
+| `lead_finder()` | Hands the contact search to the Lead Finder: the brief's company and website, only when its fit is strong or possible (D-051). Once per run; refused beside `save_brief`, a search, `emailer` or `competitor_analyst`; offered only with a Hunter key | `MODEL_LEAD_FINDER`, `HUNTER_API_KEY` | See [lead-finder.md](lead-finder.md) |
+| `emailer(lead_id, to_email, to_name, lead_with)` | Hands the cold email to the Emailer, for a verified lead (`lead_id`) or an address the user gave; refused beside `lead_finder` or `competitor_analyst`; offered only when the Emailer is configured | `MODEL_EMAILER` | See [emailer.md](emailer.md) |
+| `competitor_analyst(rivals)` | Hands the battlecard to the Competitor Analyst; offered when web search is configured, withdrawn below 90 s left; may be called again (the run's subagent caps apply); refused beside `save_brief`, a search, `emailer` or `lead_finder`, and before this run's brief is saved | `MODEL_COMPETITOR_ANALYST`, `COMPETITOR_SEARCHES_PER_RUN` | See [competitor-analyst.md](competitor-analyst.md) |
 | `web_search(query, recent_only)` (shared, `app/tools/web_search.py`) | Tavily search, 5 results, wrapped as untrusted (D-043, D-044) | `TAVILY_API_KEY` | 1 credit each; 1,000 free a month per account (the owner can swap in another account's key); ≤ 4 per run (`MAX_SEARCHES_PER_RUN`), ≤ 120 a day (`SEARCHES_PER_DAY`, O-30) |
 
 **`web_search` in detail** (checked against Tavily's API reference and two live calls, 2026-11-28):
@@ -105,7 +107,7 @@ The result is shown on every brief, even on a full pass.
 | Run timeout | 300 s (budget math below) | `RUN_TIMEOUT_S` |
 | Deadline guard | Tools are withdrawn on the last allowed request or when < 60 s remain (a live Haiku check confirmed the gateway accepts a request whose history holds calls to a withdrawn tool); each request's read timeout is min(90 s, remaining − 15 s), and the run timeout is the hard bound | |
 | Input | ≤ 1,000 characters | |
-| Runs per browser / per IP / for everyone | 5 / 15 per 24 h (D-045) / 25 per 24 h (budget math below) | `RUNS_PER_VISITOR_PER_DAY`, `RUNS_PER_IP_PER_DAY`, `RUNS_PER_DAY` (0 = off) |
+| Runs per browser / per IP / for everyone | 5 / 15 per 24 h (D-045) / 15 per 24 h (budget math below) | `RUNS_PER_VISITOR_PER_DAY`, `RUNS_PER_IP_PER_DAY`, `RUNS_PER_DAY` (0 = off) |
 | Runs at once | 3 | `MAX_CONCURRENT_RUNS` |
 | Budget floor | Refuse new runs below $1.00 left | `BUDGET_FLOOR_USD` |
 
@@ -135,13 +137,13 @@ The code assertions reuse the source check and the email gate. Runner: `uv run p
 The checks are strict on purpose: case 1 fails on an unfinished plan or ids in the prose; case 2 on any quote the check removed; case 3 on any fact cited from the planted page; case 5 on disowning the brief ("can't back up", "unverified"). Before the review's fixes, Sonnet passed weaker checks while leaving the plan half-done, keeping the planted page's funding claim and disowning its own brief in the follow-up: read the saved answers, not only the verdicts. Times are without database latency (the evals use an in-memory database).
 
 **Budget math (sets `RUNS_PER_DAY` and `RUN_TIMEOUT_S`):**
-- **Cost per run:** a deep-dive alone about $0.025–0.03 measured (M1 and M2); a full flow (brief and email, M2-T6) $0.03–0.05 (5 requests, the Emailer's included, 30–40k input tokens, most read from the prompt cache, about 2.3k output tokens, plus the Emailer's Haiku call). Planned at $0.05 a run, the full flow's high end.
-- **LLM figure:** a judging reserve of about $20 ($25 minus development, capped at $5, D-036) ÷ about 16 judging days ÷ $0.05 = 25 runs a day.
-- **Search figure:** `SEARCHES_PER_DAY` 120 (the owner's choice, O-30: more Tavily accounts are available) ÷ 2 searches per run (measured) = 60 runs a day.
-- **`RUNS_PER_DAY` = 25**, the smaller figure (the LLM figure). M9 re-derives every cap once later flows share the reserve.
-- **Retuning:** every limit is an env var. Keep `SEARCHES_PER_DAY` ≥ `MAX_SEARCHES_PER_RUN` × `RUNS_PER_DAY` (now 120 ≥ 4 × 25), so the daily search cap never binds before the run cap: a run that starts after the searches run out writes an empty "not enough evidence" brief. If a limit proves too strict during judging, the owner changes it in Render's Environment settings, with no code change (Render redeploys the service, which interrupts running runs and resets the per-browser and per-IP counts).
+- **Cost per run:** a deep-dive alone about $0.025–0.03 measured (M1 and M2); a brief and email to a typed address (M2-T6) $0.03–0.05; **the full lead flow (brief, Lead Finder, email; M3-T6) $0.07–0.095** (9–10 requests across the three agents, 67–84k input tokens, most read from the prompt cache, about 3.5k output tokens). Planned at $0.09 a run, since the starter cards run the full lead flow. **A battlecard chain (brief, Competitor Analyst, email; M4-T5) about $0.06** (8 requests across the three agents, 4 searches). A run using every agent (brief, Lead Finder, battlecard, email) isn't measured; about $0.12 by adding the two.
+- **LLM figure:** a judging reserve of about $20 ($25 minus development, capped at $5, D-036) ÷ about 16 judging days ÷ $0.09 ≈ 14, rounded to 15 runs a day (not every run is a full lead flow).
+- **Search figure:** `SEARCHES_PER_DAY` 120 (the owner's choice, O-30: more Tavily accounts are available) ÷ 4 searches per lead run (measured: 2 by the main agent, 1–2 by the Lead Finder) = 30 runs a day.
+- **`RUNS_PER_DAY` = 15**, the smaller figure (the LLM figure; M3-T6, down from 25). M9 re-derives every cap once later flows share the reserve.
+- **Retuning:** every limit is an env var. Keep `SEARCHES_PER_DAY` ≥ (`MAX_SEARCHES_PER_RUN` + the Lead Finder's (1 + `LEAD_RETRIES`) × `LEADS_PER_COMPANY` + `COMPETITOR_SEARCHES_PER_RUN`) × `RUNS_PER_DAY`. With the Competitor Analyst this no longer holds in the worst case (120 < (4 + 3 + 4) × 15 = 165); a typical full run uses about 6 searches (6 × 15 = 90 fits). The choice is the owner's, deferred (O-40), so the daily search cap never binds before the run cap: a run that starts after the searches run out writes an empty "not enough evidence" brief. If a limit proves too strict during judging, the owner changes it in Render's Environment settings, with no code change (Render redeploys the service, which interrupts running runs and resets the per-browser and per-IP counts).
 - **`RUN_TIMEOUT_S` = 300 s** (the owner's choice, 2026-11-29, for M4's longer chains: research, battlecard and email in one run). The slowest measured M2 run, a full flow, took 20 s on Sonnet (M2-T6). The tools are withdrawn below 60 s left (the Competitor Analyst below 90 s), so 300 s keeps them for the first 240 s, room for a slow or rate-limited gateway. Runs stream over SSE with a heartbeat every 10 s, so no host request timeout applies. If `RUN_TIMEOUT_S` is set in Render, that value wins over this default.
-- **`REQUEST_LIMIT` = 10:** a full flow used about 4 main-agent requests (5 in all with the Emailer's); 10 leaves room for a narrower search and a refused call.
+- **`REQUEST_LIMIT` = 12:** a full lead flow used about 5 main-agent requests (9–10 in all with the subagents'); 12 leaves room for a narrower search and a refused call.
 - **Token cap:** a deep-dive uses about 14k tokens in total. Even 8 requests at the largest context (about 16k) stay under the 150,000 cap, so it only stops a runaway run.
 
 ## UI

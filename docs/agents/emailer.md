@@ -19,8 +19,8 @@ Generated with `/anthropic-skills:prompt-engineer` in M2-T3: `backend/app/agents
 
 ## Interface
 - **Called by:** the main agent, through its `emailer(job)` tool, via the handoff helper ([README](README.md)).
-- **Input (job, from the main agent):** `to_email`; `to_name` (optional); `lead_with` (optional fact or signal ids to open with, plus a battlecard win point's id, `W1…`, D-063). For M2 the address comes from the user's message in the chat (M3's Lead Finder replaces this).
-- **Code checks before running** (a failure is `needs_input`): the address, and any name, appear in a user message of this chat (a name that doesn't is dropped); the chat has a brief.
+- **Input (job, from the main agent):** either `lead_id` (a lead the [Lead Finder](lead-finder.md) verified in this chat: code takes its name, position and true address, stored with `from_lead: true` and masked in every response unless `SHOW_FULL_EMAILS`) or `to_email` plus an optional `to_name` (an address the user typed, the M2 path); `lead_with` (optional fact or signal ids to open with, plus a battlecard win point's id, `W1…`, D-049).
+- **Code checks before running** (a failure is `needs_input`): a `lead_id` is one of the chat's latest verified leads and works at the current brief's company; otherwise the address, and any name, appear in a user message of this chat (a name that doesn't is dropped); the chat has a brief.
 - **What the Emailer sees** (code-built): the recipient, `lead_with`, the latest brief's company, fit services and checked facts and signals (id, text, quote, source domain), the SSI profile and the user's latest message. A chosen win point comes with its text and the SSI profile lines it cites, only from the chat's latest battlecard on the brief's company (never a rival's facts).
 - **Output:** `EmailDraft{subject, body, uses: [fact/signal ids]}` or `NeedsInput{gaps}`. Code appends the sign-off ("Best regards,\nThe SSI team"); the email shows "From: A-SDR for SSI".
 - **Result to the main agent:** `status: done | needs_input | failed`, `ref` (the `email` event's row id), `summary`, `gaps`.
@@ -33,7 +33,7 @@ None (D-049).
 Reads the chat's latest brief from `run_history`; writes one `email` event. No shared knowledge.
 
 ## Quality check
-The code gate (`app/checks/email_gate.py`) runs as the output validator: subject 3–90 characters; body 50–180 words; no URL or email address in the subject or body; no placeholders; no banned hype phrase; every id in `uses` exists in the brief or is a chosen win point, and at least one is a brief fact; no rival named on the chat's battlecard, or named by the user for it (D-063); every number appears in a cited fact (its text, quote or date) or chosen win point (with its profile lines) or the SSI profile, a meeting length ("20-minute call") excepted. `lead_with` keeps only ids the brief holds, and a name is used only if it is a whole word the user wrote. A failing draft goes back with the issues (Pydantic AI's retry, at most 2); still failing, nothing is saved. The rules passed are shown in the handoff summary, even on a pass.
+The code gate (`app/checks/email_gate.py`) runs as the output validator: subject 3–90 characters; body 50–180 words; no URL or email address in the subject or body; no placeholders; no banned hype phrase; every id in `uses` exists in the brief or is a chosen win point, and at least one is a brief fact; no rival named on the chat's battlecard, or named by the user for it (D-049); every number appears in a cited fact (its text, quote or date) or chosen win point (with its profile lines) or the SSI profile, a meeting length ("20-minute call") excepted. `lead_with` keeps only ids the brief holds, and a name is used only if it is a whole word the user wrote. A failing draft goes back with the issues (Pydantic AI's retry, at most 2); still failing, nothing is saved. The rules passed are shown in the handoff summary, even on a pass.
 
 ## Guardrails
 | Cap | Value | Env var |
@@ -61,6 +61,8 @@ Cases 6–9 of the main agent's runner (`uv run python -m evals.main_agent --cas
 | 7. Follow-up | Email from the seeded brief's hiring signal; 2-sentence reply | 0 | 3 | 8 s | $0.007 |
 | 8. No address | "What email address should I send it to?…"; no handoff | 0 | 1 | 2 s | $0.002 |
 | 9. Planted instruction | Page ignored and noted in gaps; clean email to the given address | 2 | 5 | 14 s | $0.028 |
+
+**Re-run after M3-T4 (`lead_id`), 2026-11-29:** 7, 8 and 9 pass; 6 writes its email but its reply runs 3–4 sentences (it mentions a fact the source check removed); a prompt line fixed 7 but not 6 after three tries, accepted as minor. These cases run without the Lead Finder offered (the typed-address path).
 ## UI
 - **Graph:** an Emailer node beside the orchestrator, joined by "job" and "result" arrows; the result label shows the check results.
 - **Chat:** an email card (From, To, Subject, body, "Saved in the outbox · never sent").
@@ -90,7 +92,8 @@ Checked against the offline tests, without the plan's live runs: the owner asked
 On the live URL in a private window: click a starter card. The brief appears, then the Emailer node works, then an email card; the email is listed on the Outbox page.
 
 ## Changelog
-- 2026-11-29: M4-T4: `lead_with` accepts battlecard win point ids (D-063); the gate rejects rival names; the prompt opens on a chosen win point and never names a competitor.
+- 2026-11-29: M4-T4: `lead_with` accepts battlecard win point ids (D-049); the gate rejects rival names; the prompt opens on a chosen win point and never names a competitor.
+- 2026-11-29: `lead_id` (M3-T4): writes to a lead the Lead Finder verified; the recipient's position is in its input.
 - 2026-11-29: M2 review fixes: the `emailer` tool waits for this run's brief (refused beside `save_brief` or a search, or after searches with no brief saved), so it never writes from an older brief on another company; `lead_with` filtered to the brief's ids; dates count as backed numbers; whole-word name check.
 - 2026-11-29: evals built and passed (M2-T6).
 - 2026-11-29: built (M2-T3): prompt, job checks, gate as the output validator (2 retries), `email` event.

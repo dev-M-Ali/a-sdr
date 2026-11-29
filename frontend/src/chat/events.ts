@@ -58,6 +58,26 @@ export interface Email {
   from: string
 }
 
+/** A decision-maker the Lead Finder verified on the web (D-050…D-052). */
+export interface Lead {
+  id: string
+  name: string
+  first_name: string
+  position: string
+  /** Masked (j•••@acme.com) unless the owner's SHOW_FULL_EMAILS toggle is on. */
+  email: string
+  verification_status: string
+  quote: string
+  source: SourceRef
+}
+
+export interface LeadsResult {
+  company: string
+  domain: string
+  contacts: Lead[]
+  check: { candidates: number; verified: number }
+}
+
 export type HandoffStatus = 'working' | 'ok' | 'needs_input' | 'failed'
 
 interface Saved {
@@ -69,13 +89,21 @@ export type PublicEvent =
   | (Saved & { type: 'user_message'; text: string })
   | (Saved & { type: 'run_started' })
   | (Saved & { type: 'plan'; steps: PlanStep[] })
-  | (Saved & { type: 'tool_started'; call_id: string; tool: string; summary: string })
+  | (Saved & {
+      type: 'tool_started'
+      call_id: string
+      tool: string
+      summary: string
+      /** The subagent that made the call; absent means the orchestrator. */
+      agent?: string
+    })
   | (Saved & {
       type: 'tool_finished'
       call_id: string
       status: 'ok' | 'failed'
       summary: string
       sources?: { id: string; title: string; url: string }[]
+      agent?: string
     })
   | (Saved & { type: 'writing' })
   | { type: 'text_delta'; run_id: string; text: string; id?: undefined }
@@ -90,6 +118,7 @@ export type PublicEvent =
       summary: string
     })
   | (Saved & { type: 'email'; email: Email })
+  | (Saved & { type: 'leads' } & LeadsResult)
   | {
       // No id when the database was down as the run finished: it was only published.
       id?: number
@@ -105,11 +134,14 @@ export type ChatItem =
   | { kind: 'assistant'; id: number; text: string; partial: boolean }
   | { kind: 'brief'; id: number; brief: Brief; check: SourceCheck }
   | { kind: 'email'; id: number; email: Email }
+  | { kind: 'leads'; id: number; leads: LeadsResult }
   | { kind: 'notice'; id: number; text: string }
 
 export interface ToolCall {
   callId: string
   tool: string
+  /** Who made the call: 'main' (the orchestrator) or a subagent such as 'lead_finder'. */
+  agent: string
   summary: string
   status: 'working' | 'ok' | 'failed'
   /** What the call found ("5 results from 4 sites", "Search failed"), once it finishes. */
@@ -186,7 +218,13 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         writing: false, // a refused save_brief, then more searches: not writing any more
         tools: [
           ...state.tools,
-          { callId: event.call_id, tool: event.tool, summary: event.summary, status: 'working' },
+          {
+            callId: event.call_id,
+            tool: event.tool,
+            agent: event.agent ?? 'main',
+            summary: event.summary,
+            status: 'working',
+          },
         ],
       }
     case 'tool_finished':
@@ -238,6 +276,17 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         items: [...state.items, { kind: 'email', id: event.id, email: event.email }],
         streaming: '',
       }
+    case 'leads': {
+      const { company, domain, contacts, check } = event
+      return {
+        ...next,
+        items: [
+          ...state.items,
+          { kind: 'leads', id: event.id, leads: { company, domain, contacts, check } },
+        ],
+        streaming: '',
+      }
+    }
     case 'run_finished': {
       const failed = event.status !== 'done'
       return {

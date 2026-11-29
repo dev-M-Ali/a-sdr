@@ -165,7 +165,7 @@ describe('App', () => {
     renderApp()
     await act(async () => {})
     const starters = screen.getAllByRole('button', { name: /^Research / })
-    expect(starters).toHaveLength(3)
+    expect(starters).toHaveLength(2)
     await act(async () => {
       fireEvent.click(starters[0])
     })

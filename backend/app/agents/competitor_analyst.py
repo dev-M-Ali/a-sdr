@@ -1,5 +1,5 @@
 """The Competitor Analyst subagent (contract: docs/agents/competitor-analyst.md; plan: M4;
-D-061…D-063).
+D-053, D-049).
 
 Writes a battlecard for the chat's prospect: up to 3 firms likely to compete with SSI for the
 work, checked facts on each, and win points from SSI's profile. Its one tool is the shared web

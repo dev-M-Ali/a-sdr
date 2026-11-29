@@ -38,9 +38,10 @@ MAX_TOKENS: Final = 4_000
 class EmailJob(BaseModel):
     """What the main agent chooses; code loads everything else."""
 
-    to_email: str
+    to_email: str | None = None  # an address the user typed (the M2 path)
     to_name: str | None = None
     lead_with: list[str] = []
+    lead_id: str | None = None  # a verified lead of this chat (L1…), from the Lead Finder
 
 
 class EmailDraft(BaseModel):
@@ -71,13 +72,15 @@ class EmailerContext(Protocol):
     def user_texts(self) -> list[str]: ...  # every user message of this chat, oldest first
     @property
     def battlecard(self) -> dict[str, Any] | None: ...  # the chat's latest battlecard (M4)
+    @property
+    def leads(self) -> list[dict[str, Any]] | None: ...  # the chat's latest verified leads
 
 
 @dataclass
 class GateDeps:
     facts: dict[str, str]  # id → its text and quote, for the gate's checks
     wins: dict[str, str] = field(default_factory=dict)  # chosen W id → text and profile lines
-    rivals: list[str] = field(default_factory=list)  # firms the email must not name (D-063)
+    rivals: list[str] = field(default_factory=list)  # firms the email must not name (D-049)
 
 
 def brief_facts(brief: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -88,7 +91,7 @@ def brief_facts(brief: dict[str, Any]) -> dict[str, dict[str, Any]]:
 def matching_battlecard(
     brief: dict[str, Any] | None, battlecard: dict[str, Any] | None
 ) -> dict[str, Any] | None:
-    """The battlecard, only if it is about the brief's company (D-063)."""
+    """The battlecard, only if it is about the brief's company (D-049)."""
     if not brief or not battlecard:
         return None
     prospect = (battlecard.get("prospect") or "").strip().lower()
@@ -112,11 +115,12 @@ def _job_message(
     name: str | None,
     brief: dict[str, Any],
     latest: str,
+    position: str | None = None,
     wins: list[dict[str, Any]] | None = None,
 ) -> str:
     """The Emailer's input, built by code in a fixed order. `lead_with` keeps only ids the brief
-    or the battlecard holds, so no free text from the main agent reaches the Emailer (D-049,
-    D-063); a chosen win point comes with the profile lines it rests on."""
+    or the battlecard holds, so no free text from the main agent reaches the Emailer
+    (D-049); a chosen win point comes with the profile lines it rests on."""
     wins = wins or []
     known = brief_facts(brief)
     facts = [
@@ -131,7 +135,11 @@ def _job_message(
         for item in known.values()
     ]
     job_data = {
-        "recipient": {"name": name, "greeting": f"Hi {name.split()[0]}," if name else "Hi,"},
+        "recipient": {
+            "name": name,
+            **({"position": position} if position else {}),
+            "greeting": f"Hi {name.split()[0]}," if name else "Hi,",
+        },
         "company": brief.get("company", ""),
         "lead_with": [fact_id for fact_id in job.lead_with if fact_id in known]
         + [w["id"] for w in wins],
@@ -202,16 +210,40 @@ class Emailer:
         self.agent = build_emailer_agent(model)
 
     async def __call__(self, ctx: EmailerContext, job: EmailJob, *, call_id: str) -> HandoffResult:
-        address = job.to_email.strip().lower()
         brief = ctx.brief
-        name = (job.to_name or "").strip() or None
-        whole_name = re.compile(rf"\b{re.escape(name)}\b", re.IGNORECASE) if name else None
-        if whole_name and not any(whole_name.search(text) for text in ctx.user_texts):
-            name = None  # only names the user wrote
         company = (brief or {}).get("company") or "the company"
         latest = ctx.user_texts[-1] if ctx.user_texts else ""
         missing: HandoffResult | None = None
-        if address not in find_emails(ctx.user_texts):
+        position: str | None = None
+        lead = None
+        if job.lead_id:
+            wanted = job.lead_id.strip().upper()
+            lead = next((item for item in ctx.leads or [] if item.get("id") == wanted), None)
+        if lead is not None:
+            # A verified lead: name, position and address (masked unless SHOW_FULL_EMAILS)
+            # come from Hunter through code, never from the main agent (D-052).
+            address, name, position = lead["email"], lead["name"], lead.get("position")
+        else:
+            address = (job.to_email or "").strip().lower()
+            name = (job.to_name or "").strip() or None
+            whole_name = re.compile(rf"\b{re.escape(name)}\b", re.IGNORECASE) if name else None
+            if whole_name and not any(whole_name.search(text) for text in ctx.user_texts):
+                name = None  # only names the user wrote
+        lead_company = str((lead or {}).get("company") or "")
+        if job.lead_id and lead is None:
+            missing = HandoffResult(
+                status="needs_input",
+                summary=f"No email written: {job.lead_id} isn't a verified lead of this chat.",
+                gaps=["a lead id from the Lead Finder's result, or an address from the user"],
+            )
+        elif lead is not None and lead_company.casefold() != company.casefold():
+            where = lead_company or "another company"
+            missing = HandoffResult(
+                status="needs_input",
+                summary=f"No email written: {job.lead_id} works at {where}, not {company}.",
+                gaps=[f"a decision-maker at {company}: call lead_finder for this brief"],
+            )
+        elif lead is None and address not in find_emails(ctx.user_texts):
             missing = HandoffResult(
                 status="needs_input",
                 summary="No email written: the address isn't one the user gave in this chat.",
@@ -241,7 +273,7 @@ class Emailer:
             )
             try:
                 result = await self.agent.run(
-                    _job_message(job, name, brief, latest, wins),
+                    _job_message(job, name, brief, latest, position, wins),
                     deps=gate,
                     usage=usage,
                     usage_limits=USAGE_LIMITS,
@@ -265,6 +297,8 @@ class Emailer:
                 "subject": output.subject.strip(),
                 "body": f"{output.body.strip()}\n\n{SIGN_OFF}",
                 "from": SENDER,
+                # A lead's address is masked on the way out unless SHOW_FULL_EMAILS (D-050).
+                **({"from_lead": True} if lead is not None else {}),
             }
             event = await ctx.emit("email", {"email": email})
             ref = event.get("id") if isinstance(event, dict) else None

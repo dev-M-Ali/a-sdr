@@ -12,6 +12,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.agents.competitor_analyst import CompetitorAnalyst
 from app.agents.emailer import Emailer
+from app.agents.lead_finder import LeadFinder
 from app.agents.main_agent import build_main_agent
 from app.api import router
 from app.config import Settings, get_settings
@@ -20,6 +21,7 @@ from app.limits import Limits
 from app.llm import budget_left, build_client, main_agent_model, subagent_model
 from app.log_setup import install_redaction
 from app.runs import RunEngine
+from app.tools.leads import Hunter, Leads
 from app.tools.web_search import TOOL_NAME as SEARCH_TOOL
 from app.tools.web_search import Tavily, WebSearch
 
@@ -72,6 +74,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             per_day=settings.searches_per_day,
             searches_today=lambda: db.count_tool_calls_since(SEARCH_TOOL, 24),
         )
+    leads = None
+    if settings.hunter_api_key is not None:  # without a key the Lead Finder isn't offered
+        leads = Leads(
+            hunter=Hunter(settings.hunter_api_key),
+            store=db,
+            per_company=settings.leads_per_company,
+            retries=settings.lead_retries,
+            per_day=settings.lead_lookups_per_day,
+            departments=settings.lead_departments,
+        )
+    lead_finder_factory = None
+    if leads is not None:
+        found_leads = leads
+
+        def lead_finder_factory() -> LeadFinder:
+            model = subagent_model(
+                settings.model_lead_finder, settings, client=build_client(settings)
+            )
+            return LeadFinder(model, found_leads)
+
     engine = RunEngine(
         db=db,
         settings=settings,
@@ -82,6 +104,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         emailer_factory=lambda: Emailer(
             subagent_model(settings.model_emailer, settings, client=build_client(settings))
         ),
+        lead_finder_factory=lead_finder_factory,
         analyst_factory=lambda: CompetitorAnalyst(
             subagent_model(
                 settings.model_competitor_analyst, settings, client=build_client(settings)
@@ -149,6 +172,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "db": db_state,
             "llm": "configured" if llm_configured else "missing",
             "search": "configured" if settings.tavily_api_key is not None else "missing",
+            "leads": "configured" if settings.hunter_api_key is not None else "missing",
         }
 
     return app
