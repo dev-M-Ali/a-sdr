@@ -60,6 +60,23 @@
   gap: 8px;
 }
 
+/* A subagent's node with its own tool calls under it. */
+.agentColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.agentTools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 190px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .arrows {
   display: flex;
   flex-direction: column;

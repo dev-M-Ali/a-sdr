@@ -16,9 +16,8 @@ const WIDE = '(min-width: 900px)'
 // website (checked 2026-11-28, M1 plan). Each names what the company does, so a shared name
 // can't make the agent ask "which one?". The contacts are made up, on example.com (M2 plan).
 const STARTERS = [
-  'Research Formlabs, the 3D printer maker, and email their rep (sample contact: Sam Taylor, sam.taylor@example.com)',
-  'Research Gymshark, the fitness apparel brand, and email their rep (sample contact: Jordan Lee, jordan.lee@example.com)',
-  'Research Zipline, the drone delivery company, and email their rep (sample contact: Priya Shah, priya.shah@example.com)',
+  'Research Formlabs (formlabs.com), the 3D printer maker, and email the right decision-maker',
+  'Research Gymshark (gymshark.com), the fitness apparel brand, and email the right decision-maker',
 ]
 
 const isWide = () => (typeof window.matchMedia === 'function' ? window.matchMedia(WIDE).matches : true)

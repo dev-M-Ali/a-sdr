@@ -15,6 +15,7 @@ from app.agents.main_agent import (
     BRIEF_TOOL,
     EMAILER_TOOL,
     INSTRUCTIONS,
+    LEAD_FINDER_TOOL,
     USAGE_LIMITS,
     MainDeps,
     ModelStoppedError,
@@ -150,6 +151,45 @@ async def test_emailer_waits_for_this_runs_brief_so_it_never_reads_an_older_one(
 
 
 @pytest.mark.anyio
+async def test_lead_finder_runs_once_on_its_own_after_the_brief() -> None:
+    calls: list[str | None] = []
+    jobs: list[EmailJob] = []
+
+    async def fake_finder(ctx: MainDeps, *, call_id: str) -> HandoffResult:
+        calls.append((ctx.brief or {}).get("company"))
+        ctx.leads = [{"id": "L1", "name": "Jane Doe"}]
+        return HandoffResult(status="done", summary="Verified: Jane Doe (L1)")
+
+    async def fake_emailer(ctx: MainDeps, job: EmailJob, *, call_id: str) -> HandoffResult:
+        jobs.append(job)
+        return HandoffResult(status="done", summary="Saved.")
+
+    run_deps = deps(Recorder())
+    run_deps.lead_finder = fake_finder  # type: ignore[assignment]
+    run_deps.emailer = fake_emailer  # type: ignore[assignment]
+    find = ToolCallPart(LEAD_FINDER_TOOL, {})
+    email = ToolCallPart(EMAILER_TOOL, {"to_email": "sam@example.com"})
+    model = scripted(
+        ModelResponse(parts=[ToolCallPart(BRIEF_TOOL, {"brief": BRIEF}), find]),  # refused
+        ModelResponse(parts=[find, email]),  # both refused: they wait for each other
+        ModelResponse(parts=[find]),
+        ModelResponse(parts=[find]),  # a second call: the saved leads, no new handoff
+        ModelResponse(parts=[TextPart("Done.")]),
+    )
+    await build_main_agent(model).run("Research Example Co and email them", deps=run_deps)
+    assert calls == ["Example Co"]
+    assert jobs == []
+
+
+@pytest.mark.anyio
+async def test_lead_finder_is_offered_only_when_configured() -> None:
+    seen: list[AgentInfo] = []
+    model = scripted(ModelResponse(parts=[TextPart("ok")]), seen=seen)
+    await build_main_agent(model).run("hi", deps=deps(Recorder()))
+    assert LEAD_FINDER_TOOL not in [tool.name for tool in seen[0].function_tools]
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize(
     ("finish", "kind"), [("length", "max_tokens"), ("content_filter", "refusal")]
 )
@@ -182,9 +222,9 @@ async def test_tools_withdrawn_on_the_last_allowed_request() -> None:
     plan = ModelResponse(
         parts=[ToolCallPart("plan_update", {"steps": [{"title": "x", "status": "doing"}]})]
     )
-    model = scripted(*([plan] * 9), ModelResponse(parts=[TextPart("done")]), seen=seen)
+    model = scripted(*([plan] * 11), ModelResponse(parts=[TextPart("done")]), seen=seen)
     await build_main_agent(model).run("hi", deps=deps(Recorder()), usage_limits=USAGE_LIMITS)
-    assert [bool(info.function_tools) for info in seen] == [True] * 9 + [False]
+    assert [bool(info.function_tools) for info in seen] == [True] * 11 + [False]
 
 
 @pytest.mark.anyio

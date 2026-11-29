@@ -325,6 +325,50 @@ class Database:
 
         return await self._run(op)
 
+    # --- lead cache (M3, D-050): masked Hunter results, a cost cache, never memory ---
+
+    async def get_lead_cache(self, domain: str, *, max_age_days: int) -> dict[str, Any] | None:
+        """The domain's cached candidates, unless older than `max_age_days`."""
+
+        def op(conn: psycopg.Connection[DictRow]) -> dict[str, Any] | None:
+            return conn.execute(
+                "SELECT contacts, next_offset, exhausted FROM lead_cache WHERE domain = %s"
+                " AND fetched_at > now() - make_interval(days => %s)",
+                (domain, max_age_days),
+            ).fetchone()
+
+        return await self._run(op)
+
+    async def save_lead_cache(
+        self, domain: str, *, contacts: list[dict[str, Any]], next_offset: int, exhausted: bool
+    ) -> None:
+        """Stores the domain's candidates after a fresh Hunter call, and counts that call."""
+
+        def op(conn: psycopg.Connection[DictRow]) -> None:
+            with conn.transaction():
+                conn.execute(
+                    "INSERT INTO lead_cache (domain, contacts, next_offset, exhausted)"
+                    " VALUES (%s, %s, %s, %s) ON CONFLICT (domain) DO UPDATE SET"
+                    " contacts = EXCLUDED.contacts, next_offset = EXCLUDED.next_offset,"
+                    " exhausted = EXCLUDED.exhausted, fetched_at = now()",
+                    (domain, Jsonb(contacts), next_offset, exhausted),
+                )
+                conn.execute("INSERT INTO lead_lookups (domain) VALUES (%s)", (domain,))
+
+        await self._run(op)
+
+    async def count_lead_lookups_since(self, hours: float) -> int:
+        def op(conn: psycopg.Connection[DictRow]) -> int:
+            row = conn.execute(
+                "SELECT count(*) AS n FROM lead_lookups"
+                " WHERE created_at > now() - make_interval(secs => %s)",
+                (hours * 3600,),
+            ).fetchone()
+            assert row is not None
+            return int(row["n"])
+
+        return await self._run(op)
+
     async def recent_turns(self, session_id: UUID, *, turns: int) -> list[dict[str, Any]]:
         """The user messages, final messages, briefs and emails of the chat's last `turns`
         finished
@@ -336,7 +380,7 @@ class Database:
                 " WHERE h.run_id IN ("
                 "   SELECT id FROM runs WHERE session_id = %s AND status = 'done'"
                 "   ORDER BY created_at DESC LIMIT %s)"
-                " AND h.kind IN ('user_message', 'message', 'brief', 'email')"
+                " AND h.kind IN ('user_message', 'message', 'brief', 'leads', 'email')"
                 " ORDER BY h.id",
                 (session_id, turns),
             ).fetchall()

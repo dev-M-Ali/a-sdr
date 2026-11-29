@@ -19,6 +19,8 @@ class FakeDatabase:
         self.events: list[dict[str, Any]] = []
         self.read_gate: asyncio.Event | None = None  # delays read_events *after* its snapshot
         self.before_read: Callable[[], Awaitable[object]] | None = None  # runs once, first
+        self.lead_cache: dict[str, dict[str, Any]] = {}
+        self.lead_lookups: list[float] = []
 
     def as_db(self) -> Database:
         return cast(Database, self)
@@ -149,6 +151,26 @@ class FakeDatabase:
             and e["created_at"] > since
         )
 
+    async def get_lead_cache(self, domain: str, *, max_age_days: int) -> dict[str, Any] | None:
+        row = self.lead_cache.get(domain)
+        if row is None or row["fetched_at"] < time.time() - max_age_days * 86400:
+            return None
+        return {k: row[k] for k in ("contacts", "next_offset", "exhausted")}
+
+    async def save_lead_cache(
+        self, domain: str, *, contacts: list[dict[str, Any]], next_offset: int, exhausted: bool
+    ) -> None:
+        self.lead_cache[domain] = {
+            "contacts": list(contacts),
+            "next_offset": next_offset,
+            "exhausted": exhausted,
+            "fetched_at": time.time(),
+        }
+        self.lead_lookups.append(time.time())
+
+    async def count_lead_lookups_since(self, hours: float) -> int:
+        return sum(1 for at in self.lead_lookups if at > time.time() - hours * 3600)
+
     async def recent_turns(self, session_id: UUID, *, turns: int) -> list[dict[str, Any]]:
         done = [
             run_id
@@ -158,5 +180,6 @@ class FakeDatabase:
         return [
             {"run_id": e["run_id"], "kind": e["kind"], "data": e["data"]}
             for e in self.events
-            if e["run_id"] in done and e["kind"] in ("user_message", "message", "brief", "email")
+            if e["run_id"] in done
+            and e["kind"] in ("user_message", "message", "brief", "leads", "email")
         ]

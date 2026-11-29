@@ -26,4 +26,34 @@ describe('GraphPanel', () => {
     expect(screen.getByText('Write to Paya at Coris')).toBeTruthy()
     expect(screen.getAllByText('Emailer')).toHaveLength(2)
   })
+
+  it("lists the Lead Finder's own tool calls under its node, not the orchestrator's", () => {
+    render(
+      <GraphPanel
+        running
+        writing={false}
+        plan={[]}
+        tools={[
+          { callId: 't1', tool: 'web_search', agent: 'main', summary: 'Acme news', status: 'ok' },
+          {
+            callId: 't2',
+            tool: 'lead_lookup',
+            agent: 'lead_finder',
+            summary: 'Looking up decision-makers at acme.example',
+            status: 'working',
+          },
+        ]}
+        handoffs={[
+          { callId: 'h1', agent: 'lead_finder', job: 'Find a decision-maker at Acme', status: 'working' },
+        ]}
+      />,
+    )
+    expect(screen.getByText('Lead Finder')).toBeTruthy()
+    const own = screen.getByRole('list', { name: 'Lead Finder tool calls' })
+    expect(own.textContent).toContain('Looking up decision-makers')
+    const main = screen.getByRole('list', { name: 'Tool calls' })
+    expect(main.textContent).toContain('Acme news')
+    expect(main.textContent).not.toContain('Looking up')
+    expect(screen.getByText(/Now: Lead Finder: Looking up/)).toBeTruthy()
+  })
 })

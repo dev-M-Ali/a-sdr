@@ -21,9 +21,49 @@ describe('chatReducer', () => {
     expect(state.streaming).toBe('SSI builds software.')
     expect(state.plan).toEqual([{ title: 'Answer', status: 'doing' }])
     expect(state.tools).toEqual([
-      { callId: 'c1', tool: 'web_search', summary: 'q', status: 'working' },
+      { callId: 'c1', tool: 'web_search', agent: 'main', summary: 'q', status: 'working' },
     ])
     expect(state.items).toEqual([{ kind: 'user', id: 1, text: 'What does SSI do?' }])
+  })
+
+  it("keeps a subagent's tool calls apart and adds its leads card", () => {
+    const lead = {
+      id: 'L1',
+      name: 'Jane Doe',
+      first_name: 'Jane',
+      position: 'CTO',
+      email: 'j•••@acme.example',
+      verification_status: 'valid',
+      quote: 'said Jane Doe, CTO at Acme',
+      source: { id: 'S3', title: 'News', url: 'https://news.example/a', domain: 'news.example', published: null },
+    }
+    const state = apply([
+      ...textRun,
+      {
+        id: 5,
+        run_id: run,
+        type: 'tool_started',
+        call_id: 'c2',
+        tool: 'lead_lookup',
+        summary: 'Looking up decision-makers at acme.example',
+        agent: 'lead_finder',
+      },
+      {
+        id: 6,
+        run_id: run,
+        type: 'leads',
+        company: 'Acme',
+        domain: 'acme.example',
+        contacts: [lead],
+        check: { candidates: 1, verified: 1 },
+      },
+    ])
+    expect(state.tools.map((t) => t.agent)).toEqual(['main', 'lead_finder'])
+    expect(state.items.at(-1)).toEqual({
+      kind: 'leads',
+      id: 6,
+      leads: { company: 'Acme', domain: 'acme.example', contacts: [lead], check: { candidates: 1, verified: 1 } },
+    })
   })
 
   it('ends a run with its message and clears the live text', () => {

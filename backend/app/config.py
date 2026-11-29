@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     litellm_base_url: SecretStr | None = None
     litellm_api_key: SecretStr | None = None
     tavily_api_key: SecretStr | None = None
+    hunter_api_key: SecretStr | None = None
     database_url: SecretStr | None = None
     test_database_url: SecretStr | None = None
     frontend_origins: str = "http://localhost:5173"
@@ -49,6 +50,7 @@ class Settings(BaseSettings):
     model_main_agent: ModelAlias = "claude-sonnet-5-5"
     model_subagents: ModelAlias = "claude-haiku"
     model_emailer: ModelAlias | None = None
+    model_lead_finder: ModelAlias | None = None
     # Run limits (M1 plan, D-040, D-045; docs/agents/main-agent.md). For the visitor, IP and
     # daily limits and the budget floor, 0 turns the limit off. The timeout and the daily caps
     # come from M2-T6's measurements and O-30 (the agent doc's "Budget math"). Every one is an
@@ -56,7 +58,7 @@ class Settings(BaseSettings):
     run_timeout_s: float = 180.0
     runs_per_visitor_per_day: int = 5
     runs_per_ip_per_day: int = 15
-    runs_per_day: int = 25
+    runs_per_day: int = 15
     max_concurrent_runs: int = 3
     budget_floor_usd: float = 1.0
     searches_per_day: int = 120
@@ -64,6 +66,13 @@ class Settings(BaseSettings):
     # Handoff caps (engineering.md, Caps; the handoff pattern in docs/agents/README.md).
     max_subagent_calls_per_run: int = 6
     max_gap_rounds_per_run: int = 2
+    # Lead Finder (M3, D-052; docs/agents/lead-finder.md#guardrails).
+    leads_per_company: int = Field(default=1, ge=1, le=5)
+    lead_retries: int = Field(default=2, ge=0, le=5)
+    lead_lookups_per_day: int = 3
+    lead_departments: str = "it,executive"  # Hunter's department filter (owner, 2026-11-29)
+    # Off (the default) masks every lead's address shown or saved in a chat (D-050).
+    show_full_emails: bool = False
 
     @property
     def is_production(self) -> bool:

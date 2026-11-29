@@ -3,7 +3,8 @@ import styles from './GraphPanel.module.css'
 
 const MAX_TOOL_NODES = 5
 const MAX_HANDOFF_NODES = 3
-const AGENT_NAMES: Record<string, string> = { emailer: 'Emailer' }
+const MAX_AGENT_TOOLS = 4
+const AGENT_NAMES: Record<string, string> = { emailer: 'Emailer', lead_finder: 'Lead Finder' }
 const AGENT_STATES: Record<Handoff['status'], string> = {
   working: 'working',
   ok: 'done',
@@ -24,24 +25,41 @@ const agentName = (agent: string) => AGENT_NAMES[agent] ?? agent
 function latest({ running, writing, plan, tools, handoffs }: Props): string | null {
   if (!running) return null
   const handoff = [...handoffs].reverse().find((h) => h.status === 'working')
-  if (handoff) return `${agentName(handoff.agent)}: ${handoff.job}`
+  if (handoff) {
+    const call = [...tools]
+      .reverse()
+      .find((tool) => tool.agent === handoff.agent && tool.status === 'working')
+    return `${agentName(handoff.agent)}: ${call?.summary ?? handoff.job}`
+  }
   if (writing) return 'Writing the brief'
-  const working = [...tools].reverse().find((tool) => tool.status === 'working')
+  const working = [...tools]
+    .reverse()
+    .find((tool) => tool.agent === 'main' && tool.status === 'working')
   if (working) return working.summary
   return plan.find((step) => step.status === 'doing')?.title ?? 'Planning the work'
 }
 
+function ToolChip({ tool }: { tool: ToolCall }) {
+  return (
+    <li className={`${styles.tool} ${styles[tool.status]}`}>
+      <span className={styles.toolName}>{tool.tool}</span>
+      <span className={styles.toolSummary}>{tool.summary}</span>
+      {tool.result && <span className={styles.toolResult}>{tool.result}</span>}
+    </li>
+  )
+}
 
 /**
  * The orchestration graph (ui.md, "Layout", D-025): the orchestrator in the centre; each
  * subagent beside it, joined only to it by a job arrow out and a result arrow back (the star of
- * D-018); the orchestrator's tool calls hanging below; its plan underneath. Nodes are not
- * clickable, and the UI never names the model an agent uses (D-032).
+ * D-018), with its own tool calls under it; the orchestrator's tool calls hanging below; its plan
+ * underneath. Nodes are not clickable, and the UI never names the model an agent uses (D-032).
  */
 export function GraphPanel(props: Props) {
   const { running, plan, tools, handoffs } = props
-  const shown = tools.slice(-MAX_TOOL_NODES)
-  const hidden = tools.length - shown.length
+  const mainTools = tools.filter((tool) => tool.agent === 'main')
+  const shown = mainTools.slice(-MAX_TOOL_NODES)
+  const hidden = mainTools.length - shown.length
   // One node per handoff (two emails are two jobs), the latest few.
   const agents = handoffs.slice(-MAX_HANDOFF_NODES)
   const hiddenHandoffs = handoffs.length - agents.length
@@ -66,6 +84,7 @@ export function GraphPanel(props: Props) {
               {hiddenHandoffs > 0 && <li className={styles.more}>+{hiddenHandoffs} more</li>}
               {agents.map((handoff) => {
                 const back = handoff.status === 'needs_input' || handoff.status === 'failed'
+                const own = tools.filter((tool) => tool.agent === handoff.agent)
                 return (
                   <li key={handoff.callId} className={styles.agentRow}>
                     <div className={styles.arrows}>
@@ -79,9 +98,21 @@ export function GraphPanel(props: Props) {
                         {handoff.result ?? 'waiting…'}
                       </p>
                     </div>
-                    <div className={`${styles.agent} ${styles[handoff.status]}`}>
-                      <span className={styles.agentName}>{agentName(handoff.agent)}</span>
-                      <span className={styles.agentState}>{AGENT_STATES[handoff.status]}</span>
+                    <div className={styles.agentColumn}>
+                      <div className={`${styles.agent} ${styles[handoff.status]}`}>
+                        <span className={styles.agentName}>{agentName(handoff.agent)}</span>
+                        <span className={styles.agentState}>{AGENT_STATES[handoff.status]}</span>
+                      </div>
+                      {own.length > 0 && (
+                        <ul
+                          className={styles.agentTools}
+                          aria-label={`${agentName(handoff.agent)} tool calls`}
+                        >
+                          {own.slice(-MAX_AGENT_TOOLS).map((tool) => (
+                            <ToolChip key={tool.callId} tool={tool} />
+                          ))}
+                        </ul>
+                      )}
                     </div>
                   </li>
                 )
@@ -93,11 +124,7 @@ export function GraphPanel(props: Props) {
           <ul className={styles.tools} aria-label="Tool calls">
             {hidden > 0 && <li className={styles.more}>+{hidden} more</li>}
             {shown.map((tool) => (
-              <li key={tool.callId} className={`${styles.tool} ${styles[tool.status]}`}>
-                <span className={styles.toolName}>{tool.tool}</span>
-                <span className={styles.toolSummary}>{tool.summary}</span>
-                {tool.result && <span className={styles.toolResult}>{tool.result}</span>}
-              </li>
+              <ToolChip key={tool.callId} tool={tool} />
             ))}
           </ul>
         )}
