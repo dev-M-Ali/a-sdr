@@ -2,7 +2,7 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M3 3a shipped 2026-11-29 (dev-M-Ali/a-sdr#8, [plan](plans/2026-11-29-m3-lead-finder.md)): code review fixed, smoke test passes, live starter card gives brief → verified decision-maker (masked email) → email in the outbox. M3 dev spend $0.71 of the $1.00 cap the owner set.
+**NOW:** M3 3a shipped 2026-11-29 (dev-M-Ali/a-sdr#8, [plan](plans/2026-11-29-m3-lead-finder.md)): code review fixed, smoke test passes, live starter card gives brief → verified decision-maker (masked email) → email in the outbox. M3 dev spend $0.73 of the $1.00 cap the owner set (total $1.78 of the $5 dev cap).
 **NEXT:** M3-T8 reliability checks, T9 polish (README Features, CLAUDE.md layout), T10 close. Carry-overs: delete test chats before submission (M9; keep the starter domains' `lead_cache` rows, D-050). Known minor: the reply after a brief sometimes runs 3 sentences.
 **WAITING ON OWNER:** O-16 (organizer questions). Optional: confirm Hunter's credit count in its dashboard (≈10 used means 1 credit per lookup).
 
