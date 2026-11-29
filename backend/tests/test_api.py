@@ -1,7 +1,9 @@
 """Chat API and visitor limits, with an in-memory database and no real runs."""
 
 import asyncio
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -12,6 +14,7 @@ from starlette.requests import Request
 
 from app.agents.main_agent import build_main_agent
 from app.config import Settings
+from app.db import DatabaseUnavailableError
 from app.limits import Limits, client_ip
 from app.llm import build_client, main_agent_model
 from app.main import create_app
@@ -26,11 +29,23 @@ class FakeEngine(RunEngine):
     """Records starts instead of running the agent."""
 
     started: list[tuple[UUID, str]]
+    calls: list[dict[str, Any]]
+    fail_start = False
     delay = 0.0  # seconds a start takes, as the real one awaits the database
 
-    async def start(self, chat_id: UUID, text: str) -> UUID:
+    async def start(
+        self,
+        chat_id: UUID,
+        text: str,
+        *,
+        tz: str | None = None,
+        scheduled: dict[str, Any] | None = None,
+    ) -> UUID:
         await asyncio.sleep(self.delay)
+        if self.fail_start:
+            raise DatabaseUnavailableError("simulated")
         self.started.append((chat_id, text))
+        self.calls.append({"tz": tz, "scheduled": scheduled})
         return uuid4()
 
     async def stream(self, chat_id: UUID, after_id: int) -> AsyncIterator[str]:
@@ -60,6 +75,7 @@ class Setup:
             ),
         )
         self.engine.started = []
+        self.engine.calls = []
 
         async def no_budget_info() -> float | None:
             return None
@@ -253,3 +269,128 @@ def test_client_ip_prefers_proxy_set_headers() -> None:
     forwarded = {"X-Forwarded-For": "6.6.6.6, 3.3.3.3"}
     assert client_ip(_request(forwarded)) == ("3.3.3.3", "x-forwarded-for (rightmost)")
     assert client_ip(_request({})) == ("10.0.0.9", "peer")
+
+
+# --- timers (M5, D-054) ---
+
+
+async def _timer(
+    s: Setup, due: timedelta, *, new_chat: bool = False, label: str = "Follow-up"
+) -> Any:
+    chat = await s.db.create_session("Formlabs")
+    timer_id = await s.db.create_timer(
+        chat,
+        run_id=None,
+        label=label,
+        prompt="Send L1 a follow-up email",
+        due_at=datetime.now(UTC) + due,
+        new_chat=new_chat,
+    )
+    return chat, timer_id
+
+
+def _run(s: Setup, timer_id: Any, visitor: str = VISITOR) -> Any:
+    return s.client.post(
+        f"/api/timers/{timer_id}/run", json={"visitor_id": visitor, "tz": "Asia/Karachi"}
+    )
+
+
+@pytest.mark.anyio
+async def test_timers_are_listed_due_first_for_everyone() -> None:
+    s = Setup()
+    await _timer(s, timedelta(days=1), label="later")
+    await _timer(s, -timedelta(minutes=5), label="due")
+    await _timer(s, -timedelta(hours=30), label="expired")
+    listed = s.client.get("/api/timers").json()
+    assert [t["label"] for t in listed] == ["due", "later"]
+    assert listed[0]["chat_title"] == "Formlabs" and listed[0]["status"] == "pending"
+    assert listed[0]["due_at"].endswith("+00:00")
+
+
+@pytest.mark.anyio
+async def test_running_a_timer_continues_its_chat_as_a_scheduled_message() -> None:
+    s = Setup()
+    chat, timer_id = await _timer(s, timedelta(days=2))  # "Run now": not due yet
+    response = _run(s, timer_id)
+    assert response.status_code == 202
+    assert response.json()["chat_id"] == str(chat)
+    assert s.engine.started == [(chat, "Send L1 a follow-up email")]
+    call = s.engine.calls[0]
+    assert call["tz"] == "Asia/Karachi" and call["scheduled"]["timer_id"] == str(timer_id)
+    # The first click wins; a second gets "already ran" with the chat to open.
+    again = _run(s, timer_id)
+    assert again.status_code == 409
+    assert again.json()["error_kind"] == "timer_ran" and again.json()["chat_id"] == str(chat)
+    assert len(s.engine.started) == 1
+
+
+@pytest.mark.anyio
+async def test_a_new_chat_timer_runs_in_a_new_chat_named_by_its_label() -> None:
+    s = Setup()
+    chat, timer_id = await _timer(s, -timedelta(minutes=1), new_chat=True, label="Re-check")
+    s.db.runs[uuid4()] = {  # the source chat is busy; a new-chat timer doesn't care
+        "session_id": chat,
+        "status": "running",
+        "usage": {},
+        "created": time.time(),
+        "deadline": time.time() + 100,
+    }
+    response = _run(s, timer_id)
+    assert response.status_code == 202
+    new_chat = UUID(response.json()["chat_id"])
+    assert new_chat != chat and s.db.sessions[new_chat] == "Re-check"
+
+
+@pytest.mark.anyio
+async def test_timer_refusals_leave_it_pending() -> None:
+    s = Setup(runs_per_visitor_per_day=1)
+    chat, timer_id = await _timer(s, -timedelta(minutes=1))
+    assert _run(s, uuid4()).json()["error_kind"] == "timer_not_found"
+    _, expired = await _timer(s, -timedelta(hours=25))
+    assert _run(s, expired).status_code == 404
+    # A busy chat.
+    run_id = uuid4()
+    s.db.runs[run_id] = {
+        "session_id": chat,
+        "status": "running",
+        "usage": {},
+        "created": time.time(),
+        "deadline": time.time() + 100,
+    }
+    assert _run(s, timer_id).json()["error_kind"] == "chat_busy"
+    s.db.runs[run_id]["status"] = "done"
+    # The clicking visitor's own limit.
+    assert s.send(visitor="visitor-0002").status_code == 202
+    assert _run(s, timer_id, visitor="visitor-0002").json()["error_kind"] == "visitor_limit"
+    assert s.db.timers[timer_id]["status"] == "pending"
+    # A run that fails to start releases the claim.
+    s.engine.fail_start = True
+    assert _run(s, timer_id).status_code == 503
+    assert s.db.timers[timer_id]["status"] == "pending"
+    s.engine.fail_start = False
+    assert _run(s, timer_id).status_code == 202
+
+
+@pytest.mark.anyio
+async def test_the_bell_masks_addresses_in_timer_prompts() -> None:
+    s = Setup()
+    chat = await s.db.create_session("t")
+    await s.db.create_timer(
+        chat,
+        run_id=None,
+        label="Follow-up",
+        prompt="Email dana.cole@example.com again",
+        due_at=datetime.now(UTC) + timedelta(hours=1),
+        new_chat=False,
+    )
+    assert s.client.get("/api/timers").json()[0]["prompt"] == "Email d•••@example.com again"
+
+
+def test_a_message_carries_the_browsers_time_zone() -> None:
+    s = Setup()
+    response = s.client.post(
+        "/api/chats",
+        json={"text": "Research Example Co", "visitor_id": VISITOR, "tz": "Asia/Karachi"},
+    )
+    assert response.status_code == 202
+    assert s.engine.calls == [{"tz": "Asia/Karachi", "scheduled": None}]

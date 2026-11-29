@@ -71,6 +71,13 @@
   font-size: 13.5px;
 }
 
+.status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+}
+
 .live {
   flex: none;
   display: inline-flex;

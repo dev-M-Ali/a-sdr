@@ -64,6 +64,10 @@ class Ctx:
     def of(self, kind: str) -> list[dict[str, Any]]:
         return [data for k, data in self.events if k == kind]
 
+    @property
+    def latest_user_text(self) -> str:
+        return self.user_texts[-1] if self.user_texts else ""
+
 
 def script(*steps: tuple[str, dict[str, Any]], retries: list[str] | None = None) -> FunctionModel:
     """Each step is one model response: a tool call by name with its arguments."""

@@ -7,7 +7,9 @@ export interface ChatSummary {
   created_at: string | null
 }
 
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; message: string }
+export type ApiResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; message: string; kind?: string; chatId?: string }
 
 const UNREACHABLE = "Couldn't reach A-SDR. Check your connection and try again."
 const GENERIC = 'Something went wrong. Please try again.'
@@ -26,11 +28,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<ApiResult<T
     // An error page without JSON: fall through to the generic message.
   }
   if (response.ok) return { ok: true, data: body as T }
-  const message =
-    typeof body === 'object' && body !== null && 'message' in body && typeof body.message === 'string'
-      ? body.message
-      : GENERIC
-  return { ok: false, message }
+  const fields = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {}
+  const text = (key: string) => (typeof fields[key] === 'string' ? (fields[key] as string) : undefined)
+  return {
+    ok: false,
+    message: text('message') ?? GENERIC,
+    kind: text('error_kind'),
+    chatId: text('chat_id'),
+  }
 }
 
 function postJson<T>(path: string, payload: unknown): Promise<ApiResult<T>> {
@@ -57,11 +62,42 @@ export interface OutboxEmail extends Email {
 
 export const listOutbox = () => request<OutboxEmail[]>('/api/outbox', { cache: 'no-store' })
 
+/** The browser's IANA time zone, so the agent can resolve "tomorrow at 9" (D-054). */
+export function timeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
+  } catch {
+    return undefined
+  }
+}
+
 export const createChat = (text: string, visitorId: string) =>
-  postJson<Started>('/api/chats', { text, visitor_id: visitorId })
+  postJson<Started>('/api/chats', { text, visitor_id: visitorId, tz: timeZone() })
 
 export const sendMessage = (chatId: string, text: string, visitorId: string) =>
-  postJson<Started>(`/api/chats/${chatId}/messages`, { text, visitor_id: visitorId })
+  postJson<Started>(`/api/chats/${chatId}/messages`, {
+    text,
+    visitor_id: visitorId,
+    tz: timeZone(),
+  })
+
+/** One timer in the bell's panel (D-054: every visitor's). Times are UTC ISO strings. */
+export interface Timer {
+  id: string
+  chat_id: string
+  chat_title: string
+  label: string
+  prompt: string
+  due_at: string
+  status: 'pending' | 'ran'
+  ran_chat_id: string | null
+  ran_at: string | null
+}
+
+export const listTimers = () => request<Timer[]>('/api/timers', { cache: 'no-store' })
+
+export const runTimer = (timerId: string, visitorId: string) =>
+  postJson<Started>(`/api/timers/${timerId}/run`, { visitor_id: visitorId, tz: timeZone() })
 
 export const eventsUrl = (chatId: string, after: number) =>
   `${API_BASE_URL}/api/chats/${chatId}/events?after=${after}`

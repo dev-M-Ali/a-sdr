@@ -73,3 +73,16 @@ def test_shared_text_rules_for_win_points() -> None:
     assert len(text_issues("See www.example.com or mail a@b.com; a game-changer.")) == 3
     assert unbacked_numbers("30 years and a 20-minute call", "about 30 years") == []
     assert unbacked_numbers("50,000 engineers", "30 years") == ["50,000"]
+
+
+def test_follow_up_rules_apply_only_with_a_thread() -> None:
+    thread = "Your Ohio plants\nAn earlier email about the 3 new plants."
+    short = "Hi Sam,\n\nA quick follow-up on my note about your 3 new plants. " + "word " * 20
+    # A first touch: 50 words and a cited fact.
+    first = check_draft("Your Ohio plants", short, [], FACTS, SSI)
+    assert any("words" in i for i in first) and any("at least one" in i for i in first)
+    # A follow-up: 30 words, no fact needed, the thread's numbers count as backed, "Re: " fits.
+    subject = "Re: " + "x" * 90
+    assert check_draft(subject, short, [], FACTS, SSI, thread=thread) == []
+    # No brief at all: nothing to cite, so the rule doesn't apply.
+    assert not any("at least one" in i for i in check_draft("Hello", BODY, [], {}, SSI + " 3"))

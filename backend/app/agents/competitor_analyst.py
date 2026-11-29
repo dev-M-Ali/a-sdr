@@ -69,6 +69,8 @@ class AnalystContext(Protocol):
     @property
     def user_texts(self) -> list[str]: ...
     @property
+    def latest_user_text(self) -> str: ...  # the message that started this run ("" if scheduled)
+    @property
     def sources(self) -> dict[str, Source]: ...
 
     search: WebSearch | None  # set to None after an outage, so the main agent stops searching
@@ -216,7 +218,7 @@ class CompetitorAnalyst:
         if search is not None:  # its own cap per run, shared by its calls; the daily cap is shared
             allowance = max(0, self.searches_per_run - ctx.analyst_searches)
             search = dataclasses.replace(search, max_per_run=allowance)
-        latest = ctx.user_texts[-1] if ctx.user_texts else ""
+        latest = ctx.latest_user_text
 
         async def work(usage: RunUsage) -> HandoffResult:
             if missing is not None or brief is None:

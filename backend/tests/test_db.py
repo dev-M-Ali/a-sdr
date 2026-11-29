@@ -2,8 +2,10 @@
 
 import asyncio
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
+from uuid import UUID
 
 import psycopg
 import pytest
@@ -22,6 +24,7 @@ TABLES = (
     "sessions",
     "lead_cache",
     "lead_lookups",
+    "timers",
     "schema_migrations",
 )
 
@@ -100,7 +103,7 @@ async def test_migrations_are_idempotent(test_url: str) -> None:
     await again.ensure_schema()  # nothing pending: must not fail or re-apply
     with psycopg.connect(test_url) as conn:
         rows = conn.execute("SELECT version FROM schema_migrations").fetchall()
-    assert sorted(rows) == [("001_init",), ("002_runs",), ("003_leads",)]
+    assert sorted(rows) == [("001_init",), ("002_runs",), ("003_leads",), ("004_timers",)]
 
 
 @pytest.mark.anyio
@@ -108,7 +111,7 @@ async def test_concurrent_migrations_are_serialised(test_url: str) -> None:
     await asyncio.gather(*(Database(test_url).ensure_schema() for _ in range(3)))
     with psycopg.connect(test_url) as conn:
         count = conn.execute("SELECT count(*) FROM schema_migrations").fetchone()
-    assert count == (3,)
+    assert count == (4,)
 
 
 @pytest.mark.anyio
@@ -280,3 +283,38 @@ async def test_lead_cache_round_trip_counts_fresh_calls_and_expires(test_url: st
     with psycopg.connect(test_url, autocommit=True) as conn:
         conn.execute("UPDATE lead_cache SET fetched_at = now() - interval '31 days'")
     assert await db.get_lead_cache("formlabs.com", max_age_days=30) is None
+
+
+@pytest.mark.anyio
+async def test_timers_list_claim_release_and_expiry(test_url: str) -> None:
+    """The real SQL behind the FakeDatabase's timers (M5, D-054)."""
+    db = Database(test_url)
+    chat = await db.create_session("timers")
+    now = datetime.now(UTC)
+
+    async def timer(label: str, due: timedelta) -> UUID:
+        return await db.create_timer(
+            chat, run_id=None, label=label, prompt="p", due_at=now + due, new_chat=False
+        )
+
+    due_old = await timer("due old", -timedelta(hours=2))
+    due_new = await timer("due new", -timedelta(minutes=5))
+    soon = await timer("soon", timedelta(minutes=5))
+    later = await timer("later", timedelta(days=2))
+    expired = await timer("expired", -timedelta(hours=25))
+
+    listed = await db.list_timers()
+    assert [r["label"] for r in listed] == ["due old", "due new", "soon", "later"]
+    assert listed[0]["chat_title"] == "timers"
+    assert await db.count_live_timers() == 4
+    assert (await db.get_timer(expired) or {})["expired"] is True
+    assert (await db.get_timer(soon) or {})["expired"] is False
+
+    # First claim wins; an expired timer can't be claimed; a release puts it back.
+    assert await db.claim_timer(due_new, chat) is True
+    assert await db.claim_timer(due_new, chat) is False
+    assert await db.claim_timer(expired, chat) is False
+    assert [r["label"] for r in await db.list_timers()][-1] == "due new"  # recently ran, last
+    await db.release_timer(due_new, chat)
+    assert (await db.get_timer(due_new) or {})["status"] == "pending"
+    assert {due_old, later} <= {r["id"] for r in await db.list_timers()}
