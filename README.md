@@ -1,12 +1,8 @@
 # A-SDR: Artificial Sales Development Representative
 
-A multi-agent AI web app that does a company's outbound sales and marketing work: it finds leads,
-writes personalized cold emails, creates social posts, analyses competitors and plans campaigns,
-and shows every agent's steps as it works. Built for SSI's Agent-A-Thon 2026.
-
-> **Status:** in development. The main agent, live web search, the Lead Finder, the Competitor Analyst, the Emailer
-> (which sends to Sandbox mail), timers and a recorded demo run are live; the other agents are being added one at a time. The full
-> README, with the architecture diagram, comes with the final submission.
+A multi-agent AI web app that does a company's outbound sales work: it researches prospects,
+finds the right decision-maker, analyses competitors, writes personalized cold emails and
+follow-ups, and shows every agent's steps as it works. Built for SSI's Agent-A-Thon 2026.
 
 ## Features
 
@@ -61,6 +57,15 @@ and shows every agent's steps as it works. Built for SSI's Agent-A-Thon 2026.
 - **Live evals.** 24 end-to-end cases run against the real model: full flows, made-up companies,
   weak fits, timers, a missing website and four planted prompt injections
   ([`backend/evals/`](backend/evals/main_agent.py)).
+
+## Not completed
+
+Planned, but cut to keep the shipped agents solid before the deadline:
+
+- **Social Media Creator:** a subagent that drafts social posts from the brief, called directly
+  or scheduled on a timer ("draft a post in two days").
+- **Campaign Strategist:** a subagent that plans a multi-touch campaign (emails, posts and
+  follow-ups over several days) from the brief and the battlecard, each touch on a timer.
 
 ## Stack
 
