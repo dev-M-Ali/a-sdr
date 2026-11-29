@@ -5,7 +5,7 @@ writes personalized cold emails, creates social posts, analyses competitors and 
 and shows every agent's steps as it works. Built for SSI's Agent-A-Thon 2026.
 
 > **Status:** in development. The main agent, live web search, the Lead Finder and the Emailer
-> with its in-app outbox are live; the other agents are being added one at a time. The full
+> (which sends to Sandbox mail) are live; the other agents are being added one at a time. The full
 > README, with the architecture diagram, comes with the final submission.
 
 ## Features
@@ -24,8 +24,8 @@ Listed as each one ships (plan: [roadmap](docs/roadmap.md#milestones)).
   contact (a lead the Lead Finder verified, or an address you give) to the Emailer, a subagent
   that writes a short, specific first email from the checked facts only. Code checks every draft (length, no links or placeholders, no hype, every
   number backed by a cited fact) and sends a failing one back for a fix. The handoff shows on the
-  "Agents at work" graph, the email appears in the chat, and every email is listed on the Outbox
-  page. Emails stay in the app and are never sent.
+  "Agents at work" graph, the email appears in the chat, and every email is listed in Sandbox mail,
+  the app's sandbox email client: emails are sent there, never to a real inbox.
 - **The right person to write to, found and checked:** when the brief rates the company a fit,
   the main agent hands it to the Lead Finder, a third agent that asks Hunter.io for the company's
   decision-makers, checks each one's role on the web and moves to the next when the web doesn't

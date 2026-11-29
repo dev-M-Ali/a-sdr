@@ -97,7 +97,7 @@ export function ChatPanel({
               Name a company. A-SDR plans the research, searches the web and writes a brief on
               whether SSI's software services fit, with a source behind every fact. When the fit
               is there, its Lead Finder finds a decision-maker and checks them on the web, and its
-              Emailer writes the cold email, saved in the outbox and never sent.
+              Emailer writes the cold email and sends it to Sandbox mail, never to a real inbox.
             </p>
             {starters.length > 0 && (
               <div className={styles.starters}>
@@ -199,7 +199,7 @@ export function ChatPanel({
         </div>
       </form>
       <p className={styles.privacy}>
-        Chats, leads and the outbox are visible to every visitor: don't enter personal data; use
+        Chats, leads and Sandbox mail are visible to every visitor: don't enter personal data; use
         made-up addresses.
       </p>
     </section>

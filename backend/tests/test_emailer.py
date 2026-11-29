@@ -86,7 +86,7 @@ async def test_a_passing_draft_is_saved_as_an_email_event() -> None:
     result = await Emailer(drafts(GOOD, seen=seen))(ctx, JOB, call_id="c1")
 
     assert result.status == "done" and result.ref == 2
-    assert "Checks passed" in result.summary
+    assert "Checks passed" in result.summary and "Sent to Sandbox mail" in result.summary
     assert ctx.kinds() == ["handoff_started", "email", "handoff_finished"]
     email = ctx.events[1][1]["email"]
     assert email["to_email"] == "sam@example.com" and email["to_name"] == "Sam Taylor"

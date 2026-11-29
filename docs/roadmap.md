@@ -2,8 +2,8 @@
 
 **Deadline:** submissions close **Mon 30 Nov 14:00 PKT**. The app then stays live until winners are announced (~mid-December).
 
-**NOW:** M3 done 2026-11-29 (PRs #8 and #9, [plan](plans/2026-11-29-m3-lead-finder.md)): research → brief → Lead Finder (verified decision-maker, masked email) → Emailer → outbox in one message; reliability checks recorded, independent review fixed, smoke test passes, owner signed off. M3 dev spend $0.73 of the $1.00 cap the owner set (total $1.78 of the $5 dev cap). M4 doing on branch `M4-competitor-analyst` (built in parallel, D-023; [2026-11-29-m4-competitor-analyst](plans/2026-11-29-m4-competitor-analyst.md)): T1–T5 done (evals 14–17 pass, $0.45); T6 merged M3 in, caps check and eval re-run next.
-**NEXT:** M4-T6 caps and eval re-run on the merged code, then T7 UI and T8 (ship 4a). Carry-overs: delete test chats before submission (M9; keep the starter domains' `lead_cache` rows, D-050). Known minor: the reply after a brief sometimes runs 3 sentences.
+**NOW:** M3 done 2026-11-29 (PRs #8 and #9, [plan](plans/2026-11-29-m3-lead-finder.md)): research → brief → Lead Finder (verified decision-maker, masked email) → Emailer → Sandbox mail in one message; reliability checks recorded, independent review fixed, smoke test passes, owner signed off. M3 dev spend $0.73 of the $1.00 cap the owner set (total $1.78 of the $5 dev cap). IMP-1 Sandbox mail done 2026-11-29 (PR #11; live, smoke test passes). M4 doing on branch `M4-competitor-analyst` (built in parallel, D-023; [2026-11-29-m4-competitor-analyst](plans/2026-11-29-m4-competitor-analyst.md)): T1–T5 done (evals 14–17 pass, $0.45); T6 merged M3 and IMP-1 in, eval re-run next.
+**NEXT:** M4-T6 eval re-run on the merged code, then T7 UI and T8 (ship 4a). Carry-overs: delete test chats before submission (M9; keep the starter domains' `lead_cache` rows, D-050). Known minor: the reply after a brief sometimes runs 3 sentences.
 **WAITING ON OWNER:** O-27 (open the M4 PR at T8), O-16 (organizer questions). Optional: confirm Hunter's credit count in its dashboard (≈10 used means 1 credit per lookup).
 
 Update these three lines whenever a task starts or finishes.
@@ -25,7 +25,7 @@ Decisions and hands-on actions only the owner can do, listed **before** they are
 | O-8 | Demo company | decision | M1 plan | done | D-038: SSI's own SDR, B2B |
 | O-9 | Agent order | decision | M1 plan | done | D-033: main agent + web search, then Emailer, then Lead Finder |
 | O-10 | Research proposals not yet adopted: starter cards auto-run, recorded-run fallback, build tiers, reference design as the M1 input, per-IP limiter | decision | M1 plan | done | D-040 |
-| O-11 | Product principles 4, 6, 7 and the proposed non-goals in vision.md | decision | M1 plan | done | D-039; principle 4's "send" now means storing in the outbox (D-034) |
+| O-11 | Product principles 4, 6, 7 and the proposed non-goals in vision.md | decision | M1 plan | done | D-039; principle 4 edited in place for Sandbox mail (D-034) |
 | O-26 | SSI's public website address (plus any other public pages worth using), for the SSI profile the main agent uses to judge fit. Public pages only (D-038) | action | M1 slice 1a (SSI profile) | done | ssidecisions.com's home page, kept very brief (owner, 2026-11-28); the owner sees the profile in M1-T3 |
 | O-27 | Pull requests: `gh` isn't installed here, so **the owner opens each slice PR on GitHub** when Claude asks (owner's choice, 2026-11-28). After the review, Claude merges it by pushing `main` (the approved plan), which marks the PR merged | action | each slice's merge | todo | Each slice: Claude asks when a branch is ready |
 | O-28 | Approve the three starter cards, or name others: **Formlabs** (3D printers, manufacturing), **Gymshark** (fitness apparel, e-commerce), **Zipline** (drone delivery). Real mid-size companies, none listed as clients on SSI's website | decision | M1-T11 (ship 1b) | done | Approved by the owner 2026-11-28. Checked against ssidecisions.com (named clients, the logo strip and page 1 of the case studies) |
@@ -83,6 +83,7 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M3-T8 | Reliability checks | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T7 | any | M3 | done |
 | M3-T9 | Polish | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T8 | frontend/, docs/, README.md, CLAUDE.md | M3 | done |
 | M3-T10 | Close M3 | [Plan](plans/2026-11-29-m3-lead-finder.md#tasks) | T9 | any | M3 | done |
+| IMP-1 | Sandbox mail: the agents send to a sandbox email client (copy, prompts, eval check, rules edited in place) | [Plan](plans/2026-11-29-improvement-sandbox-mail.md) | owner approval | frontend/, backend/app/, backend/evals/, docs/, README.md | Improvement-sandbox-mail | done |
 
 ### M4 tasks (in parallel with M3, D-023)
 
@@ -100,4 +101,4 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 | M4-T10 | Polish | [Plan](plans/2026-11-29-m4-competitor-analyst.md#tasks) | T9 | frontend/, docs/, README.md, CLAUDE.md | M4 | todo |
 | M4-T11 | Close M4 | [Plan](plans/2026-11-29-m4-competitor-analyst.md#tasks) | T10 | any | M4 | todo |
 
-**Planning steps** (like writing a milestone plan) have no task row and need no claim. **Claiming a task:** set it to `doing` with your session name (the session's title) and commit it. One session at a time (D-023), so the roadmap is edited on the working branch. Details: [workflow.md §6](workflow.md#6-parallel-sessions).
+**Planning steps** (like writing a milestone plan) have no task row and need no claim. **Claiming a task:** set it to `doing` with your session name (the session's title) and commit it. Each session edits the roadmap on its own working branch (D-023). Details: [workflow.md §6](workflow.md#6-parallel-sessions).

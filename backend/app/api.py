@@ -82,7 +82,7 @@ async def list_chats(request: Request) -> Any:
 
 @router.get("/outbox")
 async def list_outbox(request: Request) -> Any:
-    """Every visitor's saved emails, newest first (D-034, D-049). Nothing here is ever sent."""
+    """Sandbox mail: every email the agents sent, newest first (D-034); no real inbox reached."""
     db, engine, _ = _parts(request)
     try:
         rows = await db.list_emails(limit=OUTBOX_SIZE)

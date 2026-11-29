@@ -32,7 +32,7 @@ describe('LeadsCard', () => {
     expect(screen.getByRole('link', { name: 'news.example' }).getAttribute('href')).toBe(
       'https://news.example/a',
     )
-    expect(screen.getByText(/nothing is sent/)).toBeTruthy()
+    expect(screen.getByText(/emails go to Sandbox mail only/)).toBeTruthy()
   })
 
   it('never links a non-web source', () => {

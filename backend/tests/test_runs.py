@@ -494,6 +494,7 @@ async def test_one_message_runs_research_brief_emailer_and_reply() -> None:
     assert len(history) == 2
     answer = str(history[1].parts[0].content)  # type: ignore[union-attr]
     assert "Prospect brief: Example Co" in answer
+    assert "(The Emailer's email to Sam went to Sandbox mail: " in answer
     assert '"Your widget launch"' in answer and answer.endswith("Saved the brief and the email.")
 
 

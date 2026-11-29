@@ -29,7 +29,7 @@ Prospecting, researching leads, writing personalized emails, keeping social chan
 | # | Capability | Type | What it does |
 |---|---|---|---|
 | 1 | **Lead Finder** (email scraper) | Subagent | Finds a qualified company's decision-makers through Hunter.io and checks each on the web; emails are masked (D-050…D-052). |
-| 2 | **Emailer** | Subagent | Writes each personalized email in full, every field included (recipient, subject, body, …), and "sends" it into the app's outbox: an in-app email client, with a notice that nothing is really sent (D-034). |
+| 2 | **Emailer** | Subagent | Writes each personalized email in full, every field included (recipient, subject, body, …), and sends it to Sandbox mail, the app's sandbox email client: no real inbox is reached (D-034). |
 | 3 | **Social Media Creator** | Subagent | Creates social posts: text plus image(s). No video. Whether it also publishes is open. **(proposed)** It produces ready-to-post drafts, and timers remind the user to post. |
 | 4 | **Competitor Analyst** | Subagent | Competitor analysis: a battlecard of SSI's likely competitors for a prospect, with sourced facts and "how SSI wins" points that can steer the email (D-053, D-049). |
 | 5 | **Campaign Strategist** | Expert subagent | Uses all relevant information to build an effective campaign plan: what to advertise or campaign about, which platforms, suggested ads and budget. **The user sets these up manually.** |
@@ -46,7 +46,7 @@ From the owner and the judges:
 3. **Real agent work, visibly:** agents plan, call tools, hand off, and the UI shows it (event guidance; drives the Completeness score).
 
 Adopted by D-039 (5 by D-014). They are qualities of the core flows, never features of their own that delay them.
-4. **Drafts, not surprises:** outward actions (send, publish, schedule) need the user's approval.
+4. **No surprises:** real outward actions (a real send, publish or schedule) need the user's approval. The Emailer's send to Sandbox mail reaches no real inbox, so it is not one (D-034).
 5. **Grounded** (adopted, D-014): personalization and analysis cite where facts came from; no invented claims about leads or competitors.
 6. **Outputs look ready to use:** emails a salesperson would send, posts a marketer would publish, a plan a manager would fund.
 7. **Demo-able in about a minute** by someone who has never seen it.

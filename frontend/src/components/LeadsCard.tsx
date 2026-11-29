@@ -58,7 +58,7 @@ export function LeadsCard({ leads }: { leads: LeadsResult }) {
         })}
       </ul>
       <footer className={styles.footer}>
-        Business contact from Hunter.io's public data · nothing is sent
+        Business contact from Hunter.io's public data · emails go to Sandbox mail only
       </footer>
     </article>
   )
