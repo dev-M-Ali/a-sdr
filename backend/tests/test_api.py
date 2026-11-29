@@ -317,6 +317,8 @@ async def test_running_a_timer_continues_its_chat_as_a_scheduled_message() -> No
     assert s.engine.started == [(chat, "Send L1 a follow-up email")]
     call = s.engine.calls[0]
     assert call["tz"] == "Asia/Karachi" and call["scheduled"]["timer_id"] == str(timer_id)
+    # Once the run has started, the claim stays: a run that fails later is never retried.
+    assert s.db.timers[timer_id]["status"] == "ran"
     # The first click wins; a second gets "already ran" with the chat to open.
     again = _run(s, timer_id)
     assert again.status_code == 409
@@ -326,6 +328,8 @@ async def test_running_a_timer_continues_its_chat_as_a_scheduled_message() -> No
 
 @pytest.mark.anyio
 async def test_two_clicks_at_once_run_a_timer_once() -> None:
+    # One server's admission lock serialises these; the cross-server race is the concurrent
+    # claim_timer calls in test_db.py.
     s = Setup()
     s.engine.delay = 0.05
     chat, timer_id = await _timer(s, -timedelta(minutes=1))

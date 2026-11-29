@@ -324,3 +324,5 @@ async def test_timers_list_claim_release_and_expiry(test_url: str) -> None:
     assert sorted(claims) == [False, False, False, True]
     # The cap counts only live timers due after the given time (expired and ran ones never).
     assert await db.count_live_timers(due_after=now + timedelta(hours=1)) == 1  # "later"
+    assert await db.claim_timer(later, chat) is True  # run early with "Run now"
+    assert await db.count_live_timers(due_after=now + timedelta(hours=1)) == 0

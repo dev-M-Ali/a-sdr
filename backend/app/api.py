@@ -161,6 +161,15 @@ async def chat_events(chat_id: UUID, request: Request, after: int = 0) -> Respon
     )
 
 
+def _already_ran(timer: dict[str, Any]) -> JSONResponse:
+    """`timer_ran`, with the chat it ran in, so the browser can open it."""
+    ran_in = timer["ran_session_id"] or timer["session_id"]
+    return JSONResponse(
+        {"error_kind": "timer_ran", "message": friendly("timer_ran"), "chat_id": str(ran_in)},
+        status_code=409,
+    )
+
+
 def _iso(value: Any) -> str | None:
     return None if value is None else value.isoformat()
 
@@ -204,15 +213,7 @@ async def run_timer(timer_id: UUID, body: TimerRunIn, request: Request) -> Any:
             if timer is None or timer["expired"]:
                 return refuse("timer_not_found", 404)
             if timer["status"] != "pending":
-                ran_in = timer["ran_session_id"] or timer["session_id"]
-                return JSONResponse(
-                    {
-                        "error_kind": "timer_ran",
-                        "message": friendly("timer_ran"),
-                        "chat_id": str(ran_in),
-                    },
-                    status_code=409,
-                )
+                return _already_ran(timer)
             chat_id: UUID | None = None if timer["new_chat"] else timer["session_id"]
             if chat_id is not None:
                 await db.expire_stale_runs(message=friendly("interrupted"), session_id=chat_id)
@@ -226,8 +227,8 @@ async def run_timer(timer_id: UUID, body: TimerRunIn, request: Request) -> Any:
             if chat_id is None:
                 # Created before the claim; only a race between two servers can leave it empty.
                 chat_id = await db.create_session(timer["label"][:TITLE_CHARS])
-            if not await db.claim_timer(timer_id, chat_id):
-                return refuse("timer_ran", 409)
+            if not await db.claim_timer(timer_id, chat_id):  # another server won the race
+                return _already_ran(await db.get_timer(timer_id) or timer)
             scheduled = {
                 "timer_id": str(timer_id),
                 "label": timer["label"],

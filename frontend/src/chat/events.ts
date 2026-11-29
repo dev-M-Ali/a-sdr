@@ -431,7 +431,7 @@ export function formatLocal(iso: string, now: Date = new Date()): string {
   return date.toLocaleString('en-GB', options)
 }
 
-/** How far a time is from now: "in 3 days", "in 2 min", "5 min ago", "now". */
+/** How far a time is from now: "in 3 days", "in 2 min", "5 min ago", "in under a minute", "just now". */
 export function relativeTime(iso: string, now: number = Date.now()): string {
   const diff = new Date(iso).getTime() - now
   const minutes = Math.round(Math.abs(diff) / 60_000)

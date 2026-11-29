@@ -54,8 +54,8 @@ _ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
 
 def mask_addresses(text: str) -> str:
-    """Every address in a free text masked, as in a timer's prompt (the agent may have copied
-    a lead's address into it)."""
+    """Every address in a free text masked, as in a timer's prompt: the agent may have copied it
+    from a web page (a real person's, or one planted there), and chats are public."""
     return _ADDRESS.sub(lambda m: mask_email(m.group(0)), text)
 
 
