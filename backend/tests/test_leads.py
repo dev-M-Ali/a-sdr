@@ -177,10 +177,11 @@ async def test_rate_limit_or_outage_retries_once() -> None:
 
 
 @pytest.mark.anyio
-async def test_withheld_person_is_skipped_and_paging_moves_on() -> None:
+async def test_a_withheld_domain_is_cached_as_done_so_it_spends_no_more_lookups() -> None:
+    db = FakeDatabase()
     fake = FakeHunter(httpx2.Response(451), found(person("Sam", "Lee")))
-    leads = make_leads(FakeDatabase(), fake, retries=0)
+    leads = make_leads(db, fake)
     assert (await leads.lookup("formlabs.com", start=0)).contacts == []
-    second = await leads.lookup("formlabs.com", start=0)
-    assert second.contacts[0]["first_name"] == "Sam"
-    assert dict(fake.requests[1].url.params)["offset"] == "1"
+    again = await leads.lookup("formlabs.com", start=0)
+    assert again.cached and again.contacts == []
+    assert len(fake.requests) == 1 and len(db.lead_lookups) == 1

@@ -260,14 +260,15 @@ class RunEngine:
                 answer.append(brief_as_text(data["brief"]))
             elif kind == "leads":
                 found = "; ".join(
-                    f"{c['name']}, {c['position']} ({c['id']}, {c['email']})"
-                    for c in data["contacts"]
+                    f"{c['name']}, {c['position']} ({c['id']})" for c in data["contacts"]
                 )
                 answer.append(f"(The Lead Finder verified on the web: {found})")
             elif kind == "email":
                 email = data["email"]
+                # A lead's address stays out of the model's input; a typed one is the user's.
+                to = email.get("to_name") or email["to_email"]
                 answer.append(
-                    f"(The Emailer wrote an email to {email['to_email']}, saved in the outbox: "
+                    f"(The Emailer wrote an email to {to}, saved in the outbox: "
                     f'"{email["subject"]}")'
                 )
         close_answer()
@@ -287,7 +288,8 @@ class RunEngine:
             elif row["kind"] == "brief":
                 brief = row["data"]["brief"]
             elif row["kind"] == "leads":
-                leads = row["data"]["contacts"]
+                company = row["data"].get("company")
+                leads = [{"company": company, **c} for c in row["data"]["contacts"]]
         return texts, brief, leads
 
     def _stream_handler(

@@ -157,6 +157,7 @@ async def save_brief(ctx: RunContext[MainDeps], brief: ProspectBrief) -> str:
     checked, check = check_brief(brief, deps.sources)
     await deps.emit("brief", {"brief": checked, "check": check})
     deps.brief, deps.brief_saved = checked, True
+    deps.leads = None  # leads found for an earlier brief are not this one's
     note = (
         f"Brief saved and shown to the user: {check['verified']} of {check['total']} facts "
         "verified."

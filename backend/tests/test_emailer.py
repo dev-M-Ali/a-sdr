@@ -226,6 +226,7 @@ LEAD = {
     "first_name": "Jane",
     "position": "Chief Technology Officer",
     "email": "j•••@acme.example",
+    "company": "Acme",
 }
 
 
@@ -248,4 +249,12 @@ async def test_an_unknown_lead_id_is_refused_without_a_model_call() -> None:
     ctx = Ctx(leads=[LEAD])
     result = await Emailer(drafts())(ctx, EmailJob(lead_id="L7"), call_id="c1")
     assert result.status == "needs_input" and "L7" in result.summary
+    assert "email" not in ctx.kinds()
+
+
+@pytest.mark.anyio
+async def test_a_lead_from_another_company_is_refused() -> None:
+    ctx = Ctx(leads=[{**LEAD, "company": "Formlabs"}])  # the brief is on Acme
+    result = await Emailer(drafts())(ctx, EmailJob(lead_id="L1"), call_id="c1")
+    assert result.status == "needs_input" and "Formlabs" in result.summary
     assert "email" not in ctx.kinds()

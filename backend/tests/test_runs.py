@@ -542,7 +542,8 @@ async def test_leads_reach_the_next_turns_history_and_the_emailers_context() -> 
 
     history = await engine._history(chat)
     answer = str(history[1].parts[0].content)  # type: ignore[union-attr]
-    assert "Lead Finder verified" in answer and "Jane Doe, CTO (L1" in answer
+    assert "Lead Finder verified" in answer and "Jane Doe, CTO (L1)" in answer
+    assert "formlabs.com" not in answer  # no address reaches the model
     _, _, leads = await engine._chat_context(chat)
-    assert leads == [contact]
+    assert leads == [{"company": "Formlabs", **contact}]  # the Emailer checks the company
     assert "leads" in PUBLIC_KINDS  # so a refresh replays the leads card

@@ -185,11 +185,19 @@ class Emailer:
             whole_name = re.compile(rf"\b{re.escape(name)}\b", re.IGNORECASE) if name else None
             if whole_name and not any(whole_name.search(text) for text in ctx.user_texts):
                 name = None  # only names the user wrote
+        lead_company = str((lead or {}).get("company") or "")
         if job.lead_id and lead is None:
             missing = HandoffResult(
                 status="needs_input",
                 summary=f"No email written: {job.lead_id} isn't a verified lead of this chat.",
                 gaps=["a lead id from the Lead Finder's result, or an address from the user"],
+            )
+        elif lead is not None and lead_company.casefold() != company.casefold():
+            where = lead_company or "another company"
+            missing = HandoffResult(
+                status="needs_input",
+                summary=f"No email written: {job.lead_id} works at {where}, not {company}.",
+                gaps=[f"a decision-maker at {company}: call lead_finder for this brief"],
             )
         elif lead is None and address not in find_emails(ctx.user_texts):
             missing = HandoffResult(

@@ -136,7 +136,9 @@ class Hunter:
             if status in UNAVAILABLE_STATUSES:
                 raise LeadsUnavailableError(f"Hunter returned {status}")
             if status == PERSON_WITHHELD:
-                return Batch(contacts=[], returned=limit)  # skip this batch, keep paging
+                # Hunter won't process this company's people: cache it as done, so no run
+                # spends more lookups on it.
+                return Batch(contacts=[], returned=0)
             if response.is_success:
                 logger.info(
                     "Hunter domain search: %s credits used",

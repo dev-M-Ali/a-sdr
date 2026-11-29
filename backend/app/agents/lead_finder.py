@@ -47,6 +47,10 @@ CHECK_RETRIES: Final = 2
 QUALIFIED_FITS: Final = frozenset({"strong", "possible"})  # D-051
 ASK_FOR_ADDRESS: Final = "a contact's email address from the user (type it in the chat)"
 _DOMAIN_IN_TEXT: Final = re.compile(r"(?<![@\w.-])((?:[a-z0-9-]+\.)+[a-z]{2,24})(?![\w-])", re.I)
+# A quote saying the person has moved on doesn't confirm a current role.
+_NOT_CURRENT: Final = re.compile(
+    r"\b(?:former|formerly|ex|left|previously|departed|retired|until)\b", re.I
+)
 
 
 class Evidence(BaseModel):
@@ -187,11 +191,25 @@ def _check(deps: FinderDeps, contact: VerifiedContact) -> str | None:
         return f"The quote for {name} isn't word for word in {source.id}; copy it exactly."
     if not has_words(contact.evidence.quote, candidate["last_name"]):
         return f"The quote for {name} doesn't name them; quote the line that does."
+    if _NOT_CURRENT.search(contact.evidence.quote):
+        return f"The quote says {name} may no longer hold the role; take the next candidate."
     page = f"{source.title}\n{source.url}\n{source.text}"
     root = deps.domain.split(".")[0]
     if not (has_words(page, deps.company) or has_words(page, root) or deps.domain in page.lower()):
         return f"{source.id} doesn't mention {deps.company}; it may be someone else."
     return None
+
+
+def _unique(contacts: list[VerifiedContact], limit: int) -> list[VerifiedContact]:
+    """The first `limit` contacts, each candidate once."""
+    seen: set[str] = set()
+    kept = []
+    for contact in contacts:
+        key = contact.candidate_id.strip().upper()
+        if key not in seen:
+            seen.add(key)
+            kept.append(contact)
+    return kept[:limit]
 
 
 def build_lead_finder_agent(model: Model) -> Agent[FinderDeps, Verified | NoneVerified]:
@@ -225,7 +243,7 @@ def build_lead_finder_agent(model: Model) -> Agent[FinderDeps, Verified | NoneVe
         ctx: RunContext[FinderDeps], output: Verified | NoneVerified
     ) -> Verified | NoneVerified:
         if isinstance(output, Verified) and output.contacts:
-            wanted = output.contacts[: ctx.deps.leads.per_company]
+            wanted = _unique(output.contacts, ctx.deps.leads.per_company)
             issues = [issue for c in wanted if (issue := _check(ctx.deps, c)) is not None]
             if issues:
                 raise ModelRetry(
@@ -237,15 +255,26 @@ def build_lead_finder_agent(model: Model) -> Agent[FinderDeps, Verified | NoneVe
     return agent
 
 
+def _names_company(domain: str, company: str) -> bool:
+    """Whether the domain's first label goes with the company's name (formlabs.com for
+    Formlabs, flyzipline.com for Zipline), so "Node.js" or another company's site never is."""
+    label = domain.split(".")[0].replace("-", "")
+    words = [w for w in re.findall(r"[a-z0-9]+", company.lower()) if len(w) >= 3]
+    compact = "".join(re.findall(r"[a-z0-9]+", company.lower()))
+    return bool(label) and (label in compact or any(word in label for word in words))
+
+
 def find_domain(brief: dict[str, Any], user_texts: list[str]) -> str | None:
-    """The brief's website, else the last domain the user wrote in this chat."""
+    """The brief's website, else a domain in the user's latest message that goes with the
+    brief's company (the starter cards include one)."""
     website = clean_domain(brief.get("website") or "")
     if website:
         return website
-    for text in reversed(user_texts):
-        for match in reversed(_DOMAIN_IN_TEXT.findall(text)):
-            if domain := clean_domain(match):
-                return domain
+    company = str(brief.get("company") or "")
+    latest = user_texts[-1] if user_texts else ""
+    for match in reversed(_DOMAIN_IN_TEXT.findall(latest)):
+        if (domain := clean_domain(match)) and _names_company(domain, company):
+            return domain
     return None
 
 
@@ -294,6 +323,7 @@ class LeadFinder:
         async def work(usage: RunUsage) -> HandoffResult:
             if missing is not None:
                 return missing
+            ctx.leads = None  # a new search replaces the chat's earlier leads in this run
             deps = FinderDeps(
                 run_emit=ctx.emit,
                 search=search,
@@ -317,14 +347,14 @@ class LeadFinder:
                 )
             except UnexpectedModelBehavior, UsageLimitExceeded, SearchUnavailableError:
                 return not_verified  # checks failed too often, limits hit, or no web search
-            if deps.unavailable:
-                return HandoffResult(
-                    status="needs_input",
-                    summary=f"No contact found: {deps.unavailable.lower()}",
-                    gaps=[ASK_FOR_ADDRESS],
-                )
             output = result.output
             if isinstance(output, NoneVerified) or not output.contacts:
+                if deps.unavailable:  # a verified contact is kept even if a later lookup failed
+                    return HandoffResult(
+                        status="needs_input",
+                        summary=f"No contact found: {deps.unavailable.lower()}",
+                        gaps=[ASK_FOR_ADDRESS],
+                    )
                 return not_verified
             return await self._save(ctx, deps, output, company, domain)
 
@@ -346,7 +376,7 @@ class LeadFinder:
         domain: str,
     ) -> HandoffResult:
         contacts: list[dict[str, Any]] = []
-        for item in output.contacts[: self.leads.per_company]:
+        for item in _unique(output.contacts, self.leads.per_company):
             candidate = deps.candidates[item.candidate_id.strip().upper()]
             source = deps.sources[item.evidence.source_id.strip().strip("[]").upper()]
             contacts.append(
@@ -354,6 +384,7 @@ class LeadFinder:
                     "id": f"L{len(contacts) + 1}",
                     "name": f"{candidate['first_name']} {candidate['last_name']}",
                     "first_name": candidate["first_name"],
+                    "company": company,  # the Emailer refuses a lead from another company
                     "position": candidate["position"],
                     "email": self.leads.shown_email(candidate),
                     "verification_status": candidate.get("verification_status") or "unknown",

@@ -278,6 +278,12 @@ def test_domain_comes_from_the_brief_else_the_users_messages() -> None:
     )
     assert find_domain(no_site, ["write to jane@formlabs.com"]) is None  # not an address
     assert find_domain(no_site, ["Research Formlabs"]) is None
+    # Only the latest message, and only a domain that goes with the company.
+    assert find_domain(no_site, ["Research Formlabs (formlabs.com)", "Email them"]) is None
+    assert find_domain(no_site, ["Research Formlabs, a Node.js shop"]) is None
+    assert find_domain(no_site, ["Research Formlabs and gymshark.com"]) is None
+    zipline = {**BRIEF, "company": "Zipline", "website": None}
+    assert find_domain(zipline, ["Research Zipline (flyzipline.com)"]) == "flyzipline.com"
 
 
 @pytest.mark.anyio
@@ -323,3 +329,52 @@ async def test_its_searches_have_their_own_cap_and_continue_the_runs_source_ids(
     outcome = await LeadFinder(model, leads)(ctx, call_id="h1")
     assert len(tavily.requests) == 1  # the second search was refused by its own cap
     assert outcome.status == "done" and "S2" in ctx.sources
+
+
+@pytest.mark.anyio
+async def test_a_quote_saying_they_left_is_rejected() -> None:
+    retries: list[str] = []
+    left = result(1, url="https://news.example/l", content="Jane Doe left Formlabs in 2023.")
+    ctx = Ctx(search=make_search(FakeTavily(results(left))))
+    model = script(
+        LOOKUP,
+        search("Jane Doe Formlabs"),
+        verified("C1", "S1", "Jane Doe left Formlabs in 2023"),
+        NONE,
+        retries=retries,
+    )
+    await LeadFinder(model, make_leads(FakeDatabase()))(ctx, call_id="h1")
+    assert any("no longer hold" in text for text in retries)
+
+
+@pytest.mark.anyio
+async def test_a_repeated_candidate_is_saved_once() -> None:
+    ctx = Ctx(search=make_search(FakeTavily(results(JANE_PAGE))))
+    twice = {"candidate_id": "C1", "evidence": {"source_id": "S1", "quote": JANE_QUOTE}}
+    model = script(
+        LOOKUP,
+        search("Jane Doe Formlabs"),
+        ("return_verified", {"contacts": [twice, twice]}),
+    )
+    leads = make_leads(FakeDatabase(), per_company=2)
+    await LeadFinder(model, leads)(ctx, call_id="h1")
+    assert [c["name"] for c in ctx.of("leads")[0]["contacts"]] == ["Jane Doe"]
+
+
+@pytest.mark.anyio
+async def test_a_verified_contact_survives_a_later_failed_lookup() -> None:
+    fake = FakeHunter(found(person()), httpx2.Response(429))
+    ctx = Ctx(search=make_search(FakeTavily(results(JANE_PAGE))))
+    model = script(LOOKUP, search("Jane Doe Formlabs"), LOOKUP, verified("C1", "S1", JANE_QUOTE))
+    leads = make_leads(FakeDatabase(), fake, retries=1)
+    outcome = await LeadFinder(model, leads)(ctx, call_id="h1")
+    assert outcome.status == "done"
+
+
+@pytest.mark.anyio
+async def test_each_saved_lead_names_its_company_and_old_leads_are_cleared() -> None:
+    ctx = Ctx(search=make_search(FakeTavily(results(JANE_PAGE))))
+    ctx.leads = [{"id": "L1", "name": "Old Lead", "company": "Elsewhere"}]
+    model = script(LOOKUP, search("Jane Doe Formlabs"), verified("C1", "S1", JANE_QUOTE))
+    await LeadFinder(model, make_leads(FakeDatabase()))(ctx, call_id="h1")
+    assert ctx.leads is not None and [c["company"] for c in ctx.leads] == ["Formlabs"]

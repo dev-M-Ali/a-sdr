@@ -4,6 +4,7 @@ import styles from './LeadsCard.module.css'
 const STATUSES: Record<string, string> = {
   valid: 'Email valid',
   accept_all: 'Accept-all domain',
+  invalid: 'Email invalid',
   unknown: 'Email unverified',
 }
 

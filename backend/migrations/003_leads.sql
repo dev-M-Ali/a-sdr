@@ -1,8 +1,9 @@
 -- Lead Finder (M3, D-050). Additive only (D-024).
 
--- A cost cache of Hunter's Domain Search, one row per domain: the masked candidates fetched so
--- far, in Hunter's order. Never memory: no agent reads it as knowledge. Raw emails are never
--- stored (they are masked before this table sees them).
+-- A cost cache of Hunter's Domain Search, one row per domain (and department filter): the
+-- candidates fetched so far, in Hunter's order. Never memory: no agent reads it as knowledge.
+-- It holds addresses server-side only; they are masked whenever shown, unless the owner's
+-- SHOW_FULL_EMAILS toggle is on (D-050).
 CREATE TABLE lead_cache (
     domain text PRIMARY KEY,
     fetched_at timestamptz NOT NULL DEFAULT now(),

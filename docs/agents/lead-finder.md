@@ -20,24 +20,24 @@ Generated with `/anthropic-skills:prompt-engineer` in M3-T3: `backend/app/agents
 ## Interface
 - **Called by:** the main agent, through its `lead_finder()` tool (no parameters), via the handoff helper ([README](README.md#handoff-pattern)). One call per run; refused beside `save_brief`, a search or `emailer` in the same response, or before this run's brief is saved when the run searched.
 - **Code checks before running** (a failure is `needs_input`, no credit spent):
-  - the domain: the brief's `website`, else a domain the user wrote in this chat, else ask for the website;
+  - the domain: the brief's `website`, else a domain in the user's latest message that goes with the company's name (`flyzipline.com` for Zipline), else ask for the website;
   - the qualification gate (D-051): the brief's fit is `strong` or `possible`.
 - **Input (code-built):** the company, the domain, how many contacts are wanted (`LEADS_PER_COMPANY`).
 - **Output:** `Verified{contacts: [{candidate_id, evidence: {source_id, quote}}]}` or `NoneVerified{gaps}`; its tool events carry `agent: lead_finder`.
-- **Result to the main agent:** `status: done | needs_input | failed`, `ref` (the `leads` event's row id), `summary` (e.g. "Verified on the web: Jane Doe, CTO (2nd of 2 candidates)"), `gaps`.
+- **Result to the main agent:** `status: done | needs_input | failed`, `ref` (the `leads` event's row id), `summary` (e.g. "Verified on the web: Jane Doe, CTO (L1) (checked 2 candidates)"), `gaps`.
 - **Hands off to:** nobody. The main agent passes a lead's id (`L1`) to the [Emailer](emailer.md).
 
 ## Tools and APIs
 | Tool / API | Purpose | Env var(s) (names only) | Cost / limits |
 |---|---|---|---|
-| `leads_lookup()` | The next unchecked decision-maker(s) from Hunter's Domain Search (`decision_maker=true`, `type=personal`, `department=LEAD_DEPARTMENTS`; one call fetches all the run's candidates, `(1 + LEAD_RETRIES) × LEADS_PER_COMPANY`): id, name, position, department; never the email. Code sets the domain and paging, serves the cache first, masks every email | `HUNTER_API_KEY`, `LEADS_PER_COMPANY`, `LEAD_RETRIES`, `LEAD_LOOKUPS_PER_DAY` | Free plan: 50 credits a month (credit model checked in M3-T2); ≤ 1 + `LEAD_RETRIES` calls per run; ≤ `LEAD_LOOKUPS_PER_DAY` fresh calls a day |
+| `leads_lookup()` | The next unchecked decision-maker(s) from Hunter's Domain Search (`decision_maker=true`, `type=personal`, `department=LEAD_DEPARTMENTS`; one call fetches all the run's candidates, `(1 + LEAD_RETRIES) × LEADS_PER_COMPANY`): id, name, position, department; never the email. Code sets the domain and paging and serves the cache first; addresses stay server-side | `HUNTER_API_KEY`, `LEADS_PER_COMPANY`, `LEAD_RETRIES`, `LEAD_LOOKUPS_PER_DAY` | Free plan: 50 credits a month (credit model checked in M3-T2); ≤ 1 + `LEAD_RETRIES` calls per run; ≤ `LEAD_LOOKUPS_PER_DAY` fresh calls a day |
 | `search_web(query, recent_only)` (the shared `web_search`, renamed for Haiku) | Checks a candidate's role on the web | `TAVILY_API_KEY` | ≤ 1 search per candidate (its own counter); counts toward `SEARCHES_PER_DAY` |
 
 ## Memory
-Reads the chat's latest brief from `run_history`; writes one `leads` event. `lead_cache` (masked Hunter results per domain) is a cost cache, never read as knowledge (D-050).
+Reads the chat's latest brief from `run_history`; writes one `leads` event. `lead_cache` (Hunter's results per domain and department filter; addresses server-side only, masked whenever shown unless `SHOW_FULL_EMAILS`) is a cost cache, never read as knowledge (D-050).
 
 ## Quality check
-The output validator (code): a contact is accepted only if its id is a candidate it was shown, the quote is found in that search result's text, the quote contains the candidate's last name as a whole word, and the result names the company or its domain. A failure goes back to the Lead Finder (`ModelRetry`) to search again or take the next candidate.
+The output validator (code): a contact is accepted only if its id is a candidate it was shown, the quote is found in that search result's text, the quote contains the candidate's last name as a whole word and doesn't say they left ("former", "left", "until"…), and the result names the company or its domain. Each candidate counts once. This checks plausibility (the owner's bar), not employment records. A failure goes back to the Lead Finder (`ModelRetry`) to search again or take the next candidate.
 
 ## Guardrails
 | Cap | Value | Env var |
@@ -66,6 +66,8 @@ Cases 10–13 of the main agent's runner (`uv run python -m evals.main_agent --c
 | 12. Second candidate | 1st rejected (not on the web), 2nd verified and emailed | 9 | 14 s | $0.008 |
 | 13. Gymshark | CEO verified, email written | 10 | 36 s | $0.095 |
 
+Eval 10's second run per starter card was dropped (the plan's "drop first" item 1) to stay within the development budget.
+
 **Findings that changed the design:**
 - `decision_maker=true` alone returned an Investor Relations director and a Head of Brand Activations; the agents rightly declined to write to them. With `department=it,executive` (`LEAD_DEPARTMENTS`, the owner's choice) it returns a CIO, a Head of Services Engineering and a CEO.
 - Hunter charges **one credit per call**, not per email (`X-Credits-Used: 1` for 2 emails), so one call fetches every candidate a run may check.
@@ -88,5 +90,6 @@ Cases 10–13 of the main agent's runner (`uv run python -m evals.main_agent --c
 On the live URL in a private window: click a starter card. The brief appears, then the Lead Finder node works, then a leads card, then the Emailer node and an email to that contact, listed on the Outbox page.
 
 ## Changelog
+- 2026-11-29: M3 code review fixes: a lead must belong to the current brief's company (the Emailer refuses others; a new brief or search clears earlier leads); a Hunter 451 caches the domain as done; the domain fallback reads only the latest message and must match the company; quotes saying the person left are rejected; duplicate ids saved once; a verified contact survives a later failed lookup; no address in the compact history.
 - 2026-11-29: evals pass (M3-T6); department filter, one Hunter call per run, `search_web` name.
 - 2026-11-29: created (M3-T1).
