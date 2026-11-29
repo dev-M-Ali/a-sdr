@@ -64,3 +64,12 @@ def test_find_emails_lowercases() -> None:
     assert find_emails(["Write to Sam.Taylor@Example.com please", "no address"]) == {
         "sam.taylor@example.com"
     }
+
+
+def test_shared_text_rules_for_win_points() -> None:
+    from app.checks.email_gate import text_issues, unbacked_numbers
+
+    assert text_issues("Smart Pods add capacity fast.") == []
+    assert len(text_issues("See www.example.com or mail a@b.com; a game-changer.")) == 3
+    assert unbacked_numbers("30 years and a 20-minute call", "about 30 years") == []
+    assert unbacked_numbers("50,000 engineers", "30 years") == ["50,000"]

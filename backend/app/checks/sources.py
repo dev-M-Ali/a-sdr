@@ -43,7 +43,20 @@ def _words(text: str) -> str:
     return f" {_NOT_WORDS.sub(' ', text).strip().lower()} "
 
 
-def _public_source(source: Source) -> dict[str, Any]:
+def has_words(text: str, words: str) -> bool:
+    """Whether `words` appear in `text` word for word, in order, on word boundaries."""
+    return _words(words) in _words(text)
+
+
+def quote_in_source(quote: str, source: Source) -> bool:
+    """The quote check shared by the brief and the Lead Finder. The model sees each result's
+    title above its excerpt, so a quoted headline counts."""
+    return len(quote.split()) >= MIN_QUOTE_WORDS and has_words(
+        f"{source.title}\n{source.text}", quote
+    )
+
+
+def public_source(source: Source) -> dict[str, Any]:
     return {
         "id": source.id,
         "title": source.title,
@@ -75,7 +88,7 @@ def check_brief(
             return None
         shown: dict[str, Any] = item.model_dump(exclude={"source_id"})
         shown["text"] = _without_ids(item.text)
-        shown["source"] = _public_source(source)
+        shown["source"] = public_source(source)
         return shown
 
     about = [shown for fact in brief.about if (shown := verify(fact)) is not None]
