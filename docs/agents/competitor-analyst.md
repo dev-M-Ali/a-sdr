@@ -6,7 +6,7 @@
 Writes a **battlecard** for SSI's sales team (D-053): up to 3 firms likely to compete with SSI for a prospect's software work, sourced and quoted facts on each, and up to 3 "how SSI wins" points based on SSI's public profile. The main agent can pass a win point's id to the Emailer, so the email leads with SSI's edge (D-049).
 
 ## Rubric value
-- **Business value:** a battlecard SSI's sales team would use, and the input for M5's campaign plan.
+- **Business value:** a battlecard SSI's sales team would use, and the input for M8's campaign plan.
 - **Creativity:** competitor intel steers the email in the same run (D-037).
 - **Completeness:** a third subagent with its own model-chosen searches, visible as a node with its searches under it.
 
@@ -36,7 +36,7 @@ Generated with `/anthropic-skills:prompt-engineer` in M4-T3: `backend/app/agents
 | `web_search` (shared, [main-agent.md](main-agent.md#tools-and-apis)) | Finds rivals and facts about them; results framed as untrusted, ids continuing the run's registry | `TAVILY_API_KEY` | ≤ 4 per run, shared by its calls (`COMPETITOR_SEARCHES_PER_RUN`), counted toward `SEARCHES_PER_DAY` |
 
 ## Memory
-Reads the chat's latest brief from `run_history`; writes one `competitors` event (an artifact by reference, which M5 reads). No shared knowledge.
+Reads the chat's latest brief from `run_history`; writes one `competitors` event (an artifact by reference, which M8 reads). No shared knowledge.
 
 ## Quality check
 The **competitor check** (`app/checks/competitors.py`) runs as the output validator. A fact is kept only if its source is from this run, its quote (≥ 3 words) is found in that result, and the quote names the rival (the whole name; or all its identifying words in order, ignoring generic words such as "Systems"; or, when only one word identifies it, that word capitalised: "Brightlane" names Brightlane Engineering, "keep in mind" doesn't name Software Mind) or the result is from the rival's own domain, derived by code from the name. Then:

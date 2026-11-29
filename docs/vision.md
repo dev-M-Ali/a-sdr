@@ -30,10 +30,10 @@ Prospecting, researching leads, writing personalized emails, keeping social chan
 |---|---|---|---|
 | 1 | **Lead Finder** (email scraper) | Subagent | Finds a qualified company's decision-makers through Hunter.io and checks each on the web; emails are masked (D-050…D-052). |
 | 2 | **Emailer** | Subagent | Writes each personalized email in full, every field included (recipient, subject, body, …), and sends it to Sandbox mail, the app's sandbox email client: no real inbox is reached (D-034). |
-| 3 | **Social Media Creator** | Subagent | Creates social posts: text plus image(s). No video. Whether it also publishes is open. **(proposed)** It produces ready-to-post drafts, and timers remind the user to post. |
+| 3 | **Social Media Creator** | Subagent | Creates social posts: text plus image(s). No video. Whether it also publishes is open. **(proposed)** It produces ready-to-post drafts. The main agent calls it directly or schedules it with a timer (for example "a post in two days"). |
 | 4 | **Competitor Analyst** | Subagent | Competitor analysis: a battlecard of SSI's likely competitors for a prospect, with sourced facts and "how SSI wins" points that can steer the email (D-053, D-049). |
-| 5 | **Campaign Strategist** | Expert subagent | Uses all relevant information to build an effective campaign plan: what to advertise or campaign about, which platforms, suggested ads and budget. **The user sets these up manually.** |
-| 6 | **Timers** | Plain function, not an agent | Starts a new session or sends a notification at a set time. Usable by the main agent, the Campaign Strategist and the Social Media Creator. |
+| 5 | **Campaign Strategist** | Expert subagent | Plans a multi-touch outreach sequence (emails, posts, follow-ups over days) from the brief, the competitor analysis and memory, and schedules each touch with a timer. Optional, last (D-033); until then the main agent builds simple campaigns with timers itself. |
+| 6 | **Timers** | Plain function, not an agent | Schedules a prompt for later; when it is due, the app shows a notification whose button runs it, in the same chat or a new one (D-054). The main agent decides when and what to schedule; no fixed flows. |
 | 7 | More | TBD | Only after 1–6 are done. |
 
 Build order: [roadmap.md](roadmap.md#milestones). Each agent gets a contract doc in [agents/](agents/README.md) when work on it starts.
@@ -55,7 +55,7 @@ Adopted by D-039 (5 by D-014). They are qualities of the core flows, never featu
 
 - Login, user management or multi-tenancy (D-007).
 - Video generation.
-- Setting up or running ads (the Campaign Strategist plans; the user sets them up manually).
+- Setting up or running ads.
 - Any client, customer or internal SSI data (event rule).
 - Auto-publishing to social networks; CRM integrations (D-039).
 

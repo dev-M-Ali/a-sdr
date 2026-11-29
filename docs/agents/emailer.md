@@ -75,7 +75,7 @@ Cases 6–9 of the main agent's runner (`uv run python -m evals.main_agent --cas
 | No brief in the chat | The main agent researches first | |
 | Draft still fails the gate | "Couldn't produce a clean draft" | Try again |
 | Rate limit or other failure | A `failed` handoff, a friendly reply | Try again |
-| Budget error | The run ends ("budget used up") | Recorded runs (M8) |
+| Budget error | The run ends ("budget used up") | Recorded runs (M6) |
 
 ## Reliability checks (M2-T8)
 Checked against the offline tests, without the plan's live runs: the owner asked to move fast on the remaining M2 tasks (2026-11-29), which waives the live checks; the handoff reuses M1's run machinery, so these rest on M1's tests plus the Emailer's own.

@@ -11,8 +11,8 @@ Each agent has a contract doc here, created from [_template.md](_template.md) wh
 | Lead Finder | Finds a qualified company's decision-maker through Hunter.io, checks them on the web, returns verified contacts; addresses stored true, masked in every response unless `SHOW_FULL_EMAILS` (D-050…D-052) | building | [lead-finder.md](lead-finder.md) |
 | Social Media Creator | Creates posts: text plus image(s), no video | planned | TBD |
 | Competitor Analyst | Writes a battlecard: SSI's likely competitors for a prospect, sourced facts on each, and "how SSI wins" points; uses the shared web search (D-053) | building | [competitor-analyst.md](competitor-analyst.md) |
-| Campaign Strategist | Plans campaigns: what to promote, platforms, suggested ads, budget | planned | TBD |
-| Timers *(function, not an agent)* | Starts a new session or sends a notification at a set time | planned | TBD |
+| Campaign Strategist | Plans a multi-touch outreach sequence, each touch scheduled with a timer (optional, M8) | planned | TBD |
+| Timers *(function, not an agent)* | Schedules a prompt; when due, an in-app notification lets the user run it (D-054) | planned | TBD |
 
 Status values: `planned` · `building` · `done` (meets the [definition of done](../workflow.md#5-definition-of-done)).
 

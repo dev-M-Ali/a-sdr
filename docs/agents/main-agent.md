@@ -154,7 +154,7 @@ The checks are strict on purpose: case 1 fails on an unfinished plan or ids in t
 | Failure | User sees | Fallback |
 |---|---|---|
 | Gateway 429 after retries, or too many runs at once | "A-SDR is busy…" | Try again in a minute |
-| Budget error or budget floor | "The demo's AI budget is used up…" | Recorded runs (M8) |
+| Budget error or budget floor | "The demo's AI budget is used up…" | Recorded runs (M6) |
 | Search quota or auth error | "Web search is unavailable right now…" | Run ends early, no empty brief |
 | A search fails after its retry | Its tool node shows "Search failed" | The agent writes with what it has; 3 failures in a row withdraw the tools |
 | `max_tokens`, refusal, timeout | A short "couldn't finish" line; partial text kept | Retry |
