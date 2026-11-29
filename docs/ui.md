@@ -43,16 +43,18 @@ The backend sleeps on Render's free tier when idle ([D-017](decisions.md#decisio
 - **Timers bell (M5, D-054):** in the header, left of "Connected", shown once the backend is ready. Its badge counts due, unhidden timers from this browser's chats (started or opened here) plus the open chat; toasts follow the same rule. Its panel lists every visitor's timers (D-054: public): "Due now" (Run, Hide; this browser's chats first, then "Other visitors"), "Scheduled" (local time and countdown, Run now) and "Recently ran" (Open the chat), with an empty state that gives an example ask. A popover on wide screens, a full-width sheet on narrow ones.
 - **Toast (M5):** bottom-right, one at a time, when a timer comes due while the page is open: "Timer due: <label> · Run · ×". It hides after 15 s; hover or focus pauses it. No browser (OS) notifications.
 - **Timer card and scheduled message (M5):** a `timer` event renders as a card in its chat ("Scheduled · label · local time", Run now; "Ran … · Open the chat" once run). A timer run's message renders as a muted user-side bubble labelled "Scheduled task", never as the visitor's words.
-- The graph draws the star of D-018: the orchestrator in the centre and each subagent around it, joined only to the orchestrator by a pair of arrows (job out, result back, each labelled). Specialists are never joined to each other; tool calls hang off the agent that made them.
-- Node states: done (plain card), working now (accent ring), waiting (dashed). A failed check is a dashed warn arrow back to the orchestrator.
-- Under the graph: the orchestrator's plan (steps ticked off) and its latest decision. Nodes are not clickable.
+- The graph draws the star of D-018 as **a fixed star of five slots** (D-025): the orchestrator in the centre; Lead Finder top, Competitor Analyst upper left, Emailer upper right, Timers lower left (a light tool node), lower right kept for the Social Media Creator and empty until it is built (principle 6). Every built agent is on screen from the start. Each is joined only to the orchestrator by a pair of arrows from the hub's ring to its card (job out, result back, each labelled). Specialists are never joined to each other. One node per agent: a second job updates it ("done · 2 jobs").
+- **Tool calls are chips under the agent that made them** (`web_search ×2`), always shown, the counter going up with each call (an unused tool is a faint `×0`). A chip's chevron opens its calls' summaries and results, one popover at a time. The orchestrator's own chips sit below its ring.
+- Node states: idle (dim metal border, dotted spoke), working (metal border that sheens and glows; its job arrow is a dark green metal tube with a shiny head and balls of light running to the agent), done (metal border, solid arrows), needs input or failed (dashed warn border and a dashed warn result arrow). Reduced motion stops every animation; the working glow stays.
+- The stage fits the panel's width; "−", "Fit" and "+" buttons zoom it, and the graph area scrolls to pan.
+- The "Now:" line (the latest step) sits above the graph; the orchestrator's plan (steps ticked off) sits under it. Nodes are not clickable.
 - 2D only: a tilted 3D view was tried and dropped.
 
 ## Theme
 
-**Sage** (owner's choice, D-021). This section is the source of truth for all UI work. Reference mockup: the "E · Sage" artboard of the [design canvas](https://claude.ai/artifact/MarT99t2sqVgQzuzdrTaX6) (private to the owner).
+**Sage** (owner's choice, D-021). This section is the source of truth for all UI work. Reference mockup: the "F · Sage star graph" artboard of the [design canvas](https://claude.ai/artifact/MarT99t2sqVgQzuzdrTaX6) (private to the owner).
 
-- **Mood:** calm, light and editorial. No neon, glow, gradient washes or emoji.
+- **Mood:** calm, light and editorial. No neon, gradient washes or emoji. Only the agent graph uses metal borders and a glow on the working agent (D-021).
 - **Type:** Inter for the UI; IBM Plex Mono only for tool names (`web_search`). The UI never names the model an agent uses (D-032).
 - **One tokens file:** every colour (and other theme value: fonts, radii) is defined once in a shared frontend file (e.g. `src/theme.ts`) under the token names below, and components only reference those names, never a raw hex. Changing the theme means editing that one file.
 - **Owner's palette:** `#BAD6B5`, `#88B586`, `#6C9F6D`, `#4B8352`. The three lighter greens fail contrast as text, so they are used only for lines, rings and tints. `#4B8352` is just under 4.5:1 on white, so text and buttons use it deepened to `#3E7045`.
@@ -69,6 +71,13 @@ The backend sleeps on Render's free tier when idle ([D-017](decisions.md#decisio
 | edge / edgeFaint | `#6C9F6D` / `#88B586` | Graph arrows: done / still to come (dashed) |
 | ring | `#BAD6B5` | Dashed ring around the orchestrator |
 | warn / warnText | `#B4651E` / `#9A4A14` | Failed check (dashed arrow) and its text |
+| metalDark / metalDeep / metalBright / metalShine / metalLight | `#132817` / `#17301D` / `#9CC79A` / `#F2FAF0` / `#4B8352` | Graph only: metal borders, the live arrow's tube and shiny head |
+| metalShadow / metalMoss / metalPale / metalNight | `#142A19` / `#5E9363` / `#A9CDA6` / `#1E3B25` | Graph only: the other stops of the metal border |
+| metalDim / metalDimMid / metalDimPale | `#9DB99E` / `#8FAE90` / `#D3E3CF` | Graph only: an idle agent's dim metal border |
+| hubTop / hubBottom | `#335C3B` / `#23412A` | Graph only: the orchestrator's fill (its subtext stays at 4.5:1 or more on both) |
+| ballCore / ballMid / ballEdge | `#FFFFFF` / `#DDF8D6` / `#9ED89A` | Graph only: the balls of light on the live arrow |
+| gradients: metal / metalDim / hub | built from the metal colours | Graph only: card borders (working and done / idle) and the orchestrator's fill |
+| shadows: card / hub / glow / tube / ballGlow | soft ink shadows; soft `#6C9F6D` halo; pale green halo | Graph only: card and hub depth, the working agent's glow, the live tube's shadow, the balls' glow |
 
 ## UI checklist (per screen)
 

@@ -1,7 +1,8 @@
 .panel {
+  scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   min-height: 0;
   padding: 20px 24px;
   background: var(--bg);
@@ -16,16 +17,24 @@
   text-transform: uppercase;
 }
 
+.latest {
+  color: var(--body);
+  font-size: 13px;
+}
+
+.fallback {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--floor);
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+/* The graph's floor: a grid, the zoom buttons in its corner, the stage inside a scroller. */
 .floor {
-  /* Grows with its nodes (subagents, searches); the panel scrolls rather than the nodes spilling. */
-  flex: 1 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 28px;
-  min-height: 320px;
-  padding: 24px 12px;
+  position: relative;
+  flex: none;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background-color: var(--floor);
@@ -36,269 +45,503 @@
   background-position: center;
 }
 
-/* The orchestrator with its subagents beside it (the star of D-018). */
+/* Room for the working card's glow; a stable gutter, so a scrollbar never moves the fit. */
+.scroller {
+  overflow: auto;
+  padding: 18px;
+  scrollbar-gutter: stable;
+}
+
+/* Takes the zoomed size, so the scroller pans exactly over what is drawn. */
+.canvas {
+  position: relative;
+  margin: 0 auto;
+}
+
 .stage {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0 4px;
-}
-
-.agents {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.agentRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* A subagent's node with its own tool calls under it. */
-.agentColumn {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.agentTools {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-width: 190px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.arrows {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 190px;
-}
-
-.arrowOut,
-.arrowBack {
-  position: relative;
-  padding: 0 10px 4px;
-  border-bottom: 1.5px solid var(--edge);
-  color: var(--body);
-  font-size: 12px;
-  line-height: 1.35;
-}
-
-/* The clamp sits inside the padding, so no part of a 4th line shows above the arrow. */
-.arrowText {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-
-/* Arrowheads: job out points right (to the subagent), the result points left (back). */
-.arrowOut::after,
-.arrowBack::after {
-  content: '';
   position: absolute;
-  bottom: -5px;
-  border-top: 4.5px solid transparent;
-  border-bottom: 4.5px solid transparent;
-}
-
-.arrowOut::after {
-  right: 0;
-  border-left: 7px solid var(--edge);
-}
-
-.arrowBack::after {
+  top: 0;
   left: 0;
-  border-right: 7px solid var(--edge);
+  transform-origin: 0 0;
 }
 
-.arrowBack.pending {
-  border-bottom-style: dashed;
-  border-bottom-color: var(--edge-faint);
-  color: var(--muted);
-}
-
-.arrowBack.pending::after {
-  border-right-color: var(--edge-faint);
-}
-
-.arrowBack.warnArrow {
-  border-bottom: 1.5px dashed var(--warn);
-  color: var(--warn-text);
-}
-
-.arrowBack.warnArrow::after {
-  border-right-color: var(--warn);
-}
-
-.arrowLabel {
-  color: var(--muted);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  font-size: 10.5px;
-}
-
-.agent {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 112px;
-  padding: 12px 16px;
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-card);
-  background: var(--card);
-}
-
-.agent.working {
-  border-color: var(--accent);
-  box-shadow:
-    0 0 0 4px var(--accent-soft),
-    0 0 0 6px var(--accent);
-}
-
-.agent.needs_input,
-.agent.failed {
-  border: 1.5px dashed var(--warn);
-}
-
-.agentName {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.agentState {
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
-.agent.needs_input .agentState,
-.agent.failed .agentState {
-  color: var(--warn-text);
-}
-
-.center {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 220px;
-  height: 220px;
-}
-
-.ring {
+/* Every node, label and chip row is placed in stage units (graphGeometry.ts). */
+.arrows,
+.card,
+.hub,
+.timers,
+.label,
+.chipRow {
   position: absolute;
-  inset: 0;
-  border: 1.5px dashed var(--ring);
-  border-radius: 50%;
 }
 
-.hub {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 14px 22px;
-  border-radius: var(--radius-card);
-  background: var(--hub);
-}
-
-.hub.working {
-  box-shadow:
-    0 0 0 4px var(--accent-soft),
-    0 0 0 6px var(--accent);
-}
-
-.hubTitle {
-  color: var(--hub-text);
-  font-weight: 600;
-}
-
-.hubSub {
-  color: var(--hub-subtext);
-  font-size: 12.5px;
-}
-
-/* Tool calls hang off the orchestrator: a stem down from the hub's ring, then the nodes. */
-.tools {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tools::before {
-  content: '';
+.zoomBar {
   position: absolute;
-  top: -28px;
-  left: 50%;
-  height: 28px;
-  border-left: 1.5px solid var(--edge);
-}
-
-.tool {
+  z-index: 2;
+  top: 8px;
+  right: 8px;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-width: 190px;
-  padding: 8px 12px;
+  overflow: hidden;
   border: 1px solid var(--card-border);
   border-radius: var(--radius-small);
   background: var(--card);
 }
 
-.tool.working {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+.zoomBar button {
+  min-width: 30px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--body);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
 }
 
-.tool.failed {
-  border: 1.5px dashed var(--warn);
+.zoomBar button + button {
+  border-left: 1px solid var(--line);
 }
 
-.toolName {
-  color: var(--accent);
-  font-family: var(--font-mono);
+.zoomBar button:hover:not(:disabled) {
+  background: var(--panel);
+}
+
+.zoomBar button:disabled {
+  color: var(--edge-faint);
+  cursor: default;
+}
+
+/* ── Arrows (one SVG under the nodes) ───────────────────────────────────────────── */
+
+.arrows {
+  top: 0;
+  left: 0;
+  overflow: visible;
+}
+
+.ring {
+  fill: none;
+  stroke: var(--ring);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+}
+
+.stem {
+  stroke: var(--edge-faint);
+  stroke-width: 1.5;
+}
+
+.spokeIdle {
+  stroke: var(--ring);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+}
+
+.shaft {
+  stroke-width: 2;
+}
+
+.done .shaft {
+  stroke: var(--edge);
+}
+
+.done .head {
+  fill: var(--edge);
+}
+
+.pending .shaft {
+  stroke: var(--edge-faint);
+  stroke-dasharray: 5 4;
+}
+
+.pending .head {
+  fill: var(--edge-faint);
+}
+
+.warn .shaft {
+  stroke: var(--warn);
+  stroke-dasharray: 5 4;
+}
+
+.warn .head {
+  fill: var(--warn);
+}
+
+/* The live job arrow: a dark green metal tube, a shiny head, balls of light running out. */
+.metalHead {
+  stroke: var(--metal-dark);
+  stroke-width: 0.6;
+}
+
+.live {
+  filter: var(--shadow-tube);
+}
+
+.ball {
+  filter: var(--shadow-ball-glow);
+  opacity: 0;
+  animation: ball-run 2.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.ballLate {
+  animation-delay: -1.1s;
+}
+
+@keyframes ball-run {
+  0% {
+    transform: translateX(4px);
+    opacity: 0;
+  }
+
+  12%,
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateX(var(--run));
+    opacity: 0;
+  }
+}
+
+/* ── Nodes ──────────────────────────────────────────────────────────────────────── */
+
+/* Dark metallic green borders: a gradient border box under a plain padding box. */
+.card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 12px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-card);
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    var(--gradient-metal) border-box;
+  box-shadow: var(--shadow-card);
+}
+
+.name {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.status {
+  color: var(--muted);
   font-size: 12px;
 }
 
-.toolSummary {
+.card.idle {
+  background:
+    linear-gradient(var(--panel), var(--panel)) padding-box,
+    var(--gradient-metal-dim) border-box;
+  box-shadow: none;
+}
+
+.card.idle .name {
+  color: var(--body);
+}
+
+/* The working agent: its border sheens and a glow breathes around it. */
+.card.working,
+.hub.active {
+  background-size:
+    100% 100%,
+    220% 100%;
+  animation: sheen 3.2s ease-in-out infinite alternate;
+}
+
+.card.working::after,
+.hub.active::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  box-shadow: var(--shadow-glow);
+  pointer-events: none;
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+.card.working .status {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+@keyframes sheen {
+  from {
+    background-position:
+      0 0,
+      0% 50%;
+  }
+
+  to {
+    background-position:
+      0 0,
+      100% 50%;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+.card.needs_input,
+.card.failed {
+  border: 1.5px dashed var(--warn);
+  background: var(--card);
+}
+
+.card.needs_input .status,
+.card.failed .status {
+  color: var(--warn-text);
+}
+
+.hub {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-card);
+  background:
+    var(--gradient-hub) padding-box,
+    var(--gradient-metal) border-box;
+  box-shadow: var(--shadow-hub);
+}
+
+.hubTitle {
+  color: var(--hub-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hubSub {
+  color: var(--hub-subtext);
+  font-size: 12px;
+}
+
+/* Timers: a tool, so a light pill rather than an agent's card. */
+.timers {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+}
+
+.timers.used {
+  border-color: var(--edge);
+}
+
+.clock {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.timersName {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.toolTag {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+/* ── Labels on the arrows ───────────────────────────────────────────────────────── */
+
+.label {
   display: -webkit-box;
   overflow: hidden;
   color: var(--body);
-  font-size: 12.5px;
+  font-size: 11.5px;
+  line-height: 15px;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-.toolResult {
+.label.left {
+  text-align: left;
+}
+
+.label.right {
+  text-align: right;
+}
+
+.tag {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pendingText {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.warnText {
+  color: var(--warn-text);
+}
+
+/* ── Tool chips ─────────────────────────────────────────────────────────────────── */
+
+.chipRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chipRow.left {
+  justify-content: flex-start;
+}
+
+.chipRow.right {
+  justify-content: flex-end;
+}
+
+.chipRow.center {
+  justify-content: center;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--body);
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button.chip:hover,
+.chip.open {
+  border-color: var(--edge);
+}
+
+.chip.unused {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+  cursor: default;
+}
+
+.chip.unused .count {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.count {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.chip.running {
+  border-color: var(--edge);
+  animation: chip-ring 1.6s ease-out infinite;
+}
+
+@keyframes chip-ring {
+  from {
+    box-shadow: 0 0 0 0 var(--edge-faint);
+  }
+
+  to {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+.failDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
+.chevron {
+  width: 9px;
+  height: 6px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s;
+}
+
+.chip.open .chevron {
+  transform: rotate(180deg);
+}
+
+/* Outside the scaled stage, so its text stays full size at any zoom. */
+.popover {
+  position: absolute;
+  z-index: 3;
+  padding: 10px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-small);
+  background: var(--card);
+  box-shadow: var(--shadow-raised);
+}
+
+.popover ol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.popover li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.callSummary {
+  color: var(--body);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.callResult {
   color: var(--muted);
   font-size: 12px;
 }
 
-.tool.failed .toolResult {
-  color: var(--warn);
-}
-
-.more {
-  align-self: center;
-  color: var(--muted);
-  font-size: 12.5px;
-}
+/* ── Plan ───────────────────────────────────────────────────────────────────────── */
 
 .plan {
   display: flex;
@@ -346,30 +589,23 @@
   border-radius: 50%;
 }
 
-.done .marker {
+.steps .done .marker {
   border-color: var(--edge);
   background: var(--edge);
 }
 
-.doing {
+.steps .doing {
   color: var(--ink);
   font-weight: 600;
 }
 
-.doing .marker {
+.steps .doing .marker {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-.pending {
+.steps .pending {
   color: var(--muted);
-}
-
-.latest {
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 13px;
 }
 
 .srOnly {
@@ -381,17 +617,22 @@
   white-space: nowrap;
 }
 
-@media (max-width: 900px) {
-  .floor {
-    min-height: 260px;
+/* Reduced motion: nothing moves; the working agent keeps its glow, steady. */
+@media (prefers-reduced-motion: reduce) {
+  .card.working,
+  .hub.active,
+  .chip.running,
+  .ball {
+    animation: none;
   }
 
-  .center {
-    width: 170px;
-    height: 170px;
+  .card.working::after,
+  .hub.active::after {
+    animation: none;
+    opacity: 1;
   }
 
-  .arrows {
-    width: 140px;
+  .ball {
+    display: none;
   }
 }
