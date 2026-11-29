@@ -67,7 +67,8 @@ export const shadows = {
   raised: '0 12px 32px rgb(24 34 26 / 15%)',
   card: '0 6px 14px rgb(24 34 26 / 8%)',
   hub: '0 10px 22px rgb(24 34 26 / 22%)',
-  glow: '0 0 0 4px rgb(108 159 109 / 22%), 0 0 28px 6px rgb(108 159 109 / 55%)',
+  /** The working agent's halo: a dark ring, a strong inner glow and two widening blooms. */
+  glow: '0 0 0 3px rgb(76 131 82 / 95%), 0 0 14px 5px rgb(76 150 82 / 90%), 0 0 34px 12px rgb(96 190 96 / 70%), 0 0 64px 22px rgb(140 225 130 / 45%)',
   /** `filter` values: the live tube's shadow, and the glow of a ball of light outside it. */
   tube: 'drop-shadow(1.5px 1px 1.5px rgb(24 34 26 / 28%))',
   ballGlow: 'drop-shadow(0 0 3px rgb(225 255 215 / 95%)) drop-shadow(0 0 8px rgb(140 225 130 / 85%))',

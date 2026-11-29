@@ -45,7 +45,7 @@ The backend sleeps on Render's free tier when idle ([D-017](decisions.md#decisio
 - **Timer card and scheduled message (M5):** a `timer` event renders as a card in its chat ("Scheduled · label · local time", Run now; "Ran … · Open the chat" once run). A timer run's message renders as a muted user-side bubble labelled "Scheduled task", never as the visitor's words.
 - The graph draws the star of D-018 as **a fixed star of five slots** (D-025): the orchestrator in the centre; Lead Finder top, Competitor Analyst upper left, Emailer upper right, Timers lower left (a light tool node), lower right kept for the Social Media Creator and empty until it is built (principle 6). Every built agent is on screen from the start. Each is joined only to the orchestrator by a pair of arrows from the hub's ring to its card (job out, result back, each labelled). Specialists are never joined to each other. One node per agent: a second job updates it ("done · 2 jobs").
 - **Tool calls are chips under the agent that made them** (`web_search ×2`), always shown, the counter going up with each call (an unused tool is a faint `×0`). A chip's chevron opens its calls' summaries and results, one popover at a time. The orchestrator's own chips sit below its ring.
-- Node states: idle (dim metal border, dotted spoke), working (metal border that sheens and glows; its job arrow is a dark green metal tube with a shiny head and balls of light running to the agent), done (metal border, solid arrows), needs input or failed (dashed warn border and a dashed warn result arrow). Reduced motion stops every animation; the working glow stays.
+- Node states: idle (dim metal border, dotted spoke), working (metal border that sheens, raised above its neighbours inside a strong green halo that pulses; its job arrow is a dark green metal tube with a shiny head and balls of light running to the agent), done (metal border, solid arrows), needs input or failed (dashed warn border and a dashed warn result arrow). Reduced motion stops every animation; the working glow stays.
 - The stage fits the panel's width; "−", "Fit" and "+" buttons zoom it, and the graph area scrolls to pan.
 - The "Now:" line (the latest step) sits above the graph; the orchestrator's plan (steps ticked off) sits under it. Nodes are not clickable.
 - 2D only: a tilted 3D view was tried and dropped.
@@ -77,7 +77,7 @@ The backend sleeps on Render's free tier when idle ([D-017](decisions.md#decisio
 | hubTop / hubBottom | `#335C3B` / `#23412A` | Graph only: the orchestrator's fill (its subtext stays at 4.5:1 or more on both) |
 | ballCore / ballMid / ballEdge | `#FFFFFF` / `#DDF8D6` / `#9ED89A` | Graph only: the balls of light on the live arrow |
 | gradients: metal / metalDim / hub | built from the metal colours | Graph only: card borders (working and done / idle) and the orchestrator's fill |
-| shadows: card / hub / glow / tube / ballGlow | soft ink shadows; soft `#6C9F6D` halo; pale green halo | Graph only: card and hub depth, the working agent's glow, the live tube's shadow, the balls' glow |
+| shadows: card / hub / glow / tube / ballGlow | soft ink shadows; a layered green halo (dark ring, inner glow, two widening blooms); pale green halo | Graph only: card and hub depth, the working agent's glow, the live tube's shadow, the balls' glow |
 
 ## UI checklist (per screen)
 

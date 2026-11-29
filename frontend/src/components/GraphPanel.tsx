@@ -50,7 +50,7 @@ const STATE_TEXT: Record<NodeState, string> = {
   failed: "couldn't finish",
 }
 const ZOOM = { min: 0.6, max: 1.6, step: 0.1, fitMax: 1.2 }
-const FLOOR_PADDING = 18
+const FLOOR_PADDING = 30 // matches .scroller padding (room for the working glow)
 const POPOVER_WIDTH = 248
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
