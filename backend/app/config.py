@@ -70,6 +70,8 @@ class Settings(BaseSettings):
     leads_per_company: int = Field(default=1, ge=1, le=5)
     lead_retries: int = Field(default=2, ge=0, le=5)
     lead_lookups_per_day: int = 3
+    # Off (the default) masks every lead's address shown or saved in a chat (D-050).
+    show_full_emails: bool = False
 
     @property
     def is_production(self) -> bool:

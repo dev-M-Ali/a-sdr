@@ -3,7 +3,7 @@
 **Status:** building  ·  **Last updated:** 2026-11-29  ·  **Plan:** [2026-11-29-m3-lead-finder](../plans/2026-11-29-m3-lead-finder.md)
 
 ## Purpose
-Finds the decision-maker to write to at a company the brief rates as a fit: it asks Hunter.io for decision-makers, checks each candidate on the web, and moves to the next one when the web doesn't confirm the role (D-050…D-052). Emails are masked as they arrive; nothing is sent.
+Finds the decision-maker to write to at a company the brief rates as a fit: it asks Hunter.io for decision-makers, checks each candidate on the web, and moves to the next one when the web doesn't confirm the role (D-050…D-052). Emails are masked whenever shown unless `SHOW_FULL_EMAILS` is on (D-050); nothing is sent.
 
 ## Rubric value
 - **Completeness:** the second subagent in one run, with two real tools (Hunter's API and the shared web search) and a code check on its verdict; visible as its own node in the graph with its tool calls.
@@ -46,6 +46,7 @@ The output validator (code): a contact is accepted only if its id is a candidate
 | Verified contacts returned | 1 | `LEADS_PER_COMPANY` |
 | Extra lookups after a failed check | 2 | `LEAD_RETRIES` |
 | Fresh Hunter calls a day | 3 | `LEAD_LOOKUPS_PER_DAY` |
+| Show real addresses (public) | off | `SHOW_FULL_EMAILS` |
 | Searches per call | (1 + `LEAD_RETRIES`) × `LEADS_PER_COMPANY` | |
 
 ## Evals

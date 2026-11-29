@@ -1,9 +1,11 @@
 """Hunter.io lead lookups for the Lead Finder (D-050, D-052; contract: docs/agents/lead-finder.md).
 
-Hunter's Domain Search over plain HTTP, with no SDK. Each email is reduced and **masked** right
-here, before any other code sees it, so no raw address is cached, saved, logged or shown. A
-per-domain cache (`lead_cache`) serves repeat lookups for free; only fresh Hunter calls count
-toward the daily cap. Errors that make leads unavailable raise `LeadsUnavailableError`: the
+Hunter's Domain Search over plain HTTP, with no SDK. Each result is reduced right here to the
+few fields the Lead Finder and the UI need. The address stays server-side (the cache) and is
+**masked when shown** unless `SHOW_FULL_EMAILS` is on (D-050): `Leads.shown_email` is the only
+way out, the Lead Finder's model never sees an address, and nothing here logs one. A per-domain
+cache (`lead_cache`) serves repeat lookups for free; only fresh Hunter calls count toward the
+daily cap. Errors that make leads unavailable raise `LeadsUnavailableError`: the
 Lead Finder turns that into `needs_input` (ask the user for an address), never a crashed run.
 """
 
@@ -59,14 +61,15 @@ def _text(value: object, limit: int = 120) -> str:
 
 
 def reduce_email(item: object) -> dict[str, Any] | None:
-    """Keeps only what the Lead Finder and the UI need; the raw address never leaves here.
-    A candidate without a first name, last name or position is skipped (None)."""
+    """Keeps only what the Lead Finder and the UI need (phone, LinkedIn and Hunter's sources are
+    dropped). A candidate without a first name, last name, position or address is skipped."""
     if not isinstance(item, dict):
         return None
     first, last = _text(item.get("first_name"), 60), _text(item.get("last_name"), 60)
     position = _text(item.get("position"))
-    masked = mask_email(item["value"]) if isinstance(item.get("value"), str) else ""
-    if not (first and last and position and masked):
+    value = item.get("value")
+    email = value.strip().lower() if isinstance(value, str) and mask_email(value) else ""
+    if not (first and last and position and email):
         return None
     verification = item.get("verification")
     status = verification.get("status") if isinstance(verification, dict) else None
@@ -79,13 +82,13 @@ def reduce_email(item: object) -> dict[str, Any] | None:
         "department": _text(item.get("department"), 40),
         "confidence": confidence if isinstance(confidence, int) else None,
         "verification_status": _text(status, 20) or "unknown",
-        "email_masked": masked,
+        "email": email,  # server-side only; shown through `Leads.shown_email`
     }
 
 
 @dataclass(frozen=True)
 class Batch:
-    contacts: list[dict[str, Any]]  # reduced and masked
+    contacts: list[dict[str, Any]]  # reduced
     returned: int  # how many emails Hunter returned (skipped ones included), for paging
 
 
@@ -165,7 +168,7 @@ class LeadStore(Protocol):
 
 @dataclass(frozen=True)
 class Lookup:
-    contacts: list[dict[str, Any]]  # the requested slice, masked
+    contacts: list[dict[str, Any]]  # the requested slice (addresses not yet masked)
     cached: bool  # served without a Hunter call
 
 
@@ -178,6 +181,7 @@ class Leads:
     per_company: int  # LEADS_PER_COMPANY: candidates per lookup and verified contacts wanted
     retries: int  # LEAD_RETRIES: extra lookups after the first
     per_day: int  # LEAD_LOOKUPS_PER_DAY: fresh Hunter calls a day
+    show_full_emails: bool = False  # SHOW_FULL_EMAILS: off masks every address shown (D-050)
     # Reading the cache, counting and calling hold this lock, so two runs on the same new domain
     # make one Hunter call, and parallel calls can't all pass the daily cap.
     admission: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -185,6 +189,11 @@ class Leads:
     @property
     def max_lookups(self) -> int:
         return 1 + self.retries
+
+    def shown_email(self, contact: dict[str, Any]) -> str:
+        """The address as it may be shown or saved in a chat: masked unless the toggle is on."""
+        email = str(contact.get("email", ""))
+        return email if self.show_full_emails else mask_email(email)
 
     async def lookup(self, domain: str, *, start: int) -> Lookup:
         """Candidates `start … start + per_company - 1` for the domain, cached when possible.

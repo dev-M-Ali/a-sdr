@@ -55,20 +55,29 @@ async def test_lookup_sends_decision_maker_query_with_header_auth() -> None:
             "department": "executive",
             "confidence": 94,
             "verification_status": "valid",
-            "email_masked": "j•••@formlabs.com",
+            "email": "jane.doe@formlabs.com",
         }
     ]
 
 
+def test_addresses_are_masked_when_shown_unless_the_toggle_is_on() -> None:
+    contact = {"email": "jane.doe@formlabs.com"}
+    assert make_leads(FakeDatabase()).shown_email(contact) == "j•••@formlabs.com"
+    shown = make_leads(FakeDatabase(), show_full_emails=True).shown_email(contact)
+    assert shown == "jane.doe@formlabs.com"
+
+
 @pytest.mark.anyio
-async def test_no_raw_email_in_results_cache_or_logs(caplog: pytest.LogCaptureFixture) -> None:
+async def test_extra_personal_fields_are_dropped_and_no_address_is_logged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     db = FakeDatabase()
     caplog.set_level(logging.DEBUG)
     lookup = await make_leads(db, FakeHunter()).lookup("formlabs.com", start=0)
-    for text in (json.dumps(lookup.contacts), json.dumps(db.lead_cache), caplog.text):
-        assert "jane.doe@" not in text
+    for text in (json.dumps(lookup.contacts), json.dumps(db.lead_cache)):
         assert "linkedin" not in text
         assert "555" not in text
+    assert "jane.doe@" not in caplog.text
 
 
 @pytest.mark.anyio
