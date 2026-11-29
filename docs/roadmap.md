@@ -105,10 +105,10 @@ Only the current milestone has tasks, taken from its approved plan. The acceptan
 
 | ID | Task | Plan section | Depends on | Touches | Session | Status |
 |---|---|---|---|---|---|---|
-| M5-T1 | Docs + config names | [Plan](plans/2026-11-29-m5-timers.md#tasks) | approval | docs/, CLAUDE.md, .env.example | M5 | doing |
-| M5-T2 | Timers store + API | [Plan](plans/2026-11-29-m5-timers.md#scheduled-runs-appapipy-appronspy) | T1 | backend/pyproject.toml, uv.lock, backend/migrations/, backend/app/, backend/evals/, backend/scripts/smoke.py | M5 | todo |
-| M5-T3 | `schedule_timer` + scheduled runs | [Plan](plans/2026-11-29-m5-timers.md#the-schedule_timer-tool-main-agent) | T2 | backend/app/agents/, backend/app/runs.py | M5 | todo |
-| M5-T4 | Emailer room | [Plan](plans/2026-11-29-m5-timers.md#emailer-room-for-other-emails-d-055-d-049-edit-emailermd) | T1 | backend/app/agents/, backend/app/checks/ | M5 | todo |
+| M5-T1 | Docs + config names | [Plan](plans/2026-11-29-m5-timers.md#tasks) | approval | docs/, CLAUDE.md, .env.example | M5 | done |
+| M5-T2 | Timers store + API | [Plan](plans/2026-11-29-m5-timers.md#scheduled-runs-appapipy-appronspy) | T1 | backend/pyproject.toml, uv.lock, backend/migrations/, backend/app/, backend/evals/, backend/scripts/smoke.py | M5 | done |
+| M5-T3 | `schedule_timer` + scheduled runs | [Plan](plans/2026-11-29-m5-timers.md#the-schedule_timer-tool-main-agent) | T2 | backend/app/agents/, backend/app/runs.py | M5 | done |
+| M5-T4 | Emailer room | [Plan](plans/2026-11-29-m5-timers.md#emailer-room-for-other-emails-d-055-d-049-edit-emailermd) | T1 | backend/app/agents/, backend/app/checks/ | M5 | doing |
 | M5-T5 | UI | [Plan](plans/2026-11-29-m5-timers.md#ui-uimd) | T3 | frontend/ | M5 | todo |
 | M5-T6 | Evals + cost | [Plan](plans/2026-11-29-m5-timers.md#testing-and-evals) | T4, T5 | backend/evals/, docs/agents/ | M5 | todo |
 | M5-T7 | Ship 5a | [Plan](plans/2026-11-29-m5-timers.md#tasks) | T6 | any | M5 | todo |

@@ -76,6 +76,8 @@ class Settings(BaseSettings):
     show_full_emails: bool = False
     # Competitor Analyst (M4, D-053): its own searches per call, counted toward the daily cap.
     competitor_searches_per_run: int = 4
+    # Timers (M5, D-054): live timers in total, for every visitor (expired ones don't count).
+    max_pending_timers: int = 30
 
     @property
     def is_production(self) -> bool:

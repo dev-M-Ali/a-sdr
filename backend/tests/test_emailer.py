@@ -58,6 +58,10 @@ class Ctx:
     def kinds(self) -> list[str]:
         return [kind for kind, _ in self.events]
 
+    @property
+    def latest_user_text(self) -> str:
+        return self.user_texts[-1] if self.user_texts else ""
+
 
 def drafts(
     *outputs: dict[str, Any] | BaseException, seen: list[str] | None = None

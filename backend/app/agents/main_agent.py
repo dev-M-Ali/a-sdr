@@ -12,6 +12,8 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Literal
+from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 from pydantic_ai import Agent, RunContext
@@ -27,10 +29,25 @@ from app.agents.emailer import Emailer, EmailJob
 from app.agents.handoff import Handoffs, ModelStoppedError, StopGuard
 from app.agents.lead_finder import LeadFinder
 from app.checks.sources import check_brief
+from app.db import Database, DatabaseUnavailableError
+from app.timers import (
+    MAX_LABEL_CHARS,
+    MAX_PROMPT_CHARS,
+    TIMERS_PER_RUN,
+    due_time,
+    local_text,
+)
 from app.tools.web_search import TOOL_NAME as SEARCH_TOOL
 from app.tools.web_search import Emit, Source, WebSearch, offer_web_search, web_search
 
-__all__ = ["BRIEF_TOOL", "USAGE_LIMITS", "MainDeps", "ModelStoppedError", "build_main_agent"]
+__all__ = [
+    "BRIEF_TOOL",
+    "TIMER_TOOL",
+    "USAGE_LIMITS",
+    "MainDeps",
+    "ModelStoppedError",
+    "build_main_agent",
+]
 
 _HERE = Path(__file__).resolve().parent
 PROMPT: Final = (_HERE / "prompts" / "main_agent.md").read_text(encoding="utf-8")
@@ -41,6 +58,7 @@ BRIEF_TOOL: Final = "save_brief"
 EMAILER_TOOL: Final = "emailer"
 LEAD_FINDER_TOOL: Final = "lead_finder"
 ANALYST_TOOL: Final = "competitor_analyst"
+TIMER_TOOL: Final = "schedule_timer"
 REQUEST_LIMIT: Final = 12
 USAGE_LIMITS: Final = UsageLimits(request_limit=REQUEST_LIMIT, total_tokens_limit=150_000)
 MAX_TOKENS: Final = 12_000
@@ -65,6 +83,9 @@ class MainDeps:
     lead_finder: LeadFinder | None = None  # None (no Hunter key): the tool isn't offered
     handoffs: Handoffs = field(default_factory=lambda: Handoffs(max_calls=6, max_gap_rounds=2))
     user_texts: list[str] = field(default_factory=list)  # this chat's user messages, oldest first
+    # The message that started this run; empty in a scheduled run (its prompt is the agent's own
+    # words, never user text: D-054).
+    latest_user_text: str = ""
     brief: dict[str, Any] | None = None  # the chat's latest checked brief (this run's, once saved)
     brief_saved: bool = False
     battlecard: dict[str, Any] | None = None  # the chat's latest battlecard (this run's, saved)
@@ -75,6 +96,13 @@ class MainDeps:
     searches: int = 0
     analyst_searches: int = 0  # the Competitor Analyst's, across its calls in this run
     consecutive_tool_failures: int = 0
+    # Timers (M5, D-054): None without a database, so the tool isn't offered.
+    db: Database | None = None
+    chat_id: UUID | None = None
+    run_id: UUID | None = None
+    tz: ZoneInfo = field(default_factory=lambda: ZoneInfo("UTC"))
+    max_pending_timers: int = 30
+    timers_set: int = 0
 
     def remaining(self) -> float:
         return self.deadline - time.monotonic()
@@ -313,6 +341,90 @@ async def offer_competitor_analyst(
     return tool_def if deps.competitor_analyst is not None and deps.search is not None else None
 
 
+async def schedule_timer(
+    ctx: RunContext[MainDeps],
+    prompt: str,
+    label: str,
+    in_minutes: int | None = None,
+    at_local: str | None = None,
+    new_chat: bool = False,
+) -> str:
+    """Schedule a task for later: the user sees it under the bell and runs it when it is due
+    (or earlier); nothing runs unattended.
+
+    Use it when the user asks for something later or for a sequence over time (a follow-up
+    email in three days, a re-check next week): do what is due now first, then call it once per
+    later step, on its own, after the step it follows has returned. The prompt is a note to your
+    future self that must stand on its own: name the company, the recipient (a lead id such as
+    L1, or the address the user gave) and what to do. Give exactly one of in_minutes or at_local.
+
+    Args:
+        prompt: What to do when it runs, in at most 500 characters.
+        label: A short title the user sees, such as "Follow-up email to Formlabs" (at most 60).
+        in_minutes: Minutes from now (1 to 20160, which is 14 days).
+        at_local: A local date and time in the user's time zone, as YYYY-MM-DDTHH:MM.
+        new_chat: True only for work unrelated to this chat; by default it continues this chat,
+            which holds the brief, leads and earlier emails.
+    """
+    deps = ctx.deps
+    if deps.db is None or deps.chat_id is None:  # not offered then
+        return "Timers aren't available right now. Tell the user."
+    if any(_sibling(ctx, tool) for tool in (EMAILER_TOOL, LEAD_FINDER_TOOL, ANALYST_TOOL)):
+        return (
+            "Not scheduled: wait for that step's result, then call schedule_timer on its own, "
+            "so a follow-up is only set once the step it follows has worked."
+        )
+    prompt, label = prompt.strip(), label.strip()
+    if not prompt or not label:
+        return "Not scheduled: give both a prompt and a label."
+    if len(prompt) > MAX_PROMPT_CHARS:
+        return f"Not scheduled: the prompt has {len(prompt)} characters; keep it to 500."
+    if len(label) > MAX_LABEL_CHARS:
+        return f"Not scheduled: the label has {len(label)} characters; keep it to 60."
+    if deps.timers_set >= TIMERS_PER_RUN:
+        return "Not scheduled: a run can set at most 3 timers. Tell the user what you set."
+    due = due_time(in_minutes=in_minutes, at_local=at_local, tz=deps.tz)
+    if isinstance(due, str):
+        return f"Not scheduled: {due}"
+    deps.timers_set += 1  # reserved before any await: a response's tool calls run in parallel
+    try:
+        if await deps.db.count_live_timers() >= deps.max_pending_timers:
+            deps.timers_set -= 1
+            return "Not scheduled: the app's timer list is full right now. Tell the user."
+        timer_id = await deps.db.create_timer(
+            deps.chat_id,
+            run_id=deps.run_id,
+            label=label,
+            prompt=prompt,
+            due_at=due,
+            new_chat=new_chat,
+        )
+    except DatabaseUnavailableError:
+        deps.timers_set -= 1
+        return "Not scheduled: the timer couldn't be saved right now. Tell the user."
+    await deps.emit(
+        "timer",
+        {
+            "timer_id": str(timer_id),
+            "label": label,
+            "prompt": prompt,
+            "due_at": due.isoformat(),
+            "new_chat": new_chat,
+        },
+    )
+    return (
+        f"Timer set: {label}, due {local_text(due, deps.tz)}. The user sees it under the bell "
+        "and can run it then or earlier."
+    )
+
+
+async def offer_schedule_timer(
+    ctx: RunContext[MainDeps], tool_def: ToolDefinition
+) -> ToolDefinition | None:
+    deps = ctx.deps
+    return tool_def if deps.db is not None and deps.chat_id is not None else None
+
+
 async def offer_emailer(
     ctx: RunContext[MainDeps], tool_def: ToolDefinition
 ) -> ToolDefinition | None:
@@ -335,6 +447,7 @@ def build_main_agent(model: Model) -> Agent[MainDeps, str]:
     agent.tool(prepare=offer_lead_finder)(lead_finder)
     agent.tool(prepare=offer_competitor_analyst)(competitor_analyst)
     agent.tool(prepare=offer_emailer)(emailer)
+    agent.tool(prepare=offer_schedule_timer)(schedule_timer)
 
     @agent.instructions
     def search_note(ctx: RunContext[MainDeps]) -> str:

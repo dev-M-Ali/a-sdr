@@ -72,6 +72,8 @@ class EmailerContext(Protocol):
     @property
     def user_texts(self) -> list[str]: ...  # every user message of this chat, oldest first
     @property
+    def latest_user_text(self) -> str: ...  # the message that started this run ("" if scheduled)
+    @property
     def battlecard(self) -> dict[str, Any] | None: ...  # the chat's latest battlecard (M4)
     @property
     def leads(self) -> list[dict[str, Any]] | None: ...  # the chat's latest verified leads
@@ -213,7 +215,7 @@ class Emailer:
     async def __call__(self, ctx: EmailerContext, job: EmailJob, *, call_id: str) -> HandoffResult:
         brief = ctx.brief
         company = (brief or {}).get("company") or "the company"
-        latest = ctx.user_texts[-1] if ctx.user_texts else ""
+        latest = ctx.latest_user_text
         missing: HandoffResult | None = None
         position: str | None = None
         lead = None

@@ -28,6 +28,7 @@ from app.agents.main_agent import (
     build_main_agent,
 )
 from app.tools.web_search import SearchUnavailableError
+from tests.fake_db import FakeDatabase
 from tests.fake_tavily import FakeTavily, make_search
 
 BRIEF: dict[str, Any] = {
@@ -343,3 +344,54 @@ def test_brief_as_text_says_the_facts_were_researched_and_checked() -> None:
     text = brief_as_text(checked)
     assert "researched this with web search earlier in this chat" in text
     assert "- Example Co sells widgets. (source: example.com)" in text
+
+
+# --- schedule_timer (M5, D-054) ---
+
+
+def _timer_call(n: int, **extra: Any) -> ToolCallPart:
+    args = {"prompt": f"Follow up {n}", "label": f"Follow-up {n}", "in_minutes": 60, **extra}
+    return ToolCallPart("schedule_timer", args, tool_call_id=f"t{n}")
+
+
+@pytest.mark.anyio
+async def test_schedule_timer_caps_and_waits_for_the_step_it_follows() -> None:
+    db = FakeDatabase()
+    chat = await db.create_session("t")
+    seen: list[list[ModelMessage]] = []
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        seen.append(messages)
+        if len(seen) == 1:  # beside a subagent call: refused
+            return ModelResponse(
+                parts=[ToolCallPart(EMAILER_TOOL, {"to_email": "a@b.co"}), _timer_call(0)]
+            )
+        if len(seen) == 2:  # four at once: three are set
+            return ModelResponse(parts=[_timer_call(n) for n in (1, 2, 3, 4)])
+        return ModelResponse(parts=[TextPart("Set.")])
+
+    recorder = Recorder()
+    run_deps = deps(recorder)
+    run_deps.db, run_deps.chat_id = db.as_db(), chat
+    await build_main_agent(FunctionModel(respond)).run(
+        "x", deps=run_deps, usage_limits=USAGE_LIMITS
+    )
+    returns = {
+        part.tool_call_id: str(part.content)
+        for message in seen[-1]
+        for part in message.parts
+        if isinstance(part, ToolReturnPart)
+    }
+    assert returns["t0"].startswith("Not scheduled: wait for that step's result")
+    assert sum(r.startswith("Timer set") for r in returns.values()) == 3
+    assert any("at most 3 timers" in r for r in returns.values())
+    assert len(db.timers) == 3
+    assert [kind for kind, _ in recorder.events].count("timer") == 3
+
+
+@pytest.mark.anyio
+async def test_schedule_timer_is_offered_only_with_a_database() -> None:
+    seen: list[AgentInfo] = []
+    model = scripted(ModelResponse(parts=[TextPart("ok")]), seen=seen)
+    await build_main_agent(model).run("x", deps=deps(Recorder()), usage_limits=USAGE_LIMITS)
+    assert "schedule_timer" not in {tool.name for tool in seen[0].function_tools}

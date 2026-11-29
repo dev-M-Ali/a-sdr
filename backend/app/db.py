@@ -10,6 +10,7 @@
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Final
 from uuid import UUID
@@ -18,6 +19,8 @@ import psycopg
 from psycopg.rows import DictRow, dict_row
 from psycopg.types.json import Jsonb
 
+from app.timers import EXPIRY_HOURS
+
 logger = logging.getLogger("app.db")
 
 MIGRATIONS_DIR: Final = Path(__file__).resolve().parents[1] / "migrations"
@@ -25,6 +28,8 @@ CONNECT_TIMEOUT_S: Final = 10
 _MIGRATION_LOCK_KEY: Final = 7_202_611  # any constant; serialises migrations across processes
 # A `running` run past its deadline by more than this is dead (its server stopped).
 STALE_MARGIN_S: Final = 30
+# A live timer is `pending` and less than TIMER_EXPIRY_H past due; older ones have expired.
+TIMER_EXPIRY_H: Final = EXPIRY_HOURS
 
 
 class DatabaseUnavailableError(RuntimeError):
@@ -325,6 +330,112 @@ class Database:
 
         return await self._run(op)
 
+    # --- timers (M5, D-054): public; a pending timer 24 h past due has expired ---
+
+    async def create_timer(
+        self,
+        session_id: UUID,
+        *,
+        run_id: UUID | None,
+        label: str,
+        prompt: str,
+        due_at: datetime,
+        new_chat: bool,
+    ) -> UUID:
+        def op(conn: psycopg.Connection[DictRow]) -> UUID:
+            row = conn.execute(
+                "INSERT INTO timers (session_id, run_id, label, prompt, due_at, new_chat)"
+                " VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+                (session_id, run_id, label, prompt, due_at, new_chat),
+            ).fetchone()
+            assert row is not None
+            timer_id: UUID = row["id"]
+            return timer_id
+
+        return await self._run(op)
+
+    async def count_live_timers(self) -> int:
+        def op(conn: psycopg.Connection[DictRow]) -> int:
+            row = conn.execute(
+                "SELECT count(*) AS n FROM timers WHERE status = 'pending'"
+                " AND due_at > now() - make_interval(hours => %s)",
+                (TIMER_EXPIRY_H,),
+            ).fetchone()
+            assert row is not None
+            return int(row["n"])
+
+        return await self._run(op)
+
+    async def list_timers(
+        self, *, due: int = 20, upcoming: int = 20, ran: int = 10
+    ) -> list[dict[str, Any]]:
+        """Live timers already due (oldest first), then upcoming ones (soonest first), then those
+        that ran in the last 24 h (newest first), each with its chat's title."""
+
+        def op(conn: psycopg.Connection[DictRow]) -> list[dict[str, Any]]:
+            # One statement; the group number keeps the three lists in order.
+            return conn.execute(
+                "SELECT * FROM ("
+                " (SELECT t.*, s.title AS chat_title, 0 AS grp, t.due_at AS sort_at"
+                "  FROM timers t JOIN sessions s ON s.id = t.session_id"
+                "  WHERE t.status = 'pending' AND t.due_at <= now()"
+                "  AND t.due_at > now() - make_interval(hours => %s)"
+                "  ORDER BY t.due_at LIMIT %s)"
+                " UNION ALL"
+                " (SELECT t.*, s.title, 1, t.due_at FROM timers t"
+                "  JOIN sessions s ON s.id = t.session_id"
+                "  WHERE t.status = 'pending' AND t.due_at > now() ORDER BY t.due_at LIMIT %s)"
+                " UNION ALL"
+                " (SELECT t.*, s.title, 2, now() - (t.ran_at - now()) FROM timers t"
+                "  JOIN sessions s ON s.id = t.session_id WHERE t.status = 'ran'"
+                "  AND t.ran_at > now() - make_interval(hours => %s)"
+                "  ORDER BY t.ran_at DESC LIMIT %s)"
+                ") AS listed ORDER BY grp, sort_at",
+                (TIMER_EXPIRY_H, due, upcoming, TIMER_EXPIRY_H, ran),
+            ).fetchall()
+
+        return await self._run(op)
+
+    async def get_timer(self, timer_id: UUID) -> dict[str, Any] | None:
+        """A timer with `expired` set, or None if it doesn't exist."""
+
+        def op(conn: psycopg.Connection[DictRow]) -> dict[str, Any] | None:
+            return conn.execute(
+                "SELECT *, (status = 'pending'"
+                " AND due_at <= now() - make_interval(hours => %s)) AS expired"
+                " FROM timers WHERE id = %s",
+                (TIMER_EXPIRY_H, timer_id),
+            ).fetchone()
+
+        return await self._run(op)
+
+    async def claim_timer(self, timer_id: UUID, ran_session_id: UUID) -> bool:
+        """Marks a live timer as ran, in one statement, so two clicks or two servers can't both
+        claim it. Returns whether this call claimed it."""
+
+        def op(conn: psycopg.Connection[DictRow]) -> bool:
+            cur = conn.execute(
+                "UPDATE timers SET status = 'ran', ran_at = now(), ran_session_id = %s"
+                " WHERE id = %s AND status = 'pending'"
+                " AND due_at > now() - make_interval(hours => %s)",
+                (ran_session_id, timer_id, TIMER_EXPIRY_H),
+            )
+            return cur.rowcount == 1
+
+        return await self._run(op)
+
+    async def release_timer(self, timer_id: UUID, ran_session_id: UUID) -> None:
+        """Undoes this claim when its run failed to start, so the timer can run again."""
+
+        def op(conn: psycopg.Connection[DictRow]) -> None:
+            conn.execute(
+                "UPDATE timers SET status = 'pending', ran_at = NULL, ran_session_id = NULL"
+                " WHERE id = %s AND status = 'ran' AND ran_session_id = %s",
+                (timer_id, ran_session_id),
+            )
+
+        await self._run(op)
+
     # --- lead cache (M3, D-050): masked Hunter results, a cost cache, never memory ---
 
     async def get_lead_cache(self, domain: str, *, max_age_days: int) -> dict[str, Any] | None:
@@ -370,8 +481,9 @@ class Database:
         return await self._run(op)
 
     async def recent_turns(self, session_id: UUID, *, turns: int) -> list[dict[str, Any]]:
-        """The user messages, final messages, briefs, emails, leads and battlecards of the chat's
-        last `turns` finished (`done`) runs, oldest first: the compact history for the next turn."""
+        """The user messages, final messages, briefs, emails, leads, battlecards and timers of the
+        chat's last `turns` finished (`done`) runs, oldest first: the compact history for the next
+        turn."""
 
         def op(conn: psycopg.Connection[DictRow]) -> list[dict[str, Any]]:
             return conn.execute(
@@ -380,7 +492,7 @@ class Database:
                 "   SELECT id FROM runs WHERE session_id = %s AND status = 'done'"
                 "   ORDER BY created_at DESC LIMIT %s)"
                 " AND h.kind IN"
-                " ('user_message', 'message', 'brief', 'leads', 'email', 'competitors')"
+                " ('user_message', 'message', 'brief', 'leads', 'email', 'competitors', 'timer')"
                 " ORDER BY h.id",
                 (session_id, turns),
             ).fetchall()

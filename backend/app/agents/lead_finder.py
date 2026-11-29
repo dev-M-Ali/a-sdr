@@ -83,6 +83,8 @@ class LeadFinderContext(Protocol):
     @property
     def user_texts(self) -> list[str]: ...
     @property
+    def latest_user_text(self) -> str: ...  # the message that started this run ("" if scheduled)
+    @property
     def search(self) -> WebSearch | None: ...
     @property
     def sources(self) -> dict[str, Source]: ...
@@ -296,7 +298,7 @@ class LeadFinder:
             )
             return missing, "", ""
         company = brief.get("company") or "the company"
-        domain = find_domain(brief, ctx.user_texts)
+        domain = find_domain(brief, [ctx.latest_user_text])
         verdict = (brief.get("fit") or {}).get("verdict")
         if domain is None:
             missing = HandoffResult(
