@@ -87,6 +87,23 @@ describe('useChatStream', () => {
     expect(result.current.items.map((i) => (i.kind === 'user' ? i.text : i.kind))).toEqual(['Hi'])
   })
 
+  it('reconnects mid-playback after the last event received, and plays on', async () => {
+    const { result } = renderHook(() =>
+      useChatStream('c1', { EventSourceImpl, recorded: true, retryMs: 100 }),
+    )
+    const first = FakeEventSource.instances[0]!
+    act(() => turn.slice(0, 2).forEach((e) => first.emit(e)))
+    act(() => first.onerror?.())
+    await advance(100)
+    const second = FakeEventSource.instances.at(-1)!
+    expect(second).not.toBe(first)
+    expect(second.url).toContain('after=2')
+    act(() => turn.slice(2).forEach((e) => second.emit(e)))
+    await advance(10_000)
+    expect(result.current.items.map((i) => i.kind)).toEqual(['user', 'assistant'])
+    expect(result.current.running).toBe(false)
+  })
+
   it('leaves no timer running after unmounting mid-playback', () => {
     const { unmount } = renderHook(() => useChatStream('c1', { EventSourceImpl, recorded: true }))
     act(() => turn.forEach((e) => FakeEventSource.instances[0]!.emit(e)))

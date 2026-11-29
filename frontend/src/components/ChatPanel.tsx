@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { offersRecording, type Timer } from '../chat/client'
 import type { ChatState } from '../chat/events'
 import { BattlecardCard } from './BattlecardCard'
@@ -96,18 +96,23 @@ export function ChatPanel({
 
   // The log follows new content unless the reader has scrolled up to read something.
   const following = useRef(true)
+  const lastTop = useRef(0)
   const onLogScroll = () => {
     const log = logRef.current
+    if (!log) return
+    const fromEnd = log.scrollHeight - log.scrollTop - log.clientHeight
+    if (log.scrollTop < lastTop.current) following.current = false
     // Generous, since content keeps landing while a reader scrolls back down.
-    if (log) {
-      following.current = log.scrollHeight - log.scrollTop - log.clientHeight < log.clientHeight / 3
-    }
+    else if (fromEnd < log.clientHeight / 3) following.current = true
+    lastTop.current = log.scrollTop
   }
-  useEffect(() => {
+  // Before paint, so a shrinking log's clamped scroll position never reads as a scroll up.
+  useLayoutEffect(() => {
     const log = logRef.current
     if (!log) return
     if (state.items.length === 0 || pendingText !== null) following.current = true
     if (following.current) log.scrollTop = log.scrollHeight
+    lastTop.current = log.scrollTop
   }, [state.items.length, state.streaming, state.running, pendingText])
 
   const disabled = !ready || busy

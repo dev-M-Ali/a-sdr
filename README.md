@@ -53,8 +53,9 @@ Listed as each one ships (plan: [roadmap](docs/roadmap.md#milestones)).
 - **A recorded run, one click away:** "Watch a recorded run", right below the starter cards,
   opens a real multi-turn chat (research, a battlecard, the decision-maker, an email, follow-up
   questions and a follow-up email on a timer) that plays back in about a minute without
-  spending budget, the agents taking their turns on the graph as it goes. It is pinned on top of the chat list, read-only,
-  and offered whenever a live run is refused or fails on our side (budget, daily caps, a busy
+  spending budget, the agents taking their turns on the graph as it goes. It is pinned on top
+  of the chat list, read-only, and offered whenever a live run is refused or fails on our side
+  (budget, daily caps, a busy
   gateway).
 - **Safe with web content:** search results reach the agent framed as untrusted text; planted
   instructions are ignored, and the page carrying them isn't cited (one of the live evals in

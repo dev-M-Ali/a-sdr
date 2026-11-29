@@ -69,7 +69,9 @@ export interface Started {
   run_id: string
 }
 
-export const listChats = () => request<ChatSummary[]>('/api/chats', { cache: 'no-store' })
+// Bounded: an open chat's stream waits for this list (to know if it is the recorded run).
+export const listChats = () =>
+  request<ChatSummary[]>('/api/chats', { cache: 'no-store', signal: AbortSignal.timeout(8_000) })
 
 /** One email on the Sandbox mail page. */
 export interface OutboxEmail extends Email {

@@ -15,8 +15,8 @@ const PAUSE_MS: Partial<Record<PublicEvent['type'], number>> = {
   email: 1500,
   timer: 1500,
   writing: 300,
-  message: 100,
-  // The pause after a reply sits here, so no working line shows between a reply and its run's end.
+  message: 0,
+  // The pause after a reply sits here, so it and its run's end land together: no working line.
   run_finished: 1700,
 }
 const OTHER_PAUSE_MS = 300
