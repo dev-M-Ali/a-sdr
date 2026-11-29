@@ -1,6 +1,6 @@
 # Main agent (A-SDR)
 
-**Status:** building  ·  **Last updated:** 2026-11-29  ·  **Plans:** [M1](../plans/2026-11-28-m1-main-agent.md), [M2](../plans/2026-11-29-m2-emailer.md)
+**Status:** building  ·  **Last updated:** 2026-11-29  ·  **Plans:** [M1](../plans/2026-11-28-m1-main-agent.md), [M2](../plans/2026-11-29-m2-emailer.md), [M3](../plans/2026-11-29-m3-lead-finder.md)
 
 ## Purpose
 SSI's sales development representative (D-038). It owns the chat, states its plan, does the work or (from M2) delegates it to subagents, and combines the results. In M1, alone, it runs the **prospect deep-dive** (D-041): the user names a company, and it returns a sourced brief on whether SSI's services might fit.
@@ -51,25 +51,27 @@ Generated with `/anthropic-skills:prompt-engineer` in M1-T3 and passed as `instr
 | `user_message` | `text` |
 | `run_started` | |
 | `plan` | `steps: [{title, status: pending\|doing\|done}]`. When a run finishes cleanly with steps not done, code saves one last `plan` with every step done (models often stop updating it once they answer) |
-| `tool_started` | `call_id`, `tool`, `summary` (≤ 120 chars) |
-| `tool_finished` | `call_id`, `status: ok\|failed`, `summary`, `sources: [{id, title, url}]` |
+| `tool_started` | `call_id`, `tool` (`web_search`, `lead_lookup`), `summary` (≤ 120 chars), `agent` (`lead_finder` on its tool calls; absent means `main`) |
+| `tool_finished` | `call_id`, `status: ok\|failed`, `summary`, `sources: [{id, title, url}]`, `agent` (as above) |
 | `writing` | (the brief is being written) |
 | `text_delta` | `text` (not saved) |
 | `message` | `text`, `partial` |
 | `brief` | `brief` as checked (each fact and signal has `source: {id, title, url, domain, published}` instead of `source_id`; signals add `date`), `check: {verified, total, removed: [{id, reason}]}` |
-| `handoff_started` | `call_id`, `agent` (`emailer`), `summary` (≤ 120 chars) |
+| `handoff_started` | `call_id`, `agent` (`lead_finder`, `emailer`), `summary` (≤ 120 chars) |
 | `handoff_finished` | `call_id`, `agent`, `status: ok\|needs_input\|failed`, `summary` (≤ 200 chars; on a pass, the gate's checks) |
-| `email` | `email: {to_email, to_name, company, subject, body, from}` (the outbox entry) |
+| `leads` | `company`, `domain`, `contacts: [{id (L1…), name, first_name, position, email (masked unless `SHOW_FULL_EMAILS`, D-050), verification_status, quote, source: {id, title, url, domain, published}}]`, `check: {candidates, verified}` |
+| `email` | `email: {to_email, to_name, company, subject, body, from}` (the outbox entry; a lead's `to_email` is as shown on its leads card) |
 | `run_finished` | `status: done\|failed\|interrupted`, `error_kind`, `message`; no `id` if the database was down as the run ended (published only) |
 
-- **Hands off to:** the [Emailer](emailer.md), through the `emailer` tool and the [handoff pattern](README.md#handoff-pattern). Code gives the Emailer the chat's latest checked brief.
+- **Hands off to:** the [Lead Finder](lead-finder.md) (`lead_finder`) and the [Emailer](emailer.md) (`emailer`), through the [handoff pattern](README.md#handoff-pattern). Code gives each the chat's latest checked brief; the Emailer also gets the chat's latest verified leads.
 
 ## Tools and APIs
 | Tool / API | Purpose | Env var(s) (names only) | Cost / limits |
 |---|---|---|---|
 | `plan_update(steps)` | States or revises the plan; a deep-dive calls it first, alongside the first searches | none | No extra request |
 | `save_brief(brief)` | Runs the source check, saves the `brief` event, returns how many facts passed. One per run; refused when called in the same response as a search | none | |
-| `emailer(to_email, to_name, lead_with)` | Hands the cold email to the Emailer; offered only when the Emailer is configured | `MODEL_EMAILER` | See [emailer.md](emailer.md) |
+| `lead_finder()` | Hands the contact search to the Lead Finder: the brief's company and website, only when its fit is strong or possible (D-051). Once per run; refused beside `save_brief`, a search or `emailer`; offered only with a Hunter key | `MODEL_LEAD_FINDER`, `HUNTER_API_KEY` | See [lead-finder.md](lead-finder.md) |
+| `emailer(lead_id, to_email, to_name, lead_with)` | Hands the cold email to the Emailer, for a verified lead (`lead_id`) or an address the user gave; refused beside `lead_finder`; offered only when the Emailer is configured | `MODEL_EMAILER` | See [emailer.md](emailer.md) |
 | `web_search(query, recent_only)` (shared, `app/tools/web_search.py`) | Tavily search, 5 results, wrapped as untrusted (D-043, D-044) | `TAVILY_API_KEY` | 1 credit each; 1,000 free a month per account (the owner can swap in another account's key); ≤ 4 per run (`MAX_SEARCHES_PER_RUN`), ≤ 120 a day (`SEARCHES_PER_DAY`, O-30) |
 
 **`web_search` in detail** (checked against Tavily's API reference and two live calls, 2026-11-28):

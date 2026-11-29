@@ -19,8 +19,8 @@ Generated with `/anthropic-skills:prompt-engineer` in M2-T3: `backend/app/agents
 
 ## Interface
 - **Called by:** the main agent, through its `emailer(job)` tool, via the handoff helper ([README](README.md)).
-- **Input (job, from the main agent):** `to_email`; `to_name` (optional); `lead_with` (optional fact or signal ids to open with). For M2 the address comes from the user's message in the chat (M3's Lead Finder replaces this).
-- **Code checks before running** (a failure is `needs_input`): the address, and any name, appear in a user message of this chat (a name that doesn't is dropped); the chat has a brief.
+- **Input (job, from the main agent):** either `lead_id` (a lead the [Lead Finder](lead-finder.md) verified in this chat: code takes its name, position and address, masked unless `SHOW_FULL_EMAILS`) or `to_email` plus an optional `to_name` (an address the user typed, the M2 path); `lead_with` (optional fact or signal ids to open with).
+- **Code checks before running** (a failure is `needs_input`): a `lead_id` is one of the chat's latest verified leads; otherwise the address, and any name, appear in a user message of this chat (a name that doesn't is dropped); the chat has a brief.
 - **What the Emailer sees** (code-built): the recipient, `lead_with`, the latest brief's company, fit services and checked facts and signals (id, text, quote, source domain), the SSI profile and the user's latest message.
 - **Output:** `EmailDraft{subject, body, uses: [fact/signal ids]}` or `NeedsInput{gaps}`. Code appends the sign-off ("Best regards,\nThe SSI team"); the email shows "From: A-SDR for SSI".
 - **Result to the main agent:** `status: done | needs_input | failed`, `ref` (the `email` event's row id), `summary`, `gaps`.
@@ -90,6 +90,7 @@ Checked against the offline tests, without the plan's live runs: the owner asked
 On the live URL in a private window: click a starter card. The brief appears, then the Emailer node works, then an email card; the email is listed on the Outbox page.
 
 ## Changelog
+- 2026-11-29: `lead_id` (M3-T4): writes to a lead the Lead Finder verified; the recipient's position is in its input.
 - 2026-11-29: M2 review fixes: the `emailer` tool waits for this run's brief (refused beside `save_brief` or a search, or after searches with no brief saved), so it never writes from an older brief on another company; `lead_with` filtered to the brief's ids; dates count as backed numbers; whole-word name check.
 - 2026-11-29: evals built and passed (M2-T6).
 - 2026-11-29: built (M2-T3): prompt, job checks, gate as the output validator (2 retries), `email` event.
