@@ -96,6 +96,7 @@ Runner: `uv run python -m evals.main_agent --cases 14,15,16,17` from `backend/` 
 On the live URL in a private window: click the Gymshark starter card. The brief, then the Competitor Analyst node with its searches, then a battlecard whose source links open the cited pages, then an email that opens on a win point and names no rival.
 
 ## Changelog
+- 2026-11-29: M4-T8: merged (PR #13), smoke test passes; live Gymshark card: brief, battlecard (Deloitte, Zitec, Vaimo; 4 of 4 facts), lead, and an email opening on Smart Pods that names no rival.
 - 2026-11-29: M4-T8 independent review fixes: name matching (multi-word names, capitalised single word; SSI only by its name; user-named rivals by their first identifying word, deduped); searches capped per run across calls; the check splits removed facts from dropped rivals and win points.
 - 2026-11-29: M4-T7: battlecard card and graph node; the Gymshark starter card runs the full chain; gaps are limited to rivals and win points (a live run listed "no email was drafted" while the Emailer was still to run).
 - 2026-11-29: created (M4-T1).
