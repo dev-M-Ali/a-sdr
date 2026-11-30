@@ -1,0 +1,400 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>A-SDR Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: one wide diagram as the hero, then the request walkthrough and the guardrails.
+   Palette: A-SDR's own Sage theme (frontend/src/theme.ts), with a matching dark version. */
+:root {
+  --bg: #F7FAF6; --panel: #F1F6EF; --card: #FFFFFF; --card-border: #C9DCC5; --line: #DDE8DA;
+  --ink: #18221A; --body: #34413A; --muted: #56635A;
+  --accent: #3E7045; --accent-ink: #2E5234; --accent-soft: #E1EEDD; --check-bg: #E1EEDD;
+  --hub: #2E5234; --hub-stroke: #2E5234; --hub-sub: #BAD6B5; --edge: #6C9F6D;
+  --step: #B4651E; --step-ink: #FFFFFF;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F1612; --panel: #151F19; --card: #1B261F; --card-border: #2F4436; --line: #26372C;
+    --ink: #E4EEE1; --body: #C2D0BF; --muted: #93A795;
+    --accent: #8CC48A; --accent-ink: #A8D8A5; --accent-soft: #1F3325; --check-bg: #213A27;
+    --hub: #2A4B30; --hub-stroke: #4B8352; --hub-sub: #BAD6B5; --edge: #7FB37F;
+    --step: #E39B55; --step-ink: #1A1208;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F1612; --panel: #151F19; --card: #1B261F; --card-border: #2F4436; --line: #26372C;
+  --ink: #E4EEE1; --body: #C2D0BF; --muted: #93A795;
+  --accent: #8CC48A; --accent-ink: #A8D8A5; --accent-soft: #1F3325; --check-bg: #213A27;
+  --hub: #2A4B30; --hub-stroke: #4B8352; --hub-sub: #BAD6B5; --edge: #7FB37F;
+  --step: #E39B55; --step-ink: #1A1208;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg); color: var(--body);
+  font-family: var(--font-sans); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 56px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 40px; }
+header { display: grid; gap: 10px; max-width: 760px; }
+.eyebrow { font: 600 12px/1 var(--font-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); line-height: 1.1; color: var(--ink); letter-spacing: -.02em; text-wrap: balance; }
+h2 { margin: 0; font-size: 20px; color: var(--ink); letter-spacing: -.01em; text-wrap: balance; }
+.lede { margin: 0; font-size: 17px; color: var(--body); max-width: 68ch; }
+code { font-family: var(--font-mono); font-size: .88em; color: var(--accent-ink); background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+
+figure { margin: 0; display: grid; gap: 12px; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.scroll svg { display: block; width: 100%; min-width: 980px; height: auto; }
+figcaption { font-size: 14px; color: var(--muted); max-width: 80ch; }
+.hint { display: none; font-size: 13px; color: var(--muted); }
+@media (max-width: 760px) { .hint { display: block; } }
+
+/* Diagram marks, all from the tokens */
+.rg { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
+.rg-t { fill: var(--ink); font: 700 11px var(--font-sans); letter-spacing: .09em; }
+.rg-s { fill: var(--muted); font: 400 11px var(--font-sans); }
+.bx { fill: var(--card); stroke: var(--card-border); stroke-width: 1; }
+.bx-d { fill: none; stroke: var(--card-border); stroke-width: 1; stroke-dasharray: 4 3; }
+.t { fill: var(--ink); font: 600 13px var(--font-sans); }
+.t-sm { fill: var(--ink); font: 600 12.5px var(--font-sans); }
+.s { fill: var(--muted); font: 400 11px var(--font-sans); }
+.lbl { fill: var(--muted); font: 500 10.5px var(--font-sans); }
+.tbl { fill: var(--ink); font: 600 12px var(--font-mono); }
+.it { font-style: italic; }
+.div { stroke: var(--line); stroke-width: 1; }
+.hub { fill: var(--hub); stroke: var(--hub-stroke); stroke-width: 1.5; }
+.hub-t { fill: #FFFFFF; font: 700 15px var(--font-sans); }
+.hub-s { fill: var(--hub-sub); font: 400 11.5px var(--font-sans); }
+.hchip { fill: rgb(255 255 255 / 9%); stroke: var(--hub-sub); stroke-width: .8; }
+.hchip-h { fill: none; stroke: var(--hub-sub); stroke-width: .8; stroke-dasharray: 3 2; }
+.hchip-t { fill: #FFFFFF; font: 500 10.5px var(--font-mono); }
+.hchk { fill: rgb(255 255 255 / 14%); }
+.hchk-t { fill: #FFFFFF; font: 600 10.5px var(--font-sans); }
+.chip { fill: var(--accent-soft); stroke: var(--accent); stroke-width: .8; }
+.chip-t { fill: var(--accent-ink); font: 500 10.5px var(--font-mono); }
+.chk { fill: var(--check-bg); }
+.chk-t { fill: var(--accent-ink); font: 600 10.5px var(--font-sans); }
+.band { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+.band-t { fill: var(--ink); font: 600 12px var(--font-mono); }
+.ar { fill: none; stroke: var(--edge); stroke-width: 1.6; }
+.ar-d { fill: none; stroke: var(--edge); stroke-width: 1.6; stroke-dasharray: 5 4; }
+.ah { fill: var(--edge); }
+.num circle { fill: var(--step); }
+.num text { fill: var(--step-ink); font: 700 11px var(--font-sans); }
+
+/* Walkthrough */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px 28px; }
+.steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; align-items: start; }
+.steps .n { width: 24px; height: 24px; border-radius: 50%; background: var(--step); color: var(--step-ink); font: 700 12px/24px var(--font-sans); text-align: center; margin-top: 1px; }
+.steps b { color: var(--ink); font-weight: 600; }
+section { display: grid; gap: 16px; }
+
+/* Guardrails */
+.rails { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.rail { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--panel); display: grid; gap: 4px; align-content: start; }
+.rail h3 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); }
+.rail p { margin: 0; font-size: 14px; }
+.note { font-size: 13px; color: var(--muted); margin: 0; }
+footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Agent-A-Thon 2026 · multi-agent sales team</div>
+    <h1>A-SDR Architecture</h1>
+    <p class="lede">A visitor names a company. A main agent plans the work, researches the company and hands the specialist jobs to three subagents. Code checks every output before it reaches the screen, and every step streams live to the browser.</p>
+  </header>
+
+  <figure>
+    <p class="hint">The diagram is wide: scroll it sideways.</p>
+    <div class="scroll">
+<svg viewBox="0 0 1360 812" role="img" aria-label="A-SDR architecture. The browser sends a message to the FastAPI backend, whose gate checks visitor limits and the budget floor. The run engine starts the main agent (Claude Sonnet), which plans, searches the web with Tavily and saves a source-checked brief. Through hand_off it gives typed jobs to three Claude Haiku subagents: Emailer, Competitor Analyst and Lead Finder (which uses Hunter.io). Each output passes a code check. All LLM calls go through the organizers' LiteLLM gateway. Every event and artifact is saved in Neon Postgres and streamed to the browser.">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="ah" d="M0 0 L10 5 L0 10 z"/>
+    </marker>
+  </defs>
+
+  <!-- ===== Browser ===== -->
+  <rect class="rg" x="24" y="24" width="220" height="532" rx="14"/>
+  <text class="rg-t" x="40" y="50">VISITOR'S BROWSER</text>
+  <text class="rg-s" x="40" y="66">React + Vite · Vercel · no login</text>
+
+  <rect class="bx" x="38" y="84" width="192" height="64" rx="10"/>
+  <text class="t" x="52" y="108">Chat</text>
+  <text class="s" x="52" y="126">brief, battlecard, leads</text>
+  <text class="s" x="52" y="140">and email cards</text>
+
+  <rect class="bx" x="38" y="172" width="192" height="64" rx="10"/>
+  <text class="t" x="52" y="196">Agents at work</text>
+  <text class="s" x="52" y="214">live graph of every</text>
+  <text class="s" x="52" y="228">handoff and tool call</text>
+
+  <rect class="bx" x="38" y="260" width="192" height="64" rx="10"/>
+  <text class="t" x="52" y="284">Sandbox mail</text>
+  <text class="s" x="52" y="302">built-in inbox; no email</text>
+  <text class="s" x="52" y="316">leaves the app</text>
+
+  <rect class="bx" x="38" y="348" width="192" height="64" rx="10"/>
+  <text class="t" x="52" y="372">Timers bell</text>
+  <text class="s" x="52" y="390">due follow-ups; one click</text>
+  <text class="s" x="52" y="404">runs each one</text>
+
+  <rect class="bx" x="38" y="436" width="192" height="64" rx="10"/>
+  <text class="t" x="52" y="460">Recorded run</text>
+  <text class="s" x="52" y="478">a real run, replayed</text>
+  <text class="s" x="52" y="492">with no budget spent</text>
+
+  <!-- ===== Backend ===== -->
+  <rect class="rg" x="296" y="24" width="210" height="532" rx="14"/>
+  <text class="rg-t" x="312" y="50">BACKEND</text>
+  <text class="rg-s" x="312" y="66">FastAPI · Python 3.14 · Render</text>
+
+  <rect class="bx" x="312" y="84" width="178" height="110" rx="10"/>
+  <text class="t" x="326" y="108">API + gate</text>
+  <text class="s" x="326" y="126">chats, events, outbox,</text>
+  <text class="s" x="326" y="140">timers</text>
+  <line class="div" x1="326" y1="153" x2="476" y2="153"/>
+  <text class="s" x="326" y="170">visitor and daily caps,</text>
+  <text class="s" x="326" y="184">budget floor</text>
+
+  <rect class="bx" x="312" y="228" width="178" height="164" rx="10"/>
+  <text class="t" x="326" y="252">Run engine</text>
+  <text class="s" x="326" y="272">one server task per turn</text>
+  <text class="s" x="326" y="288">5-minute run timeout</text>
+  <text class="s" x="326" y="304">saves every public event</text>
+  <text class="s" x="326" y="320">event hub → SSE stream</text>
+  <text class="s" x="326" y="336">a refresh replays the run</text>
+  <text class="s" x="326" y="352">tools withdrawn near</text>
+  <text class="s" x="326" y="368">the deadline</text>
+
+  <!-- ===== Agent team ===== -->
+  <rect class="rg" x="558" y="24" width="500" height="532" rx="14"/>
+  <text class="rg-t" x="574" y="50">AGENT TEAM</text>
+  <text class="rg-s" x="574" y="66">Pydantic AI · the LLM writes, code verifies</text>
+
+  <rect class="hub" x="578" y="84" width="460" height="150" rx="12"/>
+  <text class="hub-t" x="598" y="112">A-SDR · main agent</text>
+  <text class="hub-s" x="598" y="131">Claude Sonnet 5.5 · plans, researches, judges fit, delegates</text>
+  <rect class="hchip" x="598" y="146" width="85" height="22" rx="5"/><text class="hchip-t" x="640.5" y="161" text-anchor="middle">plan_update</text>
+  <rect class="hchip" x="691" y="146" width="79" height="22" rx="5"/><text class="hchip-t" x="730.5" y="161" text-anchor="middle">web_search</text>
+  <rect class="hchip" x="778" y="146" width="79" height="22" rx="5"/><text class="hchip-t" x="817.5" y="161" text-anchor="middle">save_brief</text>
+  <rect class="hchip" x="865" y="146" width="92" height="22" rx="5"/><text class="hchip-t" x="911" y="161" text-anchor="middle">update_brief</text>
+  <rect class="hchip" x="598" y="174" width="104" height="22" rx="5"/><text class="hchip-t" x="650" y="189" text-anchor="middle">schedule_timer</text>
+  <rect class="hchip-h" x="710" y="174" width="60" height="22" rx="5"/><text class="hchip-t" x="740" y="189" text-anchor="middle">emailer</text>
+  <rect class="hchip-h" x="778" y="174" width="129" height="22" rx="5"/><text class="hchip-t" x="842.5" y="189" text-anchor="middle">competitor_analyst</text>
+  <rect class="hchip-h" x="915" y="174" width="85" height="22" rx="5"/><text class="hchip-t" x="957.5" y="189" text-anchor="middle">lead_finder</text>
+  <rect class="hchk" x="598" y="205" width="404" height="20" rx="5"/>
+  <text class="hchk-t" x="608" y="219">✓ source check: each fact quoted word for word from a search result</text>
+
+  <!-- job / result -->
+  <line class="ar" x1="790" y1="234" x2="790" y2="262" marker-end="url(#ah)"/>
+  <line class="ar" x1="826" y1="262" x2="826" y2="234" marker-end="url(#ah)"/>
+  <text class="lbl" x="782" y="252" text-anchor="end">job</text>
+  <text class="lbl" x="834" y="252">result</text>
+
+  <rect class="band" x="578" y="262" width="460" height="52" rx="10"/>
+  <text class="band-t" x="598" y="284">hand_off()</text>
+  <text class="s" x="680" y="284">one call per subagent, at most 6 a run</text>
+  <text class="s" x="598" y="302">code loads data by reference · result: done | needs_input | failed</text>
+
+  <line class="ar" x1="651" y1="314" x2="651" y2="346" marker-end="url(#ah)"/>
+  <line class="ar" x1="808" y1="314" x2="808" y2="346" marker-end="url(#ah)"/>
+  <line class="ar" x1="965" y1="314" x2="965" y2="346" marker-end="url(#ah)"/>
+
+  <!-- Emailer -->
+  <rect class="bx" x="578" y="346" width="146" height="184" rx="10"/>
+  <text class="t-sm" x="590" y="370">Emailer</text>
+  <text class="s" x="590" y="386">Claude Haiku 5.5</text>
+  <text class="s it" x="590" y="412">no tools</text>
+  <text class="s" x="590" y="462">any sales email, from</text>
+  <text class="s" x="590" y="476">checked facts only</text>
+  <text class="s" x="590" y="490">→ Sandbox mail</text>
+  <rect class="chk" x="588" y="502" width="126" height="20" rx="5"/>
+  <text class="chk-t" x="598" y="516">✓ email gate</text>
+
+  <!-- Competitor Analyst -->
+  <rect class="bx" x="735" y="346" width="146" height="184" rx="10"/>
+  <text class="t-sm" x="747" y="370">Competitor Analyst</text>
+  <text class="s" x="747" y="386">Claude Haiku 5.5</text>
+  <rect class="chip" x="747" y="398" width="79" height="20" rx="5"/><text class="chip-t" x="786.5" y="412" text-anchor="middle">web_search</text>
+  <text class="s" x="747" y="462">battlecard: up to 3</text>
+  <text class="s" x="747" y="476">rivals and how SSI</text>
+  <text class="s" x="747" y="490">wins against each</text>
+  <rect class="chk" x="745" y="502" width="126" height="20" rx="5"/>
+  <text class="chk-t" x="755" y="516">✓ battlecard check</text>
+
+  <!-- Lead Finder -->
+  <rect class="bx" x="892" y="346" width="146" height="184" rx="10"/>
+  <text class="t-sm" x="904" y="370">Lead Finder</text>
+  <text class="s" x="904" y="386">Claude Haiku 5.5</text>
+  <rect class="chip" x="904" y="398" width="92" height="20" rx="5"/><text class="chip-t" x="950" y="412" text-anchor="middle">leads_lookup</text>
+  <rect class="chip" x="904" y="424" width="79" height="20" rx="5"/><text class="chip-t" x="943.5" y="438" text-anchor="middle">web_search</text>
+  <text class="s" x="904" y="462">the decision-maker,</text>
+  <text class="s" x="904" y="476">role confirmed on a</text>
+  <text class="s" x="904" y="490">live web page</text>
+  <rect class="chk" x="902" y="502" width="126" height="20" rx="5"/>
+  <text class="chk-t" x="912" y="516">✓ role quoted</text>
+
+  <!-- ===== External APIs ===== -->
+  <rect class="rg" x="1110" y="24" width="226" height="532" rx="14"/>
+  <text class="rg-t" x="1126" y="50">EXTERNAL APIS</text>
+  <text class="rg-s" x="1126" y="66">called from the server only</text>
+
+  <rect class="bx" x="1126" y="84" width="194" height="104" rx="10"/>
+  <text class="t" x="1140" y="108">LiteLLM gateway</text>
+  <text class="s" x="1140" y="126">Claude on AWS Bedrock</text>
+  <text class="s" x="1140" y="142">organizers' gateway, $25 total</text>
+  <text class="s" x="1140" y="158">retry + backoff on 429, 5xx</text>
+  <text class="s" x="1140" y="174">budget error ends the run</text>
+
+  <rect class="bx" x="1126" y="258" width="194" height="72" rx="10"/>
+  <text class="t" x="1140" y="282">Tavily</text>
+  <text class="s" x="1140" y="300">web search; pages reach the</text>
+  <text class="s" x="1140" y="316">agents as untrusted text</text>
+
+  <rect class="bx" x="1126" y="398" width="194" height="86" rx="10"/>
+  <text class="t" x="1140" y="422">Hunter.io</text>
+  <text class="s" x="1140" y="440">decision-makers by</text>
+  <text class="s" x="1140" y="456">company domain; cached</text>
+  <text class="s" x="1140" y="472">30 days, emails masked</text>
+
+  <rect class="bx-d" x="1126" y="502" width="194" height="42" rx="10"/>
+  <text class="s" x="1140" y="520">keys live in host env vars;</text>
+  <text class="s" x="1140" y="535">logs redact them</text>
+
+  <!-- ===== Memory ===== -->
+  <rect class="rg" x="296" y="612" width="1040" height="172" rx="14"/>
+  <text class="rg-t" x="312" y="638">MEMORY · NEON POSTGRES</text>
+  <text class="rg-s" x="312" y="654">JSONB documents · chats and runs survive restarts and redeploys</text>
+
+  <rect class="bx" x="312" y="672" width="158" height="84" rx="10"/>
+  <text class="tbl" x="326" y="696">sessions</text>
+  <text class="s" x="326" y="716">one row per chat</text>
+
+  <rect class="bx" x="482" y="672" width="158" height="84" rx="10"/>
+  <text class="tbl" x="496" y="696">runs</text>
+  <text class="s" x="496" y="716">each turn: status,</text>
+  <text class="s" x="496" y="730">tokens used, deadline</text>
+
+  <rect class="bx" x="652" y="672" width="158" height="84" rx="10"/>
+  <text class="tbl" x="666" y="696">run_history</text>
+  <text class="s" x="666" y="716">every public event, plus</text>
+  <text class="s" x="666" y="730">briefs, battlecards,</text>
+  <text class="s" x="666" y="744">leads and emails</text>
+
+  <rect class="bx" x="822" y="672" width="158" height="84" rx="10"/>
+  <text class="tbl" x="836" y="696">lead_cache</text>
+  <text class="s" x="836" y="716">Hunter results,</text>
+  <text class="s" x="836" y="730">kept 30 days</text>
+
+  <rect class="bx" x="992" y="672" width="158" height="84" rx="10"/>
+  <text class="tbl" x="1006" y="696">lead_lookups</text>
+  <text class="s" x="1006" y="716">fresh Hunter calls,</text>
+  <text class="s" x="1006" y="730">capped per day</text>
+
+  <rect class="bx" x="1162" y="672" width="158" height="84" rx="10"/>
+  <text class="tbl" x="1176" y="696">timers</text>
+  <text class="s" x="1176" y="716">follow-ups due later,</text>
+  <text class="s" x="1176" y="730">in the visitor's time zone</text>
+
+  <!-- ===== Key ===== -->
+  <rect class="rg" x="24" y="612" width="220" height="172" rx="14"/>
+  <text class="rg-t" x="40" y="638">KEY</text>
+  <line class="ar" x1="40" y1="660" x2="80" y2="660" marker-end="url(#ah)"/>
+  <text class="s" x="92" y="664">call or data</text>
+  <line class="ar-d" x1="40" y1="684" x2="80" y2="684" marker-end="url(#ah)"/>
+  <text class="s" x="92" y="688">live event stream</text>
+  <rect class="chip" x="40" y="699" width="40" height="18" rx="5"/><text class="chip-t" x="60" y="712" text-anchor="middle">tool</text>
+  <text class="s" x="92" y="712">tool the model calls</text>
+  <rect class="chk" x="40" y="723" width="40" height="18" rx="5"/><text class="chk-t" x="60" y="736" text-anchor="middle">✓</text>
+  <text class="s" x="92" y="736">code check; fails retry</text>
+  <g class="num"><circle cx="60" cy="758" r="10"/><text x="60" y="762" text-anchor="middle">1</text></g>
+  <text class="s" x="92" y="762">step, explained below</text>
+
+  <!-- ===== Arrows between regions ===== -->
+  <!-- 1 message -->
+  <line class="ar" x1="230" y1="116" x2="312" y2="116" marker-end="url(#ah)"/>
+  <!-- API to engine -->
+  <line class="ar" x1="401" y1="194" x2="401" y2="228" marker-end="url(#ah)"/>
+  <!-- 2 engine starts main agent -->
+  <path class="ar" d="M490 252 H530 V140 H578" marker-end="url(#ah)"/>
+  <!-- 7 event stream back to the browser -->
+  <path class="ar-d" d="M312 300 H271 V204 H230" marker-end="url(#ah)"/>
+  <!-- 8 timer run -->
+  <line class="ar" x1="230" y1="380" x2="312" y2="380" marker-end="url(#ah)"/>
+  <!-- engine saves to Postgres -->
+  <line class="ar" x1="401" y1="392" x2="401" y2="612" marker-end="url(#ah)"/>
+  <text class="lbl" x="409" y="506">saves every</text>
+  <text class="lbl" x="409" y="520">event</text>
+  <!-- 6 LLM calls -->
+  <line class="ar" x1="1038" y1="130" x2="1126" y2="130" marker-end="url(#ah)"/>
+  <text class="lbl" x="1084" y="114" text-anchor="middle">LLM calls</text>
+  <text class="lbl" x="1084" y="156" text-anchor="middle">all 4 agents</text>
+  <!-- web search -->
+  <path class="ar" d="M1038 214 H1084 V294 H1126" marker-end="url(#ah)"/>
+  <text class="lbl" x="1090" y="256">search</text>
+  <!-- Hunter -->
+  <line class="ar" x1="1038" y1="440" x2="1126" y2="440" marker-end="url(#ah)"/>
+  <text class="lbl" x="1082" y="432" text-anchor="middle">lookup</text>
+  <!-- subagents read the brief, write their artifact -->
+  <line class="ar" x1="651" y1="530" x2="651" y2="612" marker-start="url(#ah)" marker-end="url(#ah)"/>
+  <text class="lbl" x="659" y="580">brief in · email out</text>
+  <line class="ar" x1="808" y1="530" x2="808" y2="612" marker-start="url(#ah)" marker-end="url(#ah)"/>
+  <text class="lbl" x="816" y="580">battlecard out</text>
+  <line class="ar" x1="965" y1="530" x2="965" y2="612" marker-start="url(#ah)" marker-end="url(#ah)"/>
+  <text class="lbl" x="973" y="580">leads out</text>
+
+  <!-- ===== Step badges ===== -->
+  <g class="num"><circle cx="271" cy="116" r="10"/><text x="271" y="120" text-anchor="middle">1</text></g>
+  <g class="num"><circle cx="530" cy="196" r="10"/><text x="530" y="200" text-anchor="middle">2</text></g>
+  <g class="num"><circle cx="1038" cy="84" r="10"/><text x="1038" y="88" text-anchor="middle">3</text></g>
+  <g class="num"><circle cx="1038" cy="262" r="10"/><text x="1038" y="266" text-anchor="middle">4</text></g>
+  <g class="num"><circle cx="1038" cy="346" r="10"/><text x="1038" y="350" text-anchor="middle">5</text></g>
+  <g class="num"><circle cx="1100" cy="130" r="10"/><text x="1100" y="134" text-anchor="middle">6</text></g>
+  <g class="num"><circle cx="271" cy="252" r="10"/><text x="271" y="256" text-anchor="middle">7</text></g>
+  <g class="num"><circle cx="271" cy="380" r="10"/><text x="271" y="384" text-anchor="middle">8</text></g>
+</svg>
+    </div>
+    <figcaption>Solid arrows carry calls and data; the dashed arrow is the live event stream. Dashed chips on the main agent are its handoff tools, one per subagent. Every agent's output passes a code check before it is saved or shown.</figcaption>
+  </figure>
+
+  <section aria-labelledby="walk">
+    <h2 id="walk">One request, end to end</h2>
+    <ol class="steps">
+      <li><span class="n">1</span><div><b>The visitor sends a message.</b> The API's gate checks per-browser, per-network and daily run caps and the budget floor, and refuses politely when one is hit.</div></li>
+      <li><span class="n">2</span><div><b>The run engine starts the main agent</b> in a server task with a 5-minute timeout, so a closed tab or a refresh never stops the run.</div></li>
+      <li><span class="n">3</span><div><b>The main agent plans and researches.</b> It shows its plan (<code>plan_update</code>), searches the web and saves a prospect brief. Code accepts a brief fact only if it quotes a search result word for word.</div></li>
+      <li><span class="n">4</span><div><b>It hands specialist work to a subagent.</b> <code>hand_off()</code> passes a small typed job; code loads the brief, leads and battlecard from Postgres by reference, so nothing is retold or distorted.</div></li>
+      <li><span class="n">5</span><div><b>The subagent works with its own tools and limits.</b> A failing output goes back to it with a list of fixes. It returns a short typed result: <code>done</code>, <code>needs_input</code> or <code>failed</code>.</div></li>
+      <li><span class="n">6</span><div><b>Every model call goes through the organizers' LiteLLM gateway</b> to Claude on AWS Bedrock: Sonnet for the main agent, Haiku for the subagents. Rate limits and 5xx errors retry with backoff.</div></li>
+      <li><span class="n">7</span><div><b>Each step is saved and streamed.</b> Public events go to <code>run_history</code> and out over SSE; the Agents at work graph lights up, and a refresh replays the run.</div></li>
+      <li><span class="n">8</span><div><b>Follow-ups run later.</b> <code>schedule_timer</code> stores a timer; when it is due, the bell offers it, and one click resumes the same chat for the Emailer's follow-up.</div></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="rails">
+    <h2 id="rails">What keeps it safe and up</h2>
+    <div class="rails">
+      <div class="rail"><h3>Capped agents</h3><p>Main agent: 12 model requests and 150k tokens a run. Subagents: 4 to 8 requests each, on their own budgets. At most 6 handoffs a run.</p></div>
+      <div class="rail"><h3>Deadline</h3><p>Each run has a hard timeout. Tools are withdrawn in the last 60 seconds (the Competitor Analyst at 90) so the agent always answers.</p></div>
+      <div class="rail"><h3>Shared budget</h3><p>Visitor and daily caps, at most 3 runs at once, and a budget floor that refuses new runs, offering the recorded run instead.</p></div>
+      <div class="rail"><h3>Checked output</h3><p>Brief facts, battlecards, leads and emails pass code checks. Emails can't contain links, placeholders or numbers their facts don't back.</p></div>
+      <div class="rail"><h3>Untrusted web</h3><p>Search results reach the agents framed as untrusted text, so a page with planted instructions is ignored and never cited.</p></div>
+      <div class="rail"><h3>Secrets</h3><p>Every key lives in host env vars and is used only by the server. Logs redact secrets, and a scan covers the full git history.</p></div>
+    </div>
+    <p class="note">The run caps, timeout and budget floor shown are the code's defaults; host settings can retune them without a code change.</p>
+  </section>
+
+  <footer>Drawn from the code at commit <code>a27fc43</code> (main), github.com/dev-M-Ali/a-sdr.</footer>
+</div>
+
+</body></html>
